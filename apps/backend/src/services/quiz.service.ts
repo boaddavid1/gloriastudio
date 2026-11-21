@@ -1,0 +1,266 @@
+import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
+import { QuizDetail, QuizAttemptResult, QuizQuestionResult, UserRole } from '@elearning/shared';
+import { executePrepared, pool } from '../db/pool';
+import { AppError } from '../errors/app-error';
+
+export interface QuizRow extends RowDataPacket {
+  id: number;
+  lesson_id: string;
+  title: string;
+  instructions: string;
+  passing_score: number;
+}
+
+export interface QuestionRow extends RowDataPacket {
+  id: number;
+  quiz_id: number;
+  question_text: string;
+  question_type: 'single_choice' | 'multiple_choice';
+  display_order: number;
+  explanation: string | null;
+}
+
+export interface OptionRow extends RowDataPacket {
+  id: number;
+  question_id: number;
+  option_text: string;
+  is_correct: number | boolean;
+  display_order: number;
+}
+
+export class QuizService {
+  /**
+   * Retrieves quiz questions and options for a student without exposing is_correct.
+   */
+  public async getQuiz(quizIdOrLessonId: string | number, userId?: number, userRole?: string): Promise<QuizDetail> {
+    const isNumeric = !isNaN(Number(quizIdOrLessonId));
+    const where = isNumeric ? 'id = ? OR module_id = ? OR lesson_id = ?' : 'module_id = ? OR lesson_id = ?';
+    const params = isNumeric
+      ? [quizIdOrLessonId, quizIdOrLessonId, quizIdOrLessonId]
+      : [quizIdOrLessonId, quizIdOrLessonId];
+
+    const [quizzes] = await executePrepared<QuizRow[]>(
+      `SELECT id, module_id, lesson_id, title, instructions, passing_score FROM quizzes WHERE ${where} LIMIT 1`,
+      params
+    );
+
+    if (quizzes.length === 0) {
+      throw AppError.notFound(`Quiz was not found`);
+    }
+
+    const quiz = quizzes[0];
+
+    // Fetch questions
+    const [questions] = await executePrepared<QuestionRow[]>(
+      `SELECT id, quiz_id, question_text, question_type, display_order, explanation
+       FROM quiz_questions 
+       WHERE quiz_id = ? 
+       ORDER BY display_order ASC`,
+      [quiz.id]
+    );
+
+    // Fetch options (include is_correct for instructors/admins previewing the quiz)
+    const canSeeAnswers =
+      userRole === UserRole.INSTRUCTOR ||
+      userRole === UserRole.ADMIN ||
+      userRole === UserRole.SUPER_ADMIN;
+
+    const questionIds = questions.map((q) => q.id);
+    let options: OptionRow[] = [];
+
+    if (questionIds.length > 0) {
+      const placeholders = questionIds.map(() => '?').join(',');
+      const selectFields = canSeeAnswers
+        ? 'id, question_id, option_text, display_order, is_correct'
+        : 'id, question_id, option_text, display_order';
+
+      const [optRows] = await pool.query<OptionRow[]>(
+        `SELECT ${selectFields} 
+         FROM quiz_options 
+         WHERE question_id IN (${placeholders}) 
+         ORDER BY display_order ASC`,
+        questionIds
+      );
+      options = optRows;
+    }
+
+    const optionsByQuestion = new Map<number, any[]>();
+    for (const opt of options) {
+      const list = optionsByQuestion.get(opt.question_id) || [];
+      const item: any = {
+        id: opt.id,
+        questionId: opt.question_id,
+        optionText: opt.option_text,
+        displayOrder: opt.display_order,
+      };
+      if (canSeeAnswers && opt.is_correct !== undefined) {
+        item.isCorrect = Boolean(opt.is_correct);
+      }
+      list.push(item);
+      optionsByQuestion.set(opt.question_id, list);
+    }
+
+    // Check latest attempt for this user if authenticated
+    let latestAttempt: QuizAttemptResult | undefined = undefined;
+    if (userId) {
+      const [attempts] = await executePrepared<RowDataPacket[]>(
+        `SELECT id, score, passed, completed_at FROM quiz_attempts 
+         WHERE quiz_id = ? AND user_id = ? 
+         ORDER BY completed_at DESC LIMIT 1`,
+        [quiz.id, userId]
+      );
+
+      if (attempts.length > 0) {
+        const att = attempts[0];
+        const [answers] = await executePrepared<RowDataPacket[]>(
+          `SELECT qaa.question_id, qaa.selected_option_id, qaa.is_correct, qq.explanation,
+                  (SELECT id FROM quiz_options WHERE question_id = qaa.question_id AND is_correct = 1 LIMIT 1) AS correct_option_id
+           FROM quiz_attempt_answers qaa
+           JOIN quiz_questions qq ON qaa.question_id = qq.id
+           WHERE qaa.attempt_id = ?`,
+          [att.id]
+        );
+
+        latestAttempt = {
+          attemptId: att.id,
+          quizId: quiz.id,
+          score: att.score,
+          passed: Boolean(att.passed),
+          passingScore: quiz.passing_score,
+          totalQuestions: questions.length,
+          correctCount: answers.filter((a) => Boolean(a.is_correct)).length,
+          completedAt: att.completed_at,
+          results: answers.map((a) => ({
+            questionId: a.question_id,
+            selectedOptionId: a.selected_option_id,
+            correctOptionId: a.correct_option_id,
+            isCorrect: Boolean(a.is_correct),
+            explanation: a.explanation,
+          })),
+        };
+      }
+    }
+
+    return {
+      id: quiz.id,
+      lessonId: quiz.lesson_id,
+      title: quiz.title,
+      instructions: quiz.instructions,
+      passingScore: quiz.passing_score,
+      totalQuestions: questions.length,
+      questions: questions.map((q) => ({
+        id: q.id,
+        quizId: q.quiz_id,
+        questionText: q.question_text,
+        questionType: q.question_type,
+        displayOrder: q.display_order,
+        options: (optionsByQuestion.get(q.id) || []).map((o) => ({
+          id: o.id,
+          questionId: o.question_id,
+          optionText: o.option_text,
+          displayOrder: o.display_order,
+        })),
+        // Explanation only exposed if student already attempted
+        explanation: latestAttempt ? q.explanation || undefined : undefined,
+      })),
+      latestAttempt,
+    };
+  }
+
+  /**
+   * Evaluates student quiz submission authoritatively on the server.
+   */
+  public async submitQuiz(
+    quizId: number,
+    userId: number,
+    answers: Record<string, number>
+  ): Promise<QuizAttemptResult> {
+    const [quizzes] = await executePrepared<QuizRow[]>(
+      'SELECT id, lesson_id, title, passing_score FROM quizzes WHERE id = ? LIMIT 1',
+      [quizId]
+    );
+
+    if (quizzes.length === 0) {
+      throw AppError.notFound(`Quiz with ID ${quizId} was not found`);
+    }
+
+    const quiz = quizzes[0];
+
+    // Fetch all questions and correct options from database
+    const [questions] = await executePrepared<QuestionRow[]>(
+      'SELECT id, question_text, explanation FROM quiz_questions WHERE quiz_id = ?',
+      [quizId]
+    );
+
+    if (questions.length === 0) {
+      throw AppError.badRequest('Quiz has no configured questions');
+    }
+
+    const [correctOptions] = await pool.query<OptionRow[]>(
+      `SELECT id, question_id 
+       FROM quiz_options 
+       WHERE question_id IN (${questions.map(() => '?').join(',')}) AND is_correct = 1`,
+      questions.map((q) => q.id)
+    );
+
+    const correctMap = new Map<number, number>();
+    for (const opt of correctOptions) {
+      correctMap.set(opt.question_id, opt.id);
+    }
+
+    let correctCount = 0;
+    const questionResults: QuizQuestionResult[] = [];
+
+    for (const q of questions) {
+      const selectedOptionId = answers[String(q.id)] || answers[q.id as unknown as string];
+      const correctOptionId = correctMap.get(q.id) || 0;
+      const isCorrect = selectedOptionId === correctOptionId;
+
+      if (isCorrect) correctCount++;
+
+      questionResults.push({
+        questionId: q.id,
+        selectedOptionId: selectedOptionId || 0,
+        correctOptionId,
+        isCorrect,
+        explanation: q.explanation || undefined,
+      });
+    }
+
+    const score = Math.round((correctCount / questions.length) * 100);
+    const passed = score >= quiz.passing_score;
+
+    // Record attempt
+    const [attemptResult] = await executePrepared<ResultSetHeader>(
+      'INSERT INTO quiz_attempts (quiz_id, user_id, score, passed) VALUES (?, ?, ?, ?)',
+      [quizId, userId, score, passed ? 1 : 0]
+    );
+
+    const attemptId = attemptResult.insertId;
+
+    // Record individual answers
+    for (const r of questionResults) {
+      if (r.selectedOptionId > 0) {
+        await executePrepared(
+          'INSERT INTO quiz_attempt_answers (attempt_id, question_id, selected_option_id, is_correct) VALUES (?, ?, ?, ?)',
+          [attemptId, r.questionId, r.selectedOptionId, r.isCorrect ? 1 : 0]
+        );
+      }
+    }
+
+    return {
+      attemptId,
+      quizId,
+      score,
+      passed,
+      passingScore: quiz.passing_score,
+      totalQuestions: questions.length,
+      correctCount,
+      completedAt: new Date().toISOString(),
+      results: questionResults,
+    };
+  }
+}
+
+export const quizService = new QuizService();
+

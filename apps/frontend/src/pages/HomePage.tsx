@@ -1,0 +1,849 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Code2,
+  Video,
+  Bot,
+  ShieldCheck,
+  CheckCircle2,
+  Sparkles,
+  Award,
+  Zap,
+  Globe,
+} from 'lucide-react';
+import { CourseCard } from '../components/course/CourseCard';
+import { CourseService } from '../services/courseService';
+import { Course } from '../types/course';
+import { MainNavbar } from '../components/layout/MainNavbar';
+import { MainFooter } from '../components/layout/MainFooter';
+
+export const HomePage: React.FC = () => {
+  const [featuredCourses, setFeaturedCourses] = useState<Course[]>([]);
+  const [isLoadingCourses, setIsLoadingCourses] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoadingCourses(true);
+    CourseService.getCourses({ limit: 6 })
+      .then((res) => {
+        if (isMounted && res.courses) {
+          setFeaturedCourses(res.courses.slice(0, 6));
+        }
+      })
+      .catch((err) => {
+        console.warn('Failed to load featured courses on home:', err);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingCourses(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const [skyTheme, setSkyTheme] = useState<'cumulus' | 'aerial'>(() => {
+    return (localStorage.getItem('gloria_sky_theme') as 'cumulus' | 'aerial') || 'cumulus';
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const imgUrl = skyTheme === 'aerial' ? 'url(/sky-aerial.jpg)' : 'url(/hero-sky.jpg)';
+    root.style.setProperty('--studio-bg-img', imgUrl);
+    localStorage.setItem('gloria_sky_theme', skyTheme);
+  }, [skyTheme]);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('studio-visible');
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+    );
+
+    const reveals = document.querySelectorAll('.studio-reveal');
+    reveals.forEach((el) => observer.observe(el));
+
+    return () => observer.disconnect();
+  }, []);
+
+  const partners = [
+    'Python',
+    'TypeScript',
+    'PyTorch',
+    'Node.js',
+    'MySQL 8.0',
+    'Docker',
+    'WebAssembly',
+    'FFmpeg',
+    'React 18',
+    'Linux',
+    'TailwindCSS',
+    'FastAPI',
+    'Redis',
+    'GraphQL',
+  ];
+
+  return (
+    <div className="font-tight text-slate-900 selection:bg-studio-lime selection:text-studio-ink">
+      {/* ====================================================================
+       * HERO SECTION
+       * ==================================================================== */}
+      <header className="studio-hero">
+        {/* Navigation Bar inside Hero Container */}
+        <MainNavbar />
+
+        {/* Hero Title & Subtitle */}
+        <h1>
+          Building the future with<br />
+          <span>Master Full-Stack Engineering, Applied AI &amp; Digital Media</span>
+        </h1>
+
+        <p className="sub">
+          We help technical and creative learners across Africa unlock high-throughput software, applied artificial intelligence, and digital media production through browser-native sandboxes and production capstones.
+        </p>
+
+        {/* CTA Buttons */}
+        <div className="studio-cta">
+          <Link to="/courses" className="studio-btn dark">
+            Explore Curriculum
+          </Link>
+          <Link to="/register" className="studio-btn">
+            Enroll as Learner <span className="arr">↗</span>
+          </Link>
+        </div>
+
+        {/* Dynamic Sky View Selector (Supports user-uploaded Cloudscapes) */}
+        <div className="flex items-center justify-center gap-2 mt-4 text-[10px] mono text-white/80 select-none">
+          <span className="opacity-70 tracking-wider">Atmosphere:</span>
+          <button
+            type="button"
+            onClick={() => setSkyTheme('cumulus')}
+            className={`px-3 py-1 rounded-full transition-all border ${
+              skyTheme === 'cumulus'
+                ? 'bg-white/25 border-white text-white font-bold shadow-sm'
+                : 'bg-black/20 border-white/20 text-white/70 hover:text-white'
+            }`}
+          >
+            Azure Sky
+          </button>
+          <button
+            type="button"
+            onClick={() => setSkyTheme('aerial')}
+            className={`px-3 py-1 rounded-full transition-all border ${
+              skyTheme === 'aerial'
+                ? 'bg-white/25 border-white text-white font-bold shadow-sm'
+                : 'bg-black/20 border-white/20 text-white/70 hover:text-white'
+            }`}
+          >
+            Stratosphere Clouds
+          </button>
+        </div>
+
+        {/* Smile Curve 3D Card Carousel (Matching Napkin Sketch) */}
+        <div className="studio-smile-wrap" aria-hidden="true">
+          {/* Connecting Arc Rail & Glow from Napkin Sketch */}
+          <svg className="studio-smile-svg" viewBox="0 0 1000 270" fill="none" preserveAspectRatio="none">
+            <path
+              d="M 35 48 Q 500 395 965 48"
+              className="studio-smile-glow"
+            />
+            <path
+              d="M 35 48 Q 500 395 965 48"
+              className="studio-smile-path"
+            />
+            <defs>
+              <linearGradient id="smileGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#d4fb52" stopOpacity="0.85" />
+                <stop offset="25%" stopColor="#2f8cf0" stopOpacity="0.95" />
+                <stop offset="50%" stopColor="#68c7ff" stopOpacity="1" />
+                <stop offset="75%" stopColor="#2f8cf0" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="#d4fb52" stopOpacity="0.85" />
+              </linearGradient>
+            </defs>
+          </svg>
+
+          {/* 9 Cards Arranged Along the Smile Arc */}
+          <div className="studio-smile-cards">
+            {/* Card 1: Far Left (High Wing) - Code Labs */}
+            <div className="studio-smile-card card-smile-1">
+              <div className="flex items-center justify-between mb-1">
+                <b className="text-[10px] font-bold">Code Labs</b>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              </div>
+              <div className="studio-bars">
+                <i style={{ height: '40%' }}></i>
+                <i style={{ height: '75%', animationDelay: '0.2s' }}></i>
+                <i style={{ height: '55%', animationDelay: '0.4s' }}></i>
+                <i style={{ height: '90%', animationDelay: '0.6s' }}></i>
+              </div>
+              <span className="text-[8px] font-mono text-slate-500 block mt-2">Wasm v2.4</span>
+            </div>
+
+            {/* Card 2: Mid Left - Zero Setup */}
+            <div className="studio-smile-card card-smile-2">
+              <b className="text-[9px] text-studio-lime font-bold">Zero-Toy</b>
+              <div className="mt-2 font-mono text-[8px] text-slate-300 leading-tight">
+                <span className="text-emerald-400">&gt;</span> run lab
+                <br />
+                <span className="text-slate-500">sandbox: ok</span>
+              </div>
+              <div className="mt-2 text-[7px] text-slate-400 font-mono">Offline-ready</div>
+            </div>
+
+            {/* Card 3: Left Center - Media Lab */}
+            <div className="studio-smile-card card-smile-3">
+              <b className="text-[9px] text-emerald-300 font-bold">Media Lab</b>
+              <div className="my-2 flex justify-center items-center h-8">
+                <div className="flex items-end gap-1 h-6">
+                  <span className="w-1 bg-emerald-400 rounded-full h-3 animate-pulse"></span>
+                  <span className="w-1 bg-studio-lime rounded-full h-5 animate-pulse" style={{ animationDelay: '0.2s' }}></span>
+                  <span className="w-1 bg-emerald-300 rounded-full h-2 animate-pulse" style={{ animationDelay: '0.4s' }}></span>
+                  <span className="w-1 bg-white rounded-full h-4 animate-pulse" style={{ animationDelay: '0.3s' }}></span>
+                </div>
+              </div>
+              <span className="text-[8px] text-emerald-200/80 block text-center font-mono">FFmpeg Core</span>
+            </div>
+
+            {/* Card 4: Center Left - Applied AI */}
+            <div className="studio-smile-card card-smile-4">
+              <b className="text-[9px] font-bold text-slate-900">Applied AI</b>
+              <div className="mt-1 p-1 bg-slate-50 rounded border border-slate-100 font-mono text-[7px] text-slate-600">
+                <span className="text-studio-blue">+</span> async query()
+                <br />
+                <span className="text-emerald-600">&#10003;</span> O(1) memory
+              </div>
+              <span className="text-[7px] text-slate-400 mt-1 block">Tutor active</span>
+            </div>
+
+            {/* Card 5: Center Apex (Lowest Dip - Highlight) - African NLP */}
+            <div className="studio-smile-card card-smile-5">
+              <div className="flex items-center justify-between mb-1">
+                <b className="text-[11px] font-extrabold text-slate-900">African NLP</b>
+                <span className="text-[8px] px-1 py-0.5 rounded bg-studio-lime font-mono font-bold text-studio-ink">AI</span>
+              </div>
+              <div className="flex flex-wrap gap-1 my-1.5">
+                <span className="text-[7px] px-1 py-0.5 rounded bg-slate-100 font-mono text-slate-700">Twi</span>
+                <span className="text-[7px] px-1 py-0.5 rounded bg-slate-100 font-mono text-slate-700">Swahili</span>
+                <span className="text-[7px] px-1 py-0.5 rounded bg-slate-100 font-mono text-slate-700">Yorùbá</span>
+              </div>
+              <div className="text-[7px] text-slate-500 font-mono mt-1 border-t border-slate-100 pt-1">
+                50k+ Audio Hrs
+              </div>
+            </div>
+
+            {/* Card 6: Center Right - Cloud Labs */}
+            <div className="studio-smile-card card-smile-6">
+              <b className="text-[9px] font-bold text-white">Cloud Labs</b>
+              <div className="mt-2 space-y-1 font-mono text-[8px] text-blue-100">
+                <div className="flex items-center gap-1">
+                  <span className="text-studio-lime">&#10003;</span> MySQL 8.0
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-studio-lime">&#10003;</span> Isolation
+                </div>
+              </div>
+              <span className="text-[7px] text-blue-200 mt-1 block">Zero direct DB</span>
+            </div>
+
+            {/* Card 7: Right Center - 520k+ Code Runs */}
+            <div className="studio-smile-card card-smile-7">
+              <b className="text-base font-extrabold text-studio-ink">520k+</b>
+              <span className="text-[8px] text-slate-500 font-medium block">Code Runs</span>
+              <div className="studio-bars mt-1" style={{ height: '24px' }}>
+                <i style={{ height: '30%' }}></i>
+                <i style={{ height: '80%', animationDelay: '0.1s' }}></i>
+                <i style={{ height: '60%', animationDelay: '0.3s' }}></i>
+                <i style={{ height: '100%', animationDelay: '0.5s' }}></i>
+              </div>
+            </div>
+
+            {/* Card 8: Mid Right - 94% Pass Rate */}
+            <div className="studio-smile-card card-smile-8">
+              <b className="text-base font-extrabold text-studio-lime">94%</b>
+              <span className="text-[8px] text-slate-300 font-medium block">Pass Rate</span>
+              <div className="mt-2 text-[7px] text-slate-400 font-mono">
+                Capstone Rubrics
+              </div>
+              <div className="text-studio-lime text-[9px] mt-1">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+            </div>
+
+            {/* Card 9: Far Right (High Wing) - Cryptographic Verification */}
+            <div className="studio-smile-card card-smile-9">
+              <div className="flex items-center justify-between mb-1">
+                <b className="text-[10px] font-bold">Verified</b>
+                <span className="w-4 h-4 rounded-full bg-studio-lime text-studio-ink text-[9px] font-bold grid place-items-center">✓</span>
+              </div>
+              <p className="text-[8px] text-slate-600 mt-1 leading-snug">
+                Cryptographic Portfolios
+              </p>
+              <div className="mt-2 text-[7px] font-mono text-slate-400">
+                Tamper-Proof
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Social Proof Rating */}
+        <div className="studio-rate">
+          Rated 4.9/5 by 4,900+ learners across Africa
+          <div>★★★★★</div>
+        </div>
+      </header>
+
+      {/* ====================================================================
+       * LOGOS MARQUEE TICKER
+       * ==================================================================== */}
+      <div className="studio-logos" aria-hidden="true">
+        <div>
+          {partners.concat(partners).map((item, idx) => (
+            <span key={idx}>{item}</span>
+          ))}
+        </div>
+      </div>
+
+      {/* ====================================================================
+       * ABOUT US SECTION (Elevated Pan-African Studio Vision)
+       * ==================================================================== */}
+      <section className="studio-about-wrap studio-reveal" id="about">
+        <div className="studio-badge">
+          <span className="dot"></span>
+          <span>About us • System Vision</span>
+        </div>
+        <h2>
+          A Pan-African interactive studio dedicated to building{' '}
+          <span className="studio-ic" style={{ background: 'var(--sky)', color: '#fff' }}>
+            ◔
+          </span>{' '}
+          smarter{' '}
+          <span className="g">
+            and{' '}
+            <span className="studio-ic" style={{ background: 'var(--lime)', color: '#0d0d0d' }}>
+              ●
+            </span>{' '}
+            more adaptive
+          </span>{' '}
+          software engineers, systems architects, and digital creators.
+        </h2>
+
+        {/* Studio Ribbon - Micro Core Pillars */}
+        <div className="studio-ribbon studio-reveal delay-1" aria-hidden="true">
+          <div className="studio-ribbon-item">
+            <div className="studio-ribbon-icon bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+              <Zap className="w-4 h-4" />
+            </div>
+            <div className="text-left">
+              <strong className="block text-slate-900 font-semibold text-[11px] uppercase tracking-wider">Zero-Toy Sandboxes</strong>
+              <span className="text-[11px] text-slate-500">100% browser-native WASM</span>
+            </div>
+          </div>
+
+          <div className="studio-ribbon-item">
+            <div className="studio-ribbon-icon bg-blue-500/10 text-blue-500 border border-blue-500/20">
+              <Globe className="w-4 h-4" />
+            </div>
+            <div className="text-left">
+              <strong className="block text-slate-900 font-semibold text-[11px] uppercase tracking-wider">Pan-African Edge</strong>
+              <span className="text-[11px] text-slate-500">24+ interconnected tech hubs</span>
+            </div>
+          </div>
+
+          <div className="studio-ribbon-item">
+            <div className="studio-ribbon-icon bg-amber-500/10 text-amber-500 border border-amber-500/20">
+              <ShieldCheck className="w-4 h-4" />
+            </div>
+            <div className="text-left">
+              <strong className="block text-slate-900 font-semibold text-[11px] uppercase tracking-wider">Verifiable Proofs</strong>
+              <span className="text-[11px] text-slate-500">Cryptographic skill credentials</span>
+            </div>
+          </div>
+
+          <div className="studio-ribbon-item">
+            <div className="studio-ribbon-icon bg-purple-500/10 text-purple-500 border border-purple-500/20">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div className="text-left">
+              <strong className="block text-slate-900 font-semibold text-[11px] uppercase tracking-wider">Applied AI Tutor</strong>
+              <span className="text-[11px] text-slate-500">Sub-150ms contextual critiques</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ====================================================================
+       * BENTO GRID SECTION (Elevated Studio Artifacts)
+       * ==================================================================== */}
+      <section className="studio-bento studio-reveal">
+        {/* Bento 1: Large Gradient Card with Interactive Kata Terminal */}
+        <div className="studio-card studio-k1">
+          <div className="top">
+            <strong>GLORIA LABS</strong>
+            <span className="chip text-xs font-mono font-bold">PROD</span>
+          </div>
+
+          {/* Interactive Code Kata Preview */}
+          <div className="studio-k1-kata">
+            <div className="bar">
+              <span className="text-emerald-400 font-bold">&gt; kata-04.distributed.ts</span>
+              <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">WASM OK</span>
+            </div>
+            <div className="space-y-1">
+              <div><span className="text-slate-400">1</span> <span className="text-purple-300">const</span> cluster = <span className="text-blue-300">new</span> RaftCluster();</div>
+              <div><span className="text-slate-400">2</span> <span className="text-purple-300">await</span> cluster.<span className="text-amber-200">replicateLog</span>(&#123; nodes: 5 &#125;);</div>
+              <div className="text-emerald-300 text-[9.5px] pt-1">&#47;&#47; ✓ Consensus achieved across 5 edge nodes [14ms]</div>
+            </div>
+          </div>
+
+          <div className="in">
+            <big>120+</big>
+            <span>
+              Production labs, database migration katas, and capstone challenges across Nairobi, Lagos, Kigali, Accra, and global remote tech hubs.
+            </span>
+          </div>
+        </div>
+
+        {/* Bento 2: Commitment & Quote with Verified Learner Signals */}
+        <div className="studio-card studio-k2">
+          <div>
+            <div className="flex items-center justify-between text-xs text-slate-500 uppercase font-mono tracking-wider">
+              <span>Rigor &amp; Standards</span>
+              <span className="text-emerald-600 font-bold">VERIFIED</span>
+            </div>
+            <span className="text-slate-700 text-sm block mt-1">Commitment to zero-toy tutorials</span>
+            <big>100%</big>
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <div className="studio-av">
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+              </div>
+              <div className="text-amber-500 text-xs font-bold tracking-widest">
+                ★★★★★ <span className="text-slate-600 font-mono text-[10px] ml-1">4.9/5</span>
+              </div>
+            </div>
+            <q>
+              Their browser-native sandboxes and AI tutoring completely reshaped how our engineering team trains. It's resilient, intelligent, and seamless.
+            </q>
+            <span className="text-[10px] text-slate-500 block mt-2 font-mono">
+              — Senior Platform Engineer, PayPulse Africa
+            </span>
+          </div>
+        </div>
+
+        {/* Bento 3 & 4 (Right Column) */}
+        <div className="studio-right">
+          {/* Bento 3: Lime Green Execution Bar */}
+          <div className="studio-card studio-k3">
+            <div>
+              <div className="text-xs uppercase font-mono tracking-wider text-slate-900/80">Monthly Compute</div>
+              <span className="text-xs font-bold text-slate-900 block mt-0.5">Interactive Executions</span>
+              <big>520k+</big>
+              <div className="studio-eq" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+            </div>
+            <div className="text-[11px] text-slate-800 font-medium">
+              Code runs and media pipelines executed monthly under fluctuating network bandwidth.
+            </div>
+          </div>
+
+          {/* Bento 4: Obsidian Regional Latency Hub */}
+          <div className="studio-card studio-k4">
+            <div className="studio-k4-wrap w-full">
+              <div className="studio-k4-row">
+                <span className="font-mono text-xs uppercase text-slate-300">African Ecosystems Reached</span>
+                <big className="text-studio-lime font-bold">24+</big>
+              </div>
+              <div className="studio-k4-chips" aria-hidden="true">
+                <span className="studio-k4-chip">NBO <b>18ms</b></span>
+                <span className="studio-k4-chip">LOS <b>32ms</b></span>
+                <span className="studio-k4-chip">KGL <b>22ms</b></span>
+                <span className="studio-k4-chip">ACC <b>40ms</b></span>
+                <span className="studio-k4-chip">CPT <b>45ms</b></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ====================================================================
+       * PLATFORM CAPABILITIES (Studio Dark Terminal Workstations)
+       * ==================================================================== */}
+      <section className="studio-capabilities-wrap studio-reveal" id="capabilities">
+        <div className="text-center max-w-2xl mx-auto space-y-3 relative z-10">
+          <div className="studio-badge dark">
+            <span className="dot lime"></span>
+            <span>Studio Architecture // Workstation Engines</span>
+          </div>
+          <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
+            Integrated Learning Studio Capabilities
+          </h2>
+          <p className="text-sm text-slate-400">
+            A cohesive environment unifying theory, interactive code execution, and high-fidelity media production.
+          </p>
+        </div>
+
+        <div className="studio-cap-grid">
+          {/* Capability 1: Resilient Systems / Code Labs */}
+          <div className="studio-cap-card group">
+            <div>
+              <div className="studio-mock-window">
+                <div className="studio-mock-dots">
+                  <i></i><i></i><i></i>
+                  <span className="studio-mock-title">sandbox_engine.ts</span>
+                </div>
+                <div className="text-slate-400 space-y-1">
+                  <div><span className="text-purple-400">export async function</span> <span className="text-blue-300">migrate</span>(db) &#123;</div>
+                  <div className="pl-3 text-slate-300"><span className="text-purple-400">await</span> db.<span className="text-amber-300">execute</span>(&#39;ALTER TABLE users...&#39;);</div>
+                  <div className="pl-3 text-emerald-400">&#47;&#47; ✓ Zero-downtime execution</div>
+                  <div>&#125;</div>
+                </div>
+                <div className="mt-3 pt-2 border-t border-white/10 flex items-center justify-between text-[9px] text-emerald-400 font-bold">
+                  <span>● PASSING: 12/12 KATAS</span>
+                  <span className="text-slate-500 font-mono">18ms latency</span>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2.5 mb-2">
+                <div className="p-2 rounded-lg bg-electric-500/20 text-electric-400 border border-electric-500/30">
+                  <Code2 className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-white">Browser-Native Code Labs</h3>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed mt-2">
+                Execute Node.js, TypeScript, and Python environments directly within isolated sandboxes. Practice database migration scripting and prepared query execution without local machine friction.
+              </p>
+            </div>
+
+            <div className="pt-4 border-t border-white/10 mt-4 flex items-center justify-between text-xs">
+              <span className="font-semibold text-studio-lime font-mono">Sandboxed Execution Engine</span>
+              <span className="text-[10px] text-slate-500 font-mono">WASM • Containers</span>
+            </div>
+          </div>
+
+          {/* Capability 2: Media Studio */}
+          <div className="studio-cap-card group">
+            <div>
+              <div className="studio-mock-window">
+                <div className="studio-mock-dots">
+                  <i></i><i></i><i></i>
+                  <span className="studio-mock-title">daw_timeline.av1</span>
+                </div>
+                {/* Visual waveform & scrubber */}
+                <div className="space-y-2 py-1">
+                  <div className="flex items-center justify-between text-[9px] text-indigo-300 font-mono">
+                    <span>TRACK 01: DIALOGUE (DSP CLEAN)</span>
+                    <span className="text-emerald-400">-14 LUFS</span>
+                  </div>
+                  <div className="h-6 bg-slate-900 rounded flex items-center justify-around px-1.5 gap-0.5">
+                    {[40, 75, 30, 90, 60, 45, 80, 50, 70, 95, 35, 65, 85, 40, 55, 90, 45, 60].map((h, i) => (
+                      <span key={i} className="w-1 bg-indigo-400/80 rounded-full" style={{ height: `${h}%` }}></span>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between text-[8.5px] text-slate-500 font-mono pt-1">
+                    <span>01:24 / 04:00</span>
+                    <span className="text-studio-lime">LOW-BANDWIDTH MODE (18kbps)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2.5 mb-2">
+                <div className="p-2 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
+                  <Video className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-white">Interactive Media Studio</h3>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed mt-2">
+                Master digital narrative production, audio waveform clean-up, and interactive branching video trees. Deliver media optimized for mobile playback across fluctuating network conditions.
+              </p>
+            </div>
+
+            <div className="pt-4 border-t border-white/10 mt-4 flex items-center justify-between text-xs">
+              <span className="font-semibold text-indigo-400 font-mono">Adaptive Streaming Pipeline</span>
+              <span className="text-[10px] text-slate-500 font-mono">AV1 • WebP • HLS</span>
+            </div>
+          </div>
+
+          {/* Capability 3: Contextual AI Tutoring */}
+          <div className="studio-cap-card group">
+            <div>
+              <div className="studio-mock-window">
+                <div className="studio-mock-dots">
+                  <i></i><i></i><i></i>
+                  <span className="studio-mock-title">ai_critique_diff.log</span>
+                </div>
+                {/* Visual AST Critique */}
+                <div className="space-y-1.5 text-[9.5px] font-mono">
+                  <div className="text-rose-400 bg-rose-950/40 px-1.5 py-0.5 rounded line-through">
+                    - db.query(`SELECT * FROM users WHERE id = $&#123;input&#125;`)
+                  </div>
+                  <div className="text-emerald-400 bg-emerald-950/40 px-1.5 py-0.5 rounded">
+                    + db.execute('SELECT id, name FROM users WHERE id = ?', [input])
+                  </div>
+                  <div className="text-slate-400 text-[8.5px] pt-1">
+                    ⚡ <b>AI Mentor:</b> Mitigated SQL injection vector &amp; enforced indexed lookup.
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2.5 mb-2">
+                <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                  <Bot className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-white">Contextual AI Tutoring</h3>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed mt-2">
+                Receive line-by-line code reviews, architectural feedback, and linguistic adaptations for regional programming concepts. Never get stuck waiting for office hours.
+              </p>
+            </div>
+
+            <div className="pt-4 border-t border-white/10 mt-4 flex items-center justify-between text-xs">
+              <span className="font-semibold text-emerald-400 font-mono">Real-Time Code Critique</span>
+              <span className="text-[10px] text-slate-500 font-mono">AST-Aware • 110ms</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ====================================================================
+       * HOW THE PLATFORM WORKS (Studio Learning Lifecycle Rail)
+       * ==================================================================== */}
+      <section className="studio-framework-wrap studio-reveal">
+        <div className="max-w-7xl mx-auto space-y-3">
+          <div className="max-w-2xl space-y-2">
+            <div className="studio-badge">
+              <span className="dot"></span>
+              <span>Studio Learning Lifecycle // How You Build &amp; Ship</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+              From First Line of Code to Verified Production Delivery
+            </h2>
+            <p className="text-sm text-slate-600">
+              A high-throughput four-stage engineering lifecycle engineered to transition learners from foundational system deconstruction to cryptographically verified production delivery.
+            </p>
+          </div>
+
+          <div className="studio-flow-grid">
+            {/* Step 1 */}
+            <div className="studio-flow-step group">
+              <div className="studio-flow-node">01</div>
+              <div className="space-y-2">
+                <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                  STEP 01
+                </span>
+                <h4 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                  Guided Exploration
+                </h4>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Deconstruct real production systems and architectural patterns with expert instructors.
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-slate-100 text-[10px] font-mono text-slate-400 flex items-center justify-between">
+                <span>Stage 1</span>
+                <span className="text-blue-600 font-bold">Architecture</span>
+              </div>
+            </div>
+
+            {/* Step 2 */}
+            <div className="studio-flow-step group">
+              <div className="studio-flow-node">02</div>
+              <div className="space-y-2">
+                <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                  STEP 02
+                </span>
+                <h4 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                  Interactive Sandbox Labs
+                </h4>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Apply code and media techniques directly in browser-based environments with instant automated tests.
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-slate-100 text-[10px] font-mono text-slate-400 flex items-center justify-between">
+                <span>Stage 2</span>
+                <span className="text-emerald-600 font-bold">Test-Driven</span>
+              </div>
+            </div>
+
+            {/* Step 3 */}
+            <div className="studio-flow-step group">
+              <div className="studio-flow-node">03</div>
+              <div className="space-y-2">
+                <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                  STEP 03
+                </span>
+                <h4 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                  Studio Capstones
+                </h4>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Assemble cohesive end-to-end applications, media series, or NLP pipelines evaluated by peers and mentors.
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-slate-100 text-[10px] font-mono text-slate-400 flex items-center justify-between">
+                <span>Stage 3</span>
+                <span className="text-purple-600 font-bold">Peer Evaluation</span>
+              </div>
+            </div>
+
+            {/* Step 4 */}
+            <div className="studio-flow-step group">
+              <div className="studio-flow-node">04</div>
+              <div className="space-y-2">
+                <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                  STEP 04
+                </span>
+                <h4 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                  Verified Portfolio
+                </h4>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Earn cryptographically verifiable credentials backed by public code repositories and media deliverables.
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-slate-100 text-[10px] font-mono text-slate-400 flex items-center justify-between">
+                <span>Stage 4</span>
+                <span className="text-emerald-600 font-bold">SHA-256 Proof</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ====================================================================
+       * CURATED PROGRAMMES (Featured Learning Tracks)
+       * ==================================================================== */}
+      <section className="studio-curriculum-wrap studio-reveal">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <div className="studio-badge">
+              <span className="dot"></span>
+              <span>Curated Curriculum // Production Tracks</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+              Featured Learning Programmes
+            </h2>
+            <p className="text-sm text-slate-600 mt-1 max-w-xl">
+              Intensive, project-driven modules designed in collaboration with regional systems architects and digital storytellers.
+            </p>
+          </div>
+          <Link to="/courses" className="self-start sm:self-auto">
+            <span className="studio-btn dark text-xs py-2 px-4 shadow-sm hover:shadow">
+              {featuredCourses.length > 0 ? `Explore All Programmes (${featuredCourses.length}+) ↗` : 'Browse Programmes ↗'}
+            </span>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {isLoadingCourses && featuredCourses.length === 0 ? (
+            [1, 2, 3].map((i) => (
+              <div key={i} className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-4 animate-pulse">
+                <div className="h-4 bg-slate-800 rounded w-1/3"></div>
+                <div className="h-6 bg-slate-800 rounded w-3/4"></div>
+                <div className="h-4 bg-slate-800 rounded w-full"></div>
+                <div className="h-8 bg-slate-800 rounded"></div>
+              </div>
+            ))
+          ) : featuredCourses.length === 0 ? (
+            <div className="col-span-full text-center py-12 px-4 bg-slate-50 rounded-2xl border border-slate-200">
+              <h3 className="text-base font-bold text-slate-900">Curriculum Launching Soon</h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                No courses published yet. Administrators and instructors can log in to create and publish courses.
+              </p>
+            </div>
+          ) : (
+            featuredCourses.map((course) => (
+              <CourseCard key={course.id} course={course} />
+            ))
+          )}
+        </div>
+      </section>
+
+      {/* ====================================================================
+       * MEASURABLE COMPETENCE BANNER (Command Center)
+       * ==================================================================== */}
+      <section className="studio-competence-wrap studio-reveal">
+        <div className="studio-competence-card">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center relative z-10">
+            <div className="space-y-4">
+              <div className="studio-badge dark">
+                <span className="dot lime"></span>
+                <span>Measurable Competence // Production-Ready</span>
+              </div>
+              <h2 className="text-2xl sm:text-4xl font-bold text-white tracking-tight">
+                Designed to Bridge the Global Technical Capability Gap
+              </h2>
+              <p className="text-sm text-slate-300 leading-relaxed">
+                Graduates master complex distributed patterns, database schema integrity, and media streaming protocols required by leading regional fintechs, AI labs, and global remote engineering teams.
+              </p>
+
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center space-x-3 text-xs sm:text-sm text-slate-200">
+                  <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </div>
+                  <span>Verified ability to write prepared statements and non-destructive SQL migrations</span>
+                </div>
+                <div className="flex items-center space-x-3 text-xs sm:text-sm text-slate-200">
+                  <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </div>
+                  <span>Hands-on experience deploying low-latency web apps under bandwidth constraints</span>
+                </div>
+                <div className="flex items-center space-x-3 text-xs sm:text-sm text-slate-200">
+                  <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  </div>
+                  <span>Direct understanding of server-side authorization boundaries and defense-in-depth</span>
+                </div>
+              </div>
+
+              <div className="pt-4 flex flex-wrap items-center gap-3">
+                <Link to="/courses" className="studio-btn">
+                  Explore Programmes <span className="arr">↗</span>
+                </Link>
+                <Link to="/register" className="studio-btn dark">
+                  Start Learning Free
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-center">
+              <div className="studio-metric-tile">
+                <Zap className="w-6 h-6 text-amber-400 mx-auto mb-2" />
+                <span className="text-xl sm:text-2xl font-bold text-white block">Low-Bandwidth</span>
+                <span className="text-xs text-slate-400 block mt-1">Offline-tolerant sandbox</span>
+              </div>
+              <div className="studio-metric-tile">
+                <ShieldCheck className="w-6 h-6 text-emerald-400 mx-auto mb-2" />
+                <span className="text-xl sm:text-2xl font-bold text-white block">Defense in Depth</span>
+                <span className="text-xs text-slate-400 block mt-1">SQL migration safety</span>
+              </div>
+              <div className="studio-metric-tile">
+                <Award className="w-6 h-6 text-studio-lime mx-auto mb-2" />
+                <span className="text-xl sm:text-2xl font-bold text-white block">Portfolio Proofs</span>
+                <span className="text-xs text-slate-400 block mt-1">Cryptographic credentials</span>
+              </div>
+              <div className="studio-metric-tile">
+                <Sparkles className="w-6 h-6 text-electric-400 mx-auto mb-2" />
+                <span className="text-xl sm:text-2xl font-bold text-white block">Applied AI</span>
+                <span className="text-xs text-slate-400 block mt-1">Contextual code mentor</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ====================================================================
+       * STUDIO DEDICATED FOOTER
+       * ==================================================================== */}
+      <MainFooter />
+    </div>
+  );
+};
+
+export default HomePage;

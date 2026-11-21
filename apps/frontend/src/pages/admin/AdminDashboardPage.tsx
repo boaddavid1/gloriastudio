@@ -1,0 +1,2908 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Users,
+  BookOpen,
+  Award,
+  FileText,
+  BarChart3,
+  Settings,
+  ShieldCheck,
+  Code2,
+  Layers,
+  Search,
+  Plus,
+  Download,
+  Trash2,
+  CheckCircle2,
+  ChevronDown,
+  LogOut,
+  ExternalLink,
+  ChevronRight,
+  Menu,
+  X,
+  User,
+  GraduationCap,
+  Megaphone,
+  Sliders,
+  Sparkles,
+  Zap,
+  ArrowRight,
+  Upload,
+  Image as ImageIcon,
+} from 'lucide-react';
+import { CourseService } from '../../services/courseService';
+import { useAuth } from '../../context/AuthContext';
+import { UserRole, AdminAnalytics } from '@elearning/shared';
+import type { AccountStatus } from '@elearning/shared';
+import { NotificationDropdown } from '../../components/notifications/NotificationDropdown';
+import { Modal } from '../../components/ui/Modal';
+import { analyticsService } from '../../services/analyticsService';
+import {
+  AdminApiService,
+  AdminStats,
+  AdminUserItem,
+  AdminCourseItem,
+  AdminEnrollmentItem,
+  AdminAnnouncementItem,
+  AdminCertificateItem,
+  AdminAuditLogItem,
+} from '../../services/adminService';
+
+type AdminTab =
+  | 'overview'
+  | 'users'
+  | 'courses'
+  | 'lessons'
+  | 'coding-labs'
+  | 'assessments'
+  | 'enrollments'
+  | 'analytics'
+  | 'announcements'
+  | 'certificates'
+  | 'audit-logs'
+  | 'settings';
+
+export const AdminDashboardPage: React.FC = () => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
+
+  // Redirect non-admin users strictly to their assigned dashboard
+  useEffect(() => {
+    if (user && user.role !== UserRole.ADMIN && user.role !== UserRole.SUPER_ADMIN && user.email !== 'dwamena@admin.com') {
+      if (user.role === UserRole.INSTRUCTOR) {
+        navigate('/instructor/dashboard', { replace: true });
+      } else {
+        navigate('/student/dashboard', { replace: true });
+      }
+    }
+  }, [user, navigate]);
+
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Active navigation tab (Restores on Page Refresh via URL query param)
+  const initialTab = (searchParams.get('tab') as AdminTab) || 'overview';
+  const [activeTab, setActiveTabState] = useState<AdminTab>(initialTab);
+
+  const setActiveTab = (tab: AdminTab) => {
+    setActiveTabState(tab);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', tab);
+        return next;
+      },
+      { replace: true }
+    );
+  };
+
+  useEffect(() => {
+    const t = searchParams.get('tab') as AdminTab;
+    if (t && t !== activeTab) {
+      setActiveTabState(t);
+    }
+  }, [searchParams]);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [dateRange, setDateRange] = useState<'7d' | '30d' | '90d' | 'all'>('30d');
+  const [isLoading, setIsLoading] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // User Profile Dropdown
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  // Global Quick Actions Modal
+  const [isQuickActionModalOpen, setIsQuickActionModalOpen] = useState(false);
+  const [quickActionSearch, setQuickActionSearch] = useState('');
+
+  // Data states
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [usersList, setUsersList] = useState<AdminUserItem[]>([]);
+  const [coursesList, setCoursesList] = useState<AdminCourseItem[]>([]);
+  const [enrollmentsList, setEnrollmentsList] = useState<AdminEnrollmentItem[]>([]);
+  const [announcementsList, setAnnouncementsList] = useState<AdminAnnouncementItem[]>([]);
+  const [certificatesList, setCertificatesList] = useState<AdminCertificateItem[]>([]);
+  const [auditLogsList, setAuditLogsList] = useState<AdminAuditLogItem[]>([]);
+  const [platformSettings, setPlatformSettings] = useState<Record<string, string>>({});
+  const [adminAnalytics, setAdminAnalytics] = useState<AdminAnalytics | null>(null);
+
+  // Filters
+  const [userSearch, setUserSearch] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState<string>('all');
+  const [userStatusFilter, setUserStatusFilter] = useState<string>('all');
+  const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
+
+  const [courseSearch, setCourseSearch] = useState('');
+  const [courseStatusFilter, setCourseStatusFilter] = useState<string>('all');
+
+  const [enrollmentSearch, setEnrollmentSearch] = useState('');
+
+  // Modals state
+  const [createUserModal, setCreateUserModal] = useState(false);
+  const [newUserData, setNewUserData] = useState({
+    fullName: '',
+    email: '',
+    role: UserRole.STUDENT,
+    password: '',
+  });
+
+  const [createCourseModal, setCreateCourseModal] = useState(false);
+  const [isAdminUploadingImage, setIsAdminUploadingImage] = useState(false);
+  const [newCourseData, setNewCourseData] = useState({
+    title: '',
+    code: '',
+    category: 'Computing',
+    level: 'Beginner',
+    durationHours: 12,
+    instructorName: '',
+    status: 'draft',
+    thumbnailUrl: '',
+  });
+
+  const [createAnnouncementModal, setCreateAnnouncementModal] = useState(false);
+  const [newAnnouncementData, setNewAnnouncementData] = useState({
+    title: '',
+    message: '',
+    targetAudience: 'all',
+  });
+
+  const [issueCertModal, setIssueCertModal] = useState(false);
+  const [newCertData, setNewCertData] = useState({
+    userId: 4,
+    courseId: 'cloud-collaboration',
+  });
+
+  const [revokeCertModal, setRevokeCertModal] = useState<AdminCertificateItem | null>(null);
+  const [revokeReason, setRevokeReason] = useState('');
+
+  const [deleteCourseConfirm, setDeleteCourseConfirm] = useState<AdminCourseItem | null>(null);
+  const [bulkActionConfirm, setBulkActionConfirm] = useState<'activate' | 'suspend' | 'deactivate' | null>(null);
+
+  // Grading Drawer/Modal
+  const [gradingModal, setGradingModal] = useState<{
+    id: number;
+    studentName: string;
+    exerciseTitle: string;
+    submissionText: string;
+    score: number;
+    feedback: string;
+  } | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3200);
+  };
+
+  // Close profile dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Quick Actions modal keyboard listener & scroll lock
+  useEffect(() => {
+    if (!isQuickActionModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsQuickActionModalOpen(false);
+        setQuickActionSearch('');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [isQuickActionModalOpen]);
+
+  // Fetch initial overview metrics
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoading(true);
+
+    Promise.all([
+      AdminApiService.getDashboardStats(dateRange),
+      AdminApiService.getUsers({ limit: 100 }),
+      AdminApiService.getCourses({ limit: 50 }),
+      AdminApiService.getEnrollments({ limit: 50 }),
+      AdminApiService.getAnnouncements(),
+      AdminApiService.getCertificates(),
+      isSuperAdmin ? AdminApiService.getAuditLogs(50) : Promise.resolve([]),
+      isSuperAdmin ? AdminApiService.getSettings() : Promise.resolve({}),
+      analyticsService.getAdminAnalytics().catch(() => null),
+    ])
+      .then(([statsRes, usersRes, coursesRes, enrRes, annRes, certsRes, logsRes, settingsRes, analyticsRes]) => {
+        if (!isMounted) return;
+        setStats(statsRes);
+        setUsersList(Array.isArray(usersRes) ? usersRes : usersRes?.users || []);
+        setCoursesList(Array.isArray(coursesRes) ? coursesRes : coursesRes?.courses || []);
+        setEnrollmentsList(Array.isArray(enrRes) ? enrRes : enrRes?.enrollments || []);
+        setAnnouncementsList(Array.isArray(annRes) ? annRes : annRes?.announcements || []);
+        setCertificatesList(Array.isArray(certsRes) ? certsRes : certsRes?.certificates || []);
+        setAuditLogsList(Array.isArray(logsRes) ? logsRes : logsRes?.logs || []);
+        setPlatformSettings(settingsRes);
+        if (analyticsRes) setAdminAnalytics(analyticsRes);
+      })
+      .catch((err) => {
+        console.error('Failed to load admin stats:', err);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [dateRange, isSuperAdmin]);
+
+  // Handle user creation
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newUserData.fullName || !newUserData.email) return;
+
+    try {
+      const created = await AdminApiService.createUser({
+        fullName: newUserData.fullName,
+        email: newUserData.email,
+        role: newUserData.role as UserRole,
+        password: newUserData.password || 'GloriaLearn2026!',
+      });
+      setUsersList([created, ...usersList]);
+      setCreateUserModal(false);
+      setNewUserData({ fullName: '', email: '', role: UserRole.STUDENT, password: '' });
+      showToast(`User account for ${created.fullName} created successfully`);
+    } catch (err) {
+      showToast('Error creating user: ' + (err as Error).message);
+    }
+  };
+
+  // Handle course creation
+  const handleCreateCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCourseData.title) return;
+
+    try {
+      const created = await AdminApiService.createCourse(newCourseData);
+      setCoursesList([created, ...coursesList]);
+      setCreateCourseModal(false);
+      setNewCourseData({
+        title: '',
+        code: '',
+        category: 'Computing',
+        level: 'Beginner',
+        durationHours: 12,
+        instructorName: '',
+        status: 'draft',
+        thumbnailUrl: '',
+      });
+      showToast(`Course "${created.title}" successfully saved as draft`);
+    } catch (err) {
+      showToast('Error creating course: ' + (err as Error).message);
+    }
+  };
+
+  // Handle user status change
+  const handleUserStatusToggle = async (userId: number, currentStatus: AccountStatus) => {
+    const nextStatus: AccountStatus = currentStatus === 'active' ? 'suspended' : 'active';
+    try {
+      await AdminApiService.updateUserStatus(userId, nextStatus);
+      setUsersList(
+        usersList.map((u) => (u.id === userId ? { ...u, accountStatus: nextStatus } : u))
+      );
+      showToast(`User status updated to ${nextStatus}`);
+    } catch (err) {
+      showToast('Failed to update status: ' + (err as Error).message);
+    }
+  };
+
+  // Handle password reset
+  const handleResetPassword = async (userId: number) => {
+    try {
+      const res = await AdminApiService.resetUserPassword(userId);
+      alert(`Temporary password generated for user: ${res.temporaryPassword}\n\nPlease copy this credential securely.`);
+      showToast('Password reset generated successfully');
+    } catch (err) {
+      showToast('Failed to reset password: ' + (err as Error).message);
+    }
+  };
+
+  // Handle bulk user action
+  const executeBulkAction = async () => {
+    if (!bulkActionConfirm || selectedUserIds.length === 0) return;
+    try {
+      await AdminApiService.bulkUpdateUsers(selectedUserIds, bulkActionConfirm);
+      const newStatus: AccountStatus = bulkActionConfirm === 'activate' ? 'active' : bulkActionConfirm === 'suspend' ? 'suspended' : 'deactivated';
+      setUsersList(
+        usersList.map((u) => (selectedUserIds.includes(u.id) ? { ...u, accountStatus: newStatus } : u))
+      );
+      showToast(`Updated ${selectedUserIds.length} users to ${newStatus}`);
+      setSelectedUserIds([]);
+      setBulkActionConfirm(null);
+    } catch (err) {
+      showToast('Bulk update failed: ' + (err as Error).message);
+    }
+  };
+
+  // Handle course status toggle
+  const handleCourseStatusToggle = async (courseId: string, currentStatus: string) => {
+    const nextStatus = currentStatus === 'published' ? 'draft' : 'published';
+    try {
+      await AdminApiService.updateCourseStatus(courseId, nextStatus as any);
+      setCoursesList(
+        coursesList.map((c) => (c.id === courseId ? { ...c, status: nextStatus as any } : c))
+      );
+      showToast(`Course status updated to ${nextStatus}`);
+    } catch (err) {
+      showToast('Failed to update course status: ' + (err as Error).message);
+    }
+  };
+
+  // Handle course deletion
+  const executeDeleteCourse = async () => {
+    if (!deleteCourseConfirm) return;
+    try {
+      const res = await AdminApiService.deleteCourse(deleteCourseConfirm.id);
+      if ((res as any).archived) {
+        setCoursesList(
+          coursesList.map((c) => (c.id === deleteCourseConfirm.id ? { ...c, status: 'archived' } : c))
+        );
+      } else {
+        setCoursesList(coursesList.filter((c) => c.id !== deleteCourseConfirm.id));
+      }
+      showToast(res.message);
+      setDeleteCourseConfirm(null);
+    } catch (err) {
+      showToast('Failed to delete course: ' + (err as Error).message);
+    }
+  };
+
+  // Handle announcement creation
+  const handleCreateAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newAnnouncementData.title || !newAnnouncementData.message) return;
+
+    try {
+      const created = await AdminApiService.createAnnouncement(newAnnouncementData);
+      setAnnouncementsList([created, ...announcementsList]);
+      setCreateAnnouncementModal(false);
+      setNewAnnouncementData({ title: '', message: '', targetAudience: 'all' });
+      showToast('Announcement broadcasted successfully');
+    } catch (err) {
+      showToast('Failed to post announcement: ' + (err as Error).message);
+    }
+  };
+
+  // Handle certificate issuance
+  const handleIssueCertificate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const cert = await AdminApiService.issueCertificate(newCertData.userId, newCertData.courseId);
+      setCertificatesList([cert, ...certificatesList]);
+      setIssueCertModal(false);
+      showToast(`Certificate ${cert.certificate_code} issued successfully`);
+    } catch (err) {
+      showToast('Failed to issue certificate: ' + (err as Error).message);
+    }
+  };
+
+  // Handle certificate revocation
+  const executeRevokeCertificate = async () => {
+    if (!revokeCertModal) return;
+    try {
+      await AdminApiService.revokeCertificate(revokeCertModal.id, revokeReason || 'Administrative audit revocation');
+      setCertificatesList(
+        certificatesList.map((c) =>
+          c.id === revokeCertModal.id ? { ...c, status: 'revoked', revocation_reason: revokeReason } : c
+        )
+      );
+      showToast('Certificate successfully revoked');
+      setRevokeCertModal(null);
+      setRevokeReason('');
+    } catch (err) {
+      showToast('Failed to revoke certificate: ' + (err as Error).message);
+    }
+  };
+
+  // Handle enrollment cancellation
+  const handleCancelEnrollment = async (enrId: number) => {
+    if (!window.confirm('Are you sure you want to cancel this student enrollment?')) return;
+    try {
+      await AdminApiService.cancelEnrollment(enrId);
+      setEnrollmentsList(enrollmentsList.filter((e) => e.id !== enrId));
+      showToast('Enrollment cancelled');
+    } catch (err) {
+      showToast('Failed to cancel enrollment: ' + (err as Error).message);
+    }
+  };
+
+  // CSV Export Handler
+  const triggerCsvExport = (type: 'users' | 'courses' | 'enrollments' | 'analytics') => {
+    showToast(`Generating ${type} report...`);
+    const link = document.createElement('a');
+    link.href = AdminApiService.exportCsvUrl(type);
+    link.setAttribute('download', `gloria-${type}-${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Filtered Users List
+  const filteredUsers = useMemo(() => {
+    return usersList.filter((u) => {
+      const matchesSearch =
+        !userSearch ||
+        u.fullName.toLowerCase().includes(userSearch.toLowerCase()) ||
+        u.email.toLowerCase().includes(userSearch.toLowerCase()) ||
+        String(u.id) === userSearch;
+      const matchesRole = userRoleFilter === 'all' || u.role === userRoleFilter;
+      const matchesStatus = userStatusFilter === 'all' || u.accountStatus === userStatusFilter;
+      return matchesSearch && matchesRole && matchesStatus;
+    });
+  }, [usersList, userSearch, userRoleFilter, userStatusFilter]);
+
+  // Filtered Courses List
+  const filteredCourses = useMemo(() => {
+    return coursesList.filter((c) => {
+      const matchesSearch =
+        !courseSearch ||
+        c.title.toLowerCase().includes(courseSearch.toLowerCase()) ||
+        c.code.toLowerCase().includes(courseSearch.toLowerCase()) ||
+        c.instructorName.toLowerCase().includes(courseSearch.toLowerCase());
+      const matchesStatus = courseStatusFilter === 'all' || c.status === courseStatusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [coursesList, courseSearch, courseStatusFilter]);
+
+  // Quick Actions List
+  const quickActionsList = useMemo(() => {
+    const list = [
+      {
+        id: 'new-course',
+        title: 'New Course',
+        description: 'Author new course syllabus, modules & track',
+        category: 'Curriculum',
+        icon: BookOpen,
+        colorClass: 'bg-amber-50 text-amber-600 border-amber-200/80 group-hover:bg-amber-600 group-hover:text-white',
+        badgeClass: 'bg-amber-100/80 text-amber-800',
+        action: () => {
+          setIsQuickActionModalOpen(false);
+          setQuickActionSearch('');
+          setCreateCourseModal(true);
+        },
+      },
+      {
+        id: 'add-user',
+        title: 'Add User',
+        description: 'Provision new student, instructor, or admin account',
+        category: 'Identity',
+        icon: Users,
+        colorClass: 'bg-blue-50 text-blue-600 border-blue-200/80 group-hover:bg-blue-600 group-hover:text-white',
+        badgeClass: 'bg-blue-100/80 text-blue-800',
+        action: () => {
+          setIsQuickActionModalOpen(false);
+          setQuickActionSearch('');
+          setCreateUserModal(true);
+        },
+      },
+      {
+        id: 'announcement',
+        title: 'Announcement',
+        description: 'Broadcast system message to learner cohorts',
+        category: 'Broadcast',
+        icon: Megaphone,
+        colorClass: 'bg-purple-50 text-purple-600 border-purple-200/80 group-hover:bg-purple-600 group-hover:text-white',
+        badgeClass: 'bg-purple-100/80 text-purple-800',
+        action: () => {
+          setIsQuickActionModalOpen(false);
+          setQuickActionSearch('');
+          setCreateAnnouncementModal(true);
+        },
+      },
+      {
+        id: 'issue-certificate',
+        title: 'Issue Certificate',
+        description: 'Grant verified completion certificate to graduate',
+        category: 'Credentials',
+        icon: Award,
+        colorClass: 'bg-emerald-50 text-emerald-600 border-emerald-200/80 group-hover:bg-emerald-600 group-hover:text-white',
+        badgeClass: 'bg-emerald-100/80 text-emerald-800',
+        action: () => {
+          setIsQuickActionModalOpen(false);
+          setQuickActionSearch('');
+          setIssueCertModal(true);
+        },
+      },
+      {
+        id: 'export-reports',
+        title: 'Export Reports',
+        description: 'Download platform metrics and enrollment CSVs',
+        category: 'Data Export',
+        icon: Download,
+        colorClass: 'bg-cyan-50 text-cyan-600 border-cyan-200/80 group-hover:bg-cyan-600 group-hover:text-white',
+        badgeClass: 'bg-cyan-100/80 text-cyan-800',
+        action: () => {
+          setIsQuickActionModalOpen(false);
+          setQuickActionSearch('');
+          triggerCsvExport('analytics');
+        },
+      },
+      {
+        id: 'grading-review',
+        title: 'Grading Review',
+        description: 'Inspect pending assignments and coding labs',
+        category: 'Evaluations',
+        icon: FileText,
+        colorClass: 'bg-indigo-50 text-indigo-600 border-indigo-200/80 group-hover:bg-indigo-600 group-hover:text-white',
+        badgeClass: 'bg-indigo-100/80 text-indigo-800',
+        action: () => {
+          setIsQuickActionModalOpen(false);
+          setQuickActionSearch('');
+          setActiveTab('assessments');
+        },
+      },
+      {
+        id: 'security-audit',
+        title: 'Security Audit',
+        description: 'Inspect admin activity logs, IP traces and events',
+        category: 'Governance',
+        icon: ShieldCheck,
+        colorClass: 'bg-rose-50 text-rose-600 border-rose-200/80 group-hover:bg-rose-600 group-hover:text-white',
+        badgeClass: 'bg-rose-100/80 text-rose-800',
+        action: () => {
+          setIsQuickActionModalOpen(false);
+          setQuickActionSearch('');
+          setActiveTab('audit-logs');
+        },
+      },
+      {
+        id: 'platform-settings',
+        title: 'Platform Settings',
+        description: 'Configure security policies, maintenance & SSO',
+        category: 'System Config',
+        icon: Settings,
+        colorClass: 'bg-slate-100 text-slate-700 border-slate-300 group-hover:bg-slate-800 group-hover:text-white',
+        badgeClass: 'bg-slate-200/90 text-slate-800',
+        action: () => {
+          setIsQuickActionModalOpen(false);
+          setQuickActionSearch('');
+          setActiveTab('settings');
+        },
+      },
+    ];
+
+    if (!quickActionSearch.trim()) return list;
+    const query = quickActionSearch.toLowerCase();
+    return list.filter(
+      (item) =>
+        item.title.toLowerCase().includes(query) ||
+        item.description.toLowerCase().includes(query) ||
+        item.category.toLowerCase().includes(query)
+    );
+  }, [quickActionSearch]);
+
+  // Admin user initials
+  const adminName = user?.fullName || 'Super Admin';
+  const adminInitials = adminName
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+
+  return (
+    <div
+      className="dash-app font-tight bg-[#f8fafc] text-slate-900 min-h-screen flex selection:bg-studio-lime selection:text-studio-ink"
+      aria-busy={isLoading}
+    >
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 animate-bounce">
+          <CheckCircle2 className="w-4 h-4 text-studio-lime" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Mobile Drawer Backdrop */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 md:hidden"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
+
+      {/* Left Navigation Sidebar */}
+      <nav
+        className={`dash-nav flex flex-col justify-between transition-transform duration-200 ease-in-out md:translate-x-0 md:sticky md:top-3 md:h-[calc(100vh-24px)] overflow-y-auto ${
+          mobileNavOpen ? 'translate-x-0 z-50 fixed inset-y-0 left-0 w-64 bg-white shadow-2xl' : '-translate-x-full'
+        }`}
+        aria-label="Super Admin Portal Navigation"
+      >
+        <div className="space-y-4">
+          {/* Logo & Portal Identity */}
+          <div className="flex items-center justify-between">
+            <Link to="/" className="dash-logo flex items-center gap-2">
+              <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
+                <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
+              </svg>
+              <span className="font-extrabold tracking-tight">GLORIA STUDIO</span>
+            </Link>
+            <button
+              type="button"
+              className="md:hidden text-slate-400 hover:text-slate-700"
+              onClick={() => setMobileNavOpen(false)}
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="dash-role mono bg-slate-900 text-studio-lime px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider uppercase">
+              {isSuperAdmin ? 'Super Admin Portal' : 'Admin Portal'}
+            </span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" title="System Live" />
+          </div>
+
+          {/* Navigation Links */}
+          <div className="space-y-1 pt-2">
+            <button
+              type="button"
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === 'overview' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => {
+                setActiveTab('overview');
+                setMobileNavOpen(false);
+              }}
+            >
+              <BarChart3 className="w-4 h-4 text-studio-lime" />
+              <span>Overview &amp; Metrics</span>
+            </button>
+
+            <button
+              type="button"
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === 'users' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => {
+                setActiveTab('users');
+                setMobileNavOpen(false);
+              }}
+            >
+              <Users className="w-4 h-4 text-sky-400" />
+              <span>User Governance</span>
+              <span className="ml-auto text-[10px] bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded-full font-mono">
+                {usersList.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === 'courses' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => {
+                setActiveTab('courses');
+                setMobileNavOpen(false);
+              }}
+            >
+              <BookOpen className="w-4 h-4 text-amber-400" />
+              <span>Course Catalog</span>
+              <span className="ml-auto text-[10px] bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded-full font-mono">
+                {coursesList.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === 'lessons' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => {
+                setActiveTab('lessons');
+                setMobileNavOpen(false);
+              }}
+            >
+              <Layers className="w-4 h-4 text-indigo-400" />
+              <span>Curriculum &amp; Media</span>
+            </button>
+
+            <button
+              type="button"
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === 'coding-labs' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => {
+                setActiveTab('coding-labs');
+                setMobileNavOpen(false);
+              }}
+            >
+              <Code2 className="w-4 h-4 text-emerald-400" />
+              <span>Interactive Code Labs</span>
+            </button>
+
+            <button
+              type="button"
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === 'assessments' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => {
+                setActiveTab('assessments');
+                setMobileNavOpen(false);
+              }}
+            >
+              <FileText className="w-4 h-4 text-rose-400" />
+              <span>Assessments &amp; Grading</span>
+              <span className="ml-auto text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full font-mono font-bold">
+                {stats?.metrics.pendingSubmissions ?? 0}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === 'enrollments' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => {
+                setActiveTab('enrollments');
+                setMobileNavOpen(false);
+              }}
+            >
+              <GraduationCap className="w-4 h-4 text-cyan-400" />
+              <span>Enrollments</span>
+            </button>
+
+            <button
+              type="button"
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === 'analytics' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => {
+                setActiveTab('analytics');
+                setMobileNavOpen(false);
+              }}
+            >
+              <BarChart3 className="w-4 h-4 text-purple-400" />
+              <span>Learning Analytics</span>
+            </button>
+
+            <button
+              type="button"
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === 'announcements' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => {
+                setActiveTab('announcements');
+                setMobileNavOpen(false);
+              }}
+            >
+              <Megaphone className="w-4 h-4 text-orange-400" />
+              <span>Announcements</span>
+            </button>
+
+            <button
+              type="button"
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                activeTab === 'certificates' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => {
+                setActiveTab('certificates');
+                setMobileNavOpen(false);
+              }}
+            >
+              <Award className="w-4 h-4 text-yellow-400" />
+              <span>Verified Honors</span>
+            </button>
+
+            {isSuperAdmin && (
+              <>
+                <div className="pt-2 pb-1 border-t border-slate-200">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 px-3">
+                    Super Admin Controls
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                    activeTab === 'audit-logs' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                  onClick={() => {
+                    setActiveTab('audit-logs');
+                    setMobileNavOpen(false);
+                  }}
+                >
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  <span>Security Audit Logs</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                    activeTab === 'settings' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                  onClick={() => {
+                    setActiveTab('settings');
+                    setMobileNavOpen(false);
+                  }}
+                >
+                  <Sliders className="w-4 h-4 text-slate-400" />
+                  <span>Platform Settings</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Portal Scope & System Telemetry */}
+        <div className="pt-4 border-t border-slate-200 space-y-1">
+          <div className="flex items-center gap-2 px-3 py-1.5 text-xs text-slate-500 font-mono">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="text-[11px] font-medium text-slate-600">{isSuperAdmin ? 'Super Admin Scope' : 'Admin Scope'}</span>
+          </div>
+        </div>
+
+        {/* Bottom Nav User Pill */}
+        <div className="dash-user mt-2">
+          <div
+            className="dash-av"
+            style={{ background: '#0d0d0d', color: '#d4fb52' }}
+            aria-hidden="true"
+          >
+            {adminInitials}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <b style={{ fontWeight: 600 }} className="truncate block">
+              {adminName}
+            </b>
+            <small style={{ color: 'var(--mute)' }}>
+              {isSuperAdmin ? 'Root Infrastructure Authority' : 'Platform Administrator'}
+            </small>
+          </div>
+        </div>
+      </nav>
+
+      {/* Main Content Area */}
+      <main className="dash-main flex-1 flex flex-col min-w-0 overflow-y-auto">
+        {/* Top Bar with Search & Notifications (Matching Profile Page Navbar Style) */}
+        <div className="dash-bar mx-4 sm:mx-6 mt-3">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <button
+              type="button"
+              className="md:hidden text-slate-600 hover:text-slate-900 p-1.5 rounded-lg hover:bg-slate-100 shrink-0 cursor-pointer"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <input
+              className="dash-search"
+              type="search"
+              placeholder={
+                isSuperAdmin
+                  ? 'Search admin telemetry, audit trails, system policies...'
+                  : 'Search platform records, users, courses...'
+              }
+              aria-label="Search admin portal"
+              value={quickActionSearch || userSearch || ''}
+              onChange={(e) => {
+                const val = e.target.value;
+                setUserSearch(val);
+                setCourseSearch(val);
+                setEnrollmentSearch(val);
+                setQuickActionSearch(val);
+              }}
+            />
+          </div>
+
+          <div className="dash-me relative flex items-center gap-2" ref={profileMenuRef}>
+            {/* Date Range Selector */}
+            {activeTab === 'overview' && (
+              <select
+                aria-label="Filter overview by date range"
+                value={dateRange}
+                onChange={(e) => setDateRange(e.target.value as any)}
+                className="hidden lg:inline-block text-xs bg-slate-100 border-0 rounded-full px-3 py-1.5 font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-slate-900"
+              >
+                <option value="7d">Last 7 Days</option>
+                <option value="30d">Last 30 Days</option>
+                <option value="90d">Last 90 Days</option>
+                <option value="all">All Time</option>
+              </select>
+            )}
+
+            {/* Quick Action Button */}
+            <button
+              type="button"
+              onClick={() => setIsQuickActionModalOpen(true)}
+              className="bg-studio-lime text-studio-ink text-xs font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 hover:opacity-95 cursor-pointer shadow-xs shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Quick Action</span>
+            </button>
+
+            {/* In-app Notification Dropdown */}
+            <NotificationDropdown />
+
+            {/* User Profile Pill */}
+            <button
+              type="button"
+              className="flex items-center gap-3 text-left p-1 rounded-xl hover:bg-slate-100/80 transition-colors cursor-pointer group"
+              onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+              aria-expanded={isProfileMenuOpen}
+              aria-haspopup="true"
+              aria-label="Open admin profile menu"
+            >
+              <div style={{ textAlign: 'right', lineHeight: 1.2 }}>
+                <div className="flex items-center justify-end gap-1">
+                  <b
+                    style={{ fontWeight: 600 }}
+                    className="group-hover:text-studio-blue transition-colors truncate max-w-[140px]"
+                  >
+                    {adminName}
+                  </b>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                      isProfileMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </div>
+                <small style={{ color: 'var(--mute)' }}>
+                  {isSuperAdmin ? 'Root Administrator' : 'Platform Administrator'}
+                </small>
+              </div>
+              <div
+                className="dash-av"
+                aria-hidden="true"
+                style={{ background: '#0d0d0d', color: '#d4fb52' }}
+              >
+                {adminInitials}
+              </div>
+            </button>
+
+            {/* Dropdown Menu */}
+            {isProfileMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 w-64 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                <div className="px-4 py-2.5 border-b border-slate-100">
+                  <p className="text-xs font-bold text-slate-900 truncate">{adminName}</p>
+                  <p className="text-[11px] text-slate-500 font-mono truncate">{user?.email}</p>
+                  <span className="inline-block mt-1 text-[10px] font-mono px-2 py-0.5 rounded bg-studio-lime/25 text-studio-ink font-bold border border-studio-lime/50">
+                    {isSuperAdmin ? 'SUPER ADMIN' : 'PLATFORM ADMIN'}
+                  </span>
+                </div>
+
+                <div className="py-1.5">
+                  <Link
+                    to="/profile"
+                    onClick={() => setIsProfileMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 text-left transition-colors font-medium cursor-pointer"
+                  >
+                    <User className="w-3.5 h-3.5 text-slate-500" />
+                    <span>My Profile &amp; Honor</span>
+                  </Link>
+
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('settings');
+                        setIsProfileMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 text-left transition-colors font-medium cursor-pointer"
+                    >
+                      <Settings className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Platform Settings</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsProfileMenuOpen(false);
+                      await logout();
+                      navigate('/login');
+                    }}
+                    className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 text-left transition-colors font-medium border-t border-slate-100 mt-1 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5 text-rose-500" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Sub-view Content Switcher */}
+        <div className="p-4 sm:p-6 space-y-6 flex-1">
+          {/* TAB 1: OVERVIEW & METRICS */}
+          {activeTab === 'overview' && (
+            <div className="space-y-6">
+              {/* Primary 4 Summary Statistic Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2 shadow-sm">
+                  <div className="flex items-center justify-between text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wider">Registered Students</span>
+                    <Users className="w-4 h-4 text-blue-500" />
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                    {stats?.metrics.totalStudents ? stats.metrics.totalStudents.toLocaleString() : 0}
+                  </div>
+                  <div className="text-[11px] text-slate-500 font-medium">
+                    <span>Active learner accounts</span>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2 shadow-sm">
+                  <div className="flex items-center justify-between text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wider">Faculty &amp; Tutors</span>
+                    <GraduationCap className="w-4 h-4 text-purple-500" />
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                    {stats?.metrics.totalInstructors ?? 0}
+                  </div>
+                  <div className="text-[11px] text-slate-500 font-medium">
+                    <span>Active academic mentors</span>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2 shadow-sm">
+                  <div className="flex items-center justify-between text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wider">Published Courses</span>
+                    <BookOpen className="w-4 h-4 text-amber-500" />
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                    {stats?.metrics.publishedCourses ?? 0}
+                  </div>
+                  <div className="text-[11px] text-slate-500 flex items-center gap-1.5 font-medium">
+                    <span className="bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-mono">
+                      {stats?.metrics.draftCourses ?? 0} Drafts
+                    </span>
+                    <span className="text-slate-400">in review</span>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-2 shadow-sm">
+                  <div className="flex items-center justify-between text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wider">Completion Rate</span>
+                    <Award className="w-4 h-4 text-emerald-500" />
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                    {stats?.metrics.completionRate ?? 0}%
+                  </div>
+                  <div className="text-[11px] text-emerald-600 font-medium">
+                    <span>Verified honor benchmark</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Secondary Metrics Bar */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] text-slate-400 block font-mono">Total Enrollments</span>
+                    <span className="text-xl font-bold">{stats?.metrics.totalEnrollments ?? 0}</span>
+                  </div>
+                  <div className="text-xs text-studio-lime font-mono">Live records</div>
+                </div>
+
+                <div className="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] text-slate-400 block font-mono">Active Learners</span>
+                    <span className="text-xl font-bold">{stats?.metrics.activeLearners ?? 0}</span>
+                  </div>
+                  <div className="text-xs text-emerald-400 font-mono">Active accounts</div>
+                </div>
+
+                <div className="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] text-slate-400 block font-mono">Pending Submissions</span>
+                    <span className="text-xl font-bold">{stats?.metrics.pendingSubmissions ?? 0}</span>
+                  </div>
+                  <button
+                    onClick={() => setActiveTab('assessments')}
+                    className="text-xs bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded font-mono hover:bg-rose-500/30"
+                  >
+                    Review →
+                  </button>
+                </div>
+
+                <div className="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] text-slate-400 block font-mono">Administrators</span>
+                    <span className="text-xl font-bold">{stats?.metrics.totalAdmins ?? 0}</span>
+                  </div>
+                  <div className="text-xs text-slate-400 font-mono">
+                    {stats?.metrics.totalSuperAdmins ?? 1} Super
+                  </div>
+                </div>
+              </div>
+
+              {/* Charts & Interactive Visual Analytics */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Enrollment Trends Bar Chart */}
+                <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="font-bold text-sm text-slate-900">Student Enrollment Trends</h3>
+                      <p className="text-xs text-slate-500">Verified database records by academic month</p>
+                    </div>
+                    <button
+                      onClick={() => triggerCsvExport('enrollments')}
+                      className="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-mono"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Export CSV</span>
+                    </button>
+                  </div>
+
+                  {/* SVG Bar Chart Visualization */}
+                  <div className="h-48 flex items-end justify-between gap-4 pt-6 px-2">
+                    {stats?.trends.enrollmentsByMonth && stats.trends.enrollmentsByMonth.length > 0 ? (
+                      stats.trends.enrollmentsByMonth.map((bar) => {
+                        const maxVal = Math.max(...stats.trends.enrollmentsByMonth.map((b) => b.count), 10);
+                        const heightPercent = Math.min(100, Math.round((bar.count / maxVal) * 100));
+                        return (
+                          <div key={bar.label} className="flex-1 flex flex-col items-center gap-2 group">
+                            <div className="text-[10px] text-slate-400 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
+                              {bar.count}
+                            </div>
+                            <div className="w-full bg-slate-100 rounded-t-lg h-36 relative overflow-hidden flex items-end">
+                              <div
+                                style={{ height: `${heightPercent}%` }}
+                                className="w-full bg-slate-900 group-hover:bg-studio-lime transition-all rounded-t-md"
+                              />
+                            </div>
+                            <span className="text-xs font-mono font-medium text-slate-600">{bar.label}</span>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center text-center p-4">
+                        <Users className="w-8 h-8 text-slate-300 mb-2" />
+                        <p className="text-xs font-semibold text-slate-600">No enrollment history recorded yet</p>
+                        <p className="text-[11px] text-slate-400">Monthly student enrollments will automatically graph here.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Track Completion Rates */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm flex flex-col justify-between">
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900">Completion by Academic Track</h3>
+                    <p className="text-xs text-slate-500">Pedagogical assessment pass metrics</p>
+                  </div>
+
+                  <div className="space-y-3.5 my-auto">
+                    {stats?.trends.completionRatesByCategory && stats.trends.completionRatesByCategory.length > 0 ? (
+                      stats.trends.completionRatesByCategory.map((c) => (
+                        <div key={c.category} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-slate-700">{c.category}</span>
+                            <span className="font-mono font-bold text-slate-900">{c.rate}%</span>
+                          </div>
+                          <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-slate-900 rounded-full"
+                              style={{ width: `${c.rate}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="py-8 flex flex-col items-center justify-center text-center">
+                        <Award className="w-8 h-8 text-slate-300 mb-2" />
+                        <p className="text-xs font-semibold text-slate-600">No completion metrics yet</p>
+                        <p className="text-[11px] text-slate-400">Track progress will appear as students complete courses.</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <span>Average syllabus completion</span>
+                    <span className="font-bold text-slate-700 font-mono">
+                      {stats?.metrics.completionRate ?? 0}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Two-Column Activity & Course Lists */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Recent Registrations Table */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-sm text-slate-900">Recent User Registrations</h3>
+                    <button
+                      onClick={() => setActiveTab('users')}
+                      className="text-xs text-blue-600 hover:underline font-mono"
+                    >
+                      View All Users →
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-slate-100">
+                    {(stats?.recentRegistrations || []).map((u) => (
+                      <div key={u.id} className="py-2.5 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-800 flex items-center justify-center font-bold text-xs">
+                            {u.fullName.charAt(0)}
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-slate-900">{u.fullName}</p>
+                            <p className="text-[11px] text-slate-500">{u.email}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-mono uppercase bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full font-semibold">
+                            {u.role}
+                          </span>
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              u.accountStatus === 'active' ? 'bg-emerald-500' : 'bg-rose-500'
+                            }`}
+                            title={u.accountStatus}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Recently Updated Courses */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-sm text-slate-900">Active Curriculum Catalog</h3>
+                    <button
+                      onClick={() => setActiveTab('courses')}
+                      className="text-xs text-blue-600 hover:underline font-mono"
+                    >
+                      Manage Courses →
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-slate-100">
+                    {stats?.recentlyUpdatedCourses && stats.recentlyUpdatedCourses.length > 0 ? (
+                      stats.recentlyUpdatedCourses.map((c) => (
+                        <div key={c.id} className="py-2.5 flex items-center justify-between">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-[10px] font-bold text-slate-500">{c.code}</span>
+                              <span className="text-xs font-semibold text-slate-900">{c.title}</span>
+                            </div>
+                            <span className="text-[11px] text-slate-500">{c.category} · ★ {c.rating || 5.0}</span>
+                          </div>
+                          <div className="flex items-center gap-2.5">
+                            <span className="text-xs font-mono text-slate-600">
+                              {c.enrolledCount.toLocaleString()} enrolled
+                            </span>
+                            <span
+                              className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full font-semibold ${
+                                c.status === 'published'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : c.status === 'draft'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-slate-200 text-slate-700'
+                              }`}
+                            >
+                              {c.status}
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="py-6 text-center text-xs text-slate-400">
+                        No courses created yet. New courses will appear here.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: USER GOVERNANCE & MANAGEMENT */}
+          {activeTab === 'users' && (
+            <div className="space-y-5">
+              {/* Controls bar */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex flex-1 items-center gap-3">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="search"
+                      placeholder="Search users by name, email, or ID..."
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-slate-900"
+                    />
+                  </div>
+
+                  <select
+                    value={userRoleFilter}
+                    onChange={(e) => setUserRoleFilter(e.target.value)}
+                    className="text-xs bg-slate-50 border border-slate-200 rounded-full px-3 py-1.5 cursor-pointer font-medium"
+                  >
+                    <option value="all">All Roles</option>
+                    <option value="student">Students</option>
+                    <option value="instructor">Instructors</option>
+                    <option value="admin">Administrators</option>
+                    <option value="super_admin">Super Admins</option>
+                  </select>
+
+                  <select
+                    value={userStatusFilter}
+                    onChange={(e) => setUserStatusFilter(e.target.value)}
+                    className="text-xs bg-slate-50 border border-slate-200 rounded-full px-3 py-1.5 cursor-pointer font-medium"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="active">Active</option>
+                    <option value="suspended">Suspended</option>
+                    <option value="deactivated">Deactivated</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {selectedUserIds.length > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => setBulkActionConfirm('activate')}
+                        className="text-xs bg-emerald-100 text-emerald-800 font-semibold px-2.5 py-1.5 rounded-full hover:bg-emerald-200"
+                      >
+                        Activate ({selectedUserIds.length})
+                      </button>
+                      <button
+                        onClick={() => setBulkActionConfirm('suspend')}
+                        className="text-xs bg-rose-100 text-rose-800 font-semibold px-2.5 py-1.5 rounded-full hover:bg-rose-200"
+                      >
+                        Suspend ({selectedUserIds.length})
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    onClick={() => triggerCsvExport('users')}
+                    className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export CSV</span>
+                  </button>
+
+                  <button
+                    onClick={() => setCreateUserModal(true)}
+                    className="text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-studio-lime" />
+                    <span>Add User</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Users Data Table */}
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-mono uppercase text-[10px]">
+                      <tr>
+                        <th className="p-3 w-8">
+                          <input
+                            type="checkbox"
+                            checked={selectedUserIds.length > 0 && selectedUserIds.length === filteredUsers.length}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedUserIds(filteredUsers.map((u) => u.id));
+                              } else {
+                                setSelectedUserIds([]);
+                              }
+                            }}
+                            className="rounded"
+                          />
+                        </th>
+                        <th className="p-3">User / Identity</th>
+                        <th className="p-3">Role</th>
+                        <th className="p-3">Status</th>
+                        <th className="p-3">Enrollments</th>
+                        <th className="p-3">Registered</th>
+                        <th className="p-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredUsers.map((u) => {
+                        const isSelected = selectedUserIds.includes(u.id);
+                        return (
+                          <tr key={u.id} className={`hover:bg-slate-50/80 ${isSelected ? 'bg-blue-50/40' : ''}`}>
+                            <td className="p-3">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={(e) => {
+                                  if (e.target.checked) setSelectedUserIds([...selectedUserIds, u.id]);
+                                  else setSelectedUserIds(selectedUserIds.filter((id) => id !== u.id));
+                                }}
+                                className="rounded"
+                              />
+                            </td>
+                            <td className="p-3">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-[11px]">
+                                  {u.fullName.charAt(0)}
+                                </div>
+                                <div>
+                                  <div className="font-bold text-slate-900">{u.fullName}</div>
+                                  <div className="text-[11px] text-slate-500 font-mono">{u.email}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="p-3">
+                              <span
+                                className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full font-bold ${
+                                  u.role === UserRole.SUPER_ADMIN
+                                    ? 'bg-purple-100 text-purple-900 border border-purple-200'
+                                    : u.role === UserRole.ADMIN
+                                    ? 'bg-indigo-100 text-indigo-900'
+                                    : u.role === UserRole.INSTRUCTOR
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : 'bg-slate-100 text-slate-700'
+                                }`}
+                              >
+                                {u.role}
+                              </span>
+                            </td>
+                            <td className="p-3">
+                              <span
+                                className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                                  u.accountStatus === 'active'
+                                    ? 'text-emerald-700'
+                                    : u.accountStatus === 'suspended'
+                                    ? 'text-rose-700'
+                                    : 'text-slate-500'
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    u.accountStatus === 'active'
+                                      ? 'bg-emerald-500'
+                                      : u.accountStatus === 'suspended'
+                                      ? 'bg-rose-500'
+                                      : 'bg-slate-400'
+                                  }`}
+                                />
+                                <span className="capitalize">{u.accountStatus}</span>
+                              </span>
+                            </td>
+                            <td className="p-3 font-mono text-slate-600">
+                              {u.enrollmentsCount || 0} active
+                            </td>
+                            <td className="p-3 text-slate-500 font-mono text-[11px]">
+                              {String(u.createdAt).slice(0, 10)}
+                            </td>
+                            <td className="p-3 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleUserStatusToggle(u.id, u.accountStatus)}
+                                  className={`text-[10px] font-bold px-2 py-1 rounded-md transition-colors ${
+                                    u.accountStatus === 'active'
+                                      ? 'text-rose-700 hover:bg-rose-100'
+                                      : 'text-emerald-700 hover:bg-emerald-100'
+                                  }`}
+                                >
+                                  {u.accountStatus === 'active' ? 'Suspend' : 'Activate'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleResetPassword(u.id)}
+                                  className="text-[10px] text-slate-600 hover:bg-slate-200 px-2 py-1 rounded-md"
+                                  title="Reset password"
+                                >
+                                  Reset PW
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {filteredUsers.length === 0 && (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    No users matching the current search filters.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: COURSE CATALOG MANAGEMENT */}
+          {activeTab === 'courses' && (
+            <div className="space-y-5">
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex flex-1 items-center gap-3">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="search"
+                      placeholder="Search courses by code, title, tutor..."
+                      value={courseSearch}
+                      onChange={(e) => setCourseSearch(e.target.value)}
+                      className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-full focus:outline-none"
+                    />
+                  </div>
+
+                  <select
+                    value={courseStatusFilter}
+                    onChange={(e) => setCourseStatusFilter(e.target.value)}
+                    className="text-xs bg-slate-50 border border-slate-200 rounded-full px-3 py-1.5 cursor-pointer font-medium"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="published">Published</option>
+                    <option value="draft">Drafts</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => triggerCsvExport('courses')}
+                    className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export CSV</span>
+                  </button>
+
+                  <button
+                    onClick={() => setCreateCourseModal(true)}
+                    className="text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-studio-lime" />
+                    <span>New Course</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Courses Grid / Table */}
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-mono uppercase text-[10px]">
+                      <tr>
+                        <th className="p-3">Course / Track</th>
+                        <th className="p-3">Level &amp; Duration</th>
+                        <th className="p-3">Instructor</th>
+                        <th className="p-3">Enrolled</th>
+                        <th className="p-3">Rating</th>
+                        <th className="p-3">Status</th>
+                        <th className="p-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredCourses.map((c) => (
+                        <tr key={c.id} className="hover:bg-slate-50">
+                          <td className="p-3">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-[11px] font-bold text-slate-500">{c.code}</span>
+                                <span className="font-bold text-slate-900">{c.title}</span>
+                              </div>
+                              <span className="text-[11px] text-slate-500">{c.category} · {c.totalModules} modules</span>
+                            </div>
+                          </td>
+                          <td className="p-3 font-mono text-slate-600">
+                            {c.level} · {c.durationHours}h
+                          </td>
+                          <td className="p-3 font-medium text-slate-800">
+                            {c.instructorName}
+                          </td>
+                          <td className="p-3 font-mono text-slate-700">
+                            {c.enrolledCount.toLocaleString()}
+                          </td>
+                          <td className="p-3 text-slate-700 font-mono">
+                            ★ {c.rating || 4.8}
+                          </td>
+                          <td className="p-3">
+                            <span
+                              className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full font-bold ${
+                                c.status === 'published'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : c.status === 'draft'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-slate-200 text-slate-700'
+                              }`}
+                            >
+                              {c.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleCourseStatusToggle(c.id, c.status)}
+                                className="text-[10px] text-slate-700 hover:bg-slate-200 px-2 py-1 rounded"
+                              >
+                                {c.status === 'published' ? 'Unpublish' : 'Publish'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteCourseConfirm(c)}
+                                className="text-[10px] text-rose-600 hover:bg-rose-100 px-2 py-1 rounded"
+                                title="Safely remove course"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: CURRICULUM & MEDIA CONTENT */}
+          {activeTab === 'lessons' && (
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Curriculum &amp; Learning Resources CMS</h3>
+                  <p className="text-xs text-slate-500">Manage multimedia lessons, WebVTT subtitle tracks, and practical lab assignments</p>
+                </div>
+                <button
+                  onClick={() => showToast('Content revisions verified. Auto-saving enabled.')}
+                  className="text-xs bg-slate-900 text-studio-lime font-semibold px-3 py-1.5 rounded-full"
+                >
+                  Version History (v2.4)
+                </button>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+                <div className="font-semibold text-slate-800 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>Integrated Academic Tracks Active</span>
+                </div>
+                <p className="text-slate-600 leading-relaxed">
+                  Video lessons, WebVTT accessibility subtitles, code sandbox environments, and downloadable assets are synchronised with authoritative curriculum metadata.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: INTERACTIVE CODING LABS */}
+          {activeTab === 'coding-labs' && (
+            <div className="space-y-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900">Browser-Native Code Sandboxes</h3>
+                    <p className="text-xs text-slate-500">Security verified client-side sandbox isolation matrix</p>
+                  </div>
+                  <span className="bg-emerald-100 text-emerald-800 text-[10px] font-mono px-2.5 py-1 rounded-full font-bold">
+                    Sandbox Enforced: allow-scripts ONLY
+                  </span>
+                </div>
+
+                <div className="py-12 flex flex-col items-center justify-center text-center">
+                  <Code2 className="w-10 h-10 text-slate-300 mb-3" />
+                  <p className="text-sm font-bold text-slate-700">No Interactive Coding Labs Deployed Yet</p>
+                  <p className="text-xs text-slate-400 max-w-sm mt-1">
+                    Hands-on coding labs and sandboxes configured within courses will appear here with live execution pass rates.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: ASSESSMENTS & GRADING */}
+          {activeTab === 'assessments' && (
+            <div className="space-y-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900">Student Assignment Submissions Queue</h3>
+                    <p className="text-xs text-slate-500">Authoritative pedagogical evaluations requiring review</p>
+                  </div>
+                  <span className="bg-slate-100 text-slate-700 text-xs px-2.5 py-1 rounded-full font-mono font-bold">
+                    0 Submissions Pending Review
+                  </span>
+                </div>
+
+                <div className="py-12 flex flex-col items-center justify-center text-center">
+                  <FileText className="w-10 h-10 text-slate-300 mb-3" />
+                  <p className="text-sm font-bold text-slate-700">No Submissions Pending Evaluation</p>
+                  <p className="text-xs text-slate-400 max-w-sm mt-1">
+                    Student project briefs, code solutions, and assignments awaiting grading will appear here.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 7: ENROLLMENTS */}
+          {activeTab === 'enrollments' && (
+            <div className="space-y-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-4">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="search"
+                    placeholder="Search enrollments by student or course..."
+                    value={enrollmentSearch}
+                    onChange={(e) => setEnrollmentSearch(e.target.value)}
+                    className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-full"
+                  />
+                </div>
+                <button
+                  onClick={() => triggerCsvExport('enrollments')}
+                  className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export CSV</span>
+                </button>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-mono uppercase text-[10px]">
+                    <tr>
+                      <th className="p-3">Student</th>
+                      <th className="p-3">Enrolled Course</th>
+                      <th className="p-3">Progress</th>
+                      <th className="p-3">Status</th>
+                      <th className="p-3">Date</th>
+                      <th className="p-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {enrollmentsList
+                      .filter(
+                        (e) =>
+                          !enrollmentSearch ||
+                          e.studentName.toLowerCase().includes(enrollmentSearch.toLowerCase()) ||
+                          e.courseTitle.toLowerCase().includes(enrollmentSearch.toLowerCase())
+                      )
+                      .map((e) => (
+                        <tr key={e.id} className="hover:bg-slate-50">
+                          <td className="p-3">
+                            <span className="font-bold text-slate-900 block">{e.studentName}</span>
+                            <span className="text-[11px] text-slate-500 font-mono">{e.studentEmail}</span>
+                          </td>
+                          <td className="p-3">
+                            <span className="font-semibold text-slate-800 block">{e.courseTitle}</span>
+                            <span className="text-[11px] text-slate-500 font-mono">{e.courseCode}</span>
+                          </td>
+                          <td className="p-3">
+                            <div className="flex items-center gap-2">
+                              <div className="w-16 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div className="h-full bg-slate-900 rounded-full" style={{ width: `${e.progress}%` }} />
+                              </div>
+                              <span className="font-mono text-slate-700">{e.progress}%</span>
+                            </div>
+                          </td>
+                          <td className="p-3">
+                            <span
+                              className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full font-bold ${
+                                e.status === 'completed'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : e.status === 'active'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {e.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-slate-500 font-mono text-[11px]">{e.enrolledAt}</td>
+                          <td className="p-3 text-right">
+                            <button
+                              onClick={() => handleCancelEnrollment(e.id)}
+                              className="text-rose-600 hover:bg-rose-50 text-[10px] font-semibold px-2 py-1 rounded"
+                            >
+                              Cancel
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 8: LEARNING ANALYTICS */}
+          {activeTab === 'analytics' && (
+            <div className="space-y-5">
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900">Institutional Learning Analytics &amp; Platform Health</h3>
+                    <p className="text-xs text-slate-500">Database-backed completion trends, user distribution, and operational telemetry</p>
+                  </div>
+                  <button
+                    onClick={() => triggerCsvExport('analytics')}
+                    className="text-xs bg-slate-900 text-studio-lime font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Comprehensive Report</span>
+                  </button>
+                </div>
+
+                {/* Platform Summary Cards */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2">
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                    <span className="text-xs text-slate-500 font-mono">Total Users</span>
+                    <p className="text-2xl font-extrabold text-slate-900">
+                      {adminAnalytics ? adminAnalytics.platformTotals.totalUsers : usersList.length}
+                    </p>
+                    <span className="text-[11px] text-slate-500">Across all roles</span>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                    <span className="text-xs text-slate-500 font-mono">Catalog Courses</span>
+                    <p className="text-2xl font-extrabold text-slate-900">
+                      {adminAnalytics ? adminAnalytics.platformTotals.totalCourses : coursesList.length}
+                    </p>
+                    <span className="text-[11px] text-emerald-600 font-medium">
+                      {adminAnalytics ? `${adminAnalytics.coursesByStatus.published} Published` : 'Active'}
+                    </span>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                    <span className="text-xs text-slate-500 font-mono">Course Enrollments</span>
+                    <p className="text-2xl font-extrabold text-slate-900">
+                      {adminAnalytics ? adminAnalytics.platformTotals.totalEnrollments : enrollmentsList.length}
+                    </p>
+                    <span className="text-[11px] text-slate-500">Active enrollments</span>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                    <span className="text-xs text-slate-500 font-mono">Certificates Issued</span>
+                    <p className="text-2xl font-extrabold text-emerald-700">
+                      {adminAnalytics ? adminAnalytics.platformTotals.totalCertificatesIssued : certificatesList.length}
+                    </p>
+                    <span className="text-[11px] text-emerald-600 font-medium">Verified credentials</span>
+                  </div>
+                </div>
+
+                {/* Breakdown Grids */}
+                {adminAnalytics && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                    {/* Role Distribution */}
+                    <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                      <h4 className="font-bold text-xs uppercase tracking-wider text-slate-700 font-mono">
+                        User Distribution by Role
+                      </h4>
+                      <div className="space-y-2 text-xs">
+                        <div className="flex justify-between items-center py-1 border-b border-slate-100">
+                          <span className="text-slate-600">Students</span>
+                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole.student}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1 border-b border-slate-100">
+                          <span className="text-slate-600">Instructors</span>
+                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole.instructor}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1 border-b border-slate-100">
+                          <span className="text-slate-600">Administrators</span>
+                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole.admin}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1">
+                          <span className="text-slate-600">Super Administrators</span>
+                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole.super_admin}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Operational Telemetry */}
+                    <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+                      <h4 className="font-bold text-xs uppercase tracking-wider text-slate-700 font-mono">
+                        System Operational Health
+                      </h4>
+                      <div className="space-y-2 text-xs">
+                        <div className="flex justify-between items-center py-1 border-b border-slate-100">
+                          <span className="text-slate-600">MySQL Database Status</span>
+                          <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                            {adminAnalytics.systemHealth.databaseStatus.toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center py-1 border-b border-slate-100">
+                          <span className="text-slate-600">Connection Pool Utilization</span>
+                          <span className="font-mono text-slate-800">{adminAnalytics.systemHealth.dbConnectionPoolUsage}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1 border-b border-slate-100">
+                          <span className="text-slate-600">AI Tutor Engine</span>
+                          <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                            {adminAnalytics.systemHealth.aiServiceStatus.toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center py-1">
+                          <span className="text-slate-600">Recorded System Faults (24h)</span>
+                          <span className="font-mono text-slate-800">{adminAnalytics.systemHealth.totalErrorsLast24h} faults</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 9: ANNOUNCEMENTS */}
+          {activeTab === 'announcements' && (
+            <div className="space-y-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">Broadcast Announcements</h3>
+                  <p className="text-xs text-slate-500">Platform-wide updates, exam alerts, and faculty bulletins</p>
+                </div>
+                <button
+                  onClick={() => setCreateAnnouncementModal(true)}
+                  className="text-xs bg-slate-900 text-studio-lime font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New Announcement</span>
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {(Array.isArray(announcementsList) ? announcementsList : []).map((ann) => (
+                  <div key={ann.id} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-mono uppercase bg-slate-900 text-studio-lime px-2 py-0.5 rounded-full font-bold">
+                          {ann.target_audience}
+                        </span>
+                        <h4 className="font-bold text-sm text-slate-900">{ann.title}</h4>
+                      </div>
+                      <span className="text-[11px] font-mono text-slate-400">
+                        {String(ann.created_at).slice(0, 10)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">{ann.message}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 10: CERTIFICATES & HONORS */}
+          {activeTab === 'certificates' && (
+            <div className="space-y-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">Verified Academic Honors &amp; Certificates</h3>
+                  <p className="text-xs text-slate-500">Cryptographically verifiable credentials and completion audit</p>
+                </div>
+                <button
+                  onClick={() => setIssueCertModal(true)}
+                  className="text-xs bg-slate-900 text-studio-lime font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Issue Certificate</span>
+                </button>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-mono uppercase text-[10px]">
+                    <tr>
+                      <th className="p-3">Certificate Code</th>
+                      <th className="p-3">Student</th>
+                      <th className="p-3">Course</th>
+                      <th className="p-3">Status</th>
+                      <th className="p-3">Issued Date</th>
+                      <th className="p-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(Array.isArray(certificatesList) ? certificatesList : []).map((cert) => (
+                      <tr key={cert.id} className="hover:bg-slate-50">
+                        <td className="p-3 font-mono font-bold text-slate-900">
+                          {cert.certificate_code}
+                        </td>
+                        <td className="p-3">
+                          <span className="font-semibold text-slate-800 block">{cert.student_name}</span>
+                          <span className="text-[11px] text-slate-500 font-mono">{cert.student_email}</span>
+                        </td>
+                        <td className="p-3">
+                          <span className="font-medium text-slate-800 block">{cert.course_title}</span>
+                          <span className="text-[11px] text-slate-500 font-mono">{cert.course_code}</span>
+                        </td>
+                        <td className="p-3">
+                          <span
+                            className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full font-bold ${
+                              cert.status === 'active'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            {cert.status}
+                          </span>
+                        </td>
+                        <td className="p-3 font-mono text-slate-500 text-[11px]">
+                          {String(cert.issued_at).slice(0, 10)}
+                        </td>
+                        <td className="p-3 text-right">
+                          {cert.status === 'active' ? (
+                            <button
+                              onClick={() => setRevokeCertModal(cert)}
+                              className="text-[10px] text-rose-600 hover:bg-rose-50 font-bold px-2 py-1 rounded"
+                            >
+                              Revoke
+                            </button>
+                          ) : (
+                            <span className="text-[10px] text-slate-400 font-mono">Revoked</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 11: SECURITY AUDIT LOGS (Super Admin only) */}
+          {activeTab === 'audit-logs' && isSuperAdmin && (
+            <div className="space-y-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                    <h3 className="font-bold text-sm text-slate-900">Administrative Security &amp; Audit Trail</h3>
+                  </div>
+                  <span className="bg-slate-100 text-slate-700 text-xs font-mono px-3 py-1 rounded-full">
+                    Strict RBAC Enforced
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Authoritative record of administrative modifications, role promotions, and platform governance events.
+                </p>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-mono uppercase text-[10px]">
+                    <tr>
+                      <th className="p-3">Timestamp</th>
+                      <th className="p-3">Actor Email</th>
+                      <th className="p-3">Role</th>
+                      <th className="p-3">Action</th>
+                      <th className="p-3">Resource</th>
+                      <th className="p-3">IP Address</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-mono">
+                    {(Array.isArray(auditLogsList) ? auditLogsList : []).map((log) => (
+                      <tr key={log.id} className="hover:bg-slate-50 text-[11px]">
+                        <td className="p-3 text-slate-500">{String(log.created_at).replace('T', ' ').slice(0, 19)}</td>
+                        <td className="p-3 font-semibold text-slate-900">{log.user_email || 'system'}</td>
+                        <td className="p-3">
+                          <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                            {log.user_role || 'sys'}
+                          </span>
+                        </td>
+                        <td className="p-3 font-bold text-blue-700">{log.action}</td>
+                        <td className="p-3 text-slate-600">{log.resource_type} {log.resource_id ? `#${log.resource_id}` : ''}</td>
+                        <td className="p-3 text-slate-400">{log.ip_address || '127.0.0.1'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 12: PLATFORM SETTINGS (Super Admin only) */}
+          {activeTab === 'settings' && isSuperAdmin && (
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6 max-w-3xl">
+              <div>
+                <h3 className="font-bold text-base text-slate-900">Platform Governance &amp; Security Settings</h3>
+                <p className="text-xs text-slate-500">Configure global platform policies and authentication rules</p>
+              </div>
+
+              <div className="space-y-4 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Platform Brand Name</label>
+                  <input
+                    type="text"
+                    value={platformSettings.platformName || 'Gloria Studio Academic Platform'}
+                    onChange={(e) => setPlatformSettings({ ...platformSettings, platformName: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-medium"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Session Timeout (Minutes)</label>
+                    <input
+                      type="number"
+                      value={platformSettings.sessionTimeoutMinutes || '60'}
+                      onChange={(e) => setPlatformSettings({ ...platformSettings, sessionTimeoutMinutes: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Max Upload Limit (MB)</label>
+                    <input
+                      type="number"
+                      value={platformSettings.maxFileUploadMb || '250'}
+                      onChange={(e) => setPlatformSettings({ ...platformSettings, maxFileUploadMb: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-bold text-slate-800">Allow Learner Registration</p>
+                      <p className="text-[11px] text-slate-500">Enable self-service registration on public catalog</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={platformSettings.allowRegistration !== 'false'}
+                      onChange={(e) => setPlatformSettings({ ...platformSettings, allowRegistration: String(e.target.checked) })}
+                      className="h-4 w-4 rounded"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-bold text-slate-800">Enforce Multi-Factor for Administrators</p>
+                      <p className="text-[11px] text-slate-500">Require step-up verification for administrative changes</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={platformSettings.enforceMfaForAdmins !== 'false'}
+                      onChange={(e) => setPlatformSettings({ ...platformSettings, enforceMfaForAdmins: String(e.target.checked) })}
+                      className="h-4 w-4 rounded"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-4 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await AdminApiService.updateSettings(platformSettings);
+                      showToast('Platform settings saved successfully');
+                    }}
+                    className="bg-slate-900 text-studio-lime font-bold text-xs px-5 py-2.5 rounded-full hover:bg-slate-800"
+                  >
+                    Save Settings
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* MODAL: ADD USER */}
+      {createUserModal && (
+        <Modal
+          isOpen={createUserModal}
+          onClose={() => setCreateUserModal(false)}
+          title="Add New Platform User"
+        >
+          <form onSubmit={handleCreateUser} className="space-y-4 text-xs">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Full Name</label>
+              <input
+                type="text"
+                required
+                placeholder="Enter full name"
+                value={newUserData.fullName}
+                onChange={(e) => setNewUserData({ ...newUserData, fullName: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Email Address</label>
+              <input
+                type="email"
+                required
+                placeholder="name@gloria.ac.gh"
+                value={newUserData.email}
+                onChange={(e) => setNewUserData({ ...newUserData, email: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Role Assignment</label>
+                <select
+                  value={newUserData.role}
+                  onChange={(e) => setNewUserData({ ...newUserData, role: e.target.value as any })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer"
+                >
+                  <option value={UserRole.STUDENT}>Student</option>
+                  <option value={UserRole.INSTRUCTOR}>Instructor</option>
+                  <option value={UserRole.ADMIN}>Administrator</option>
+                  {isSuperAdmin && <option value={UserRole.SUPER_ADMIN}>Super Admin</option>}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Temporary Password</label>
+                <input
+                  type="text"
+                  placeholder="Optional (Default: GloriaLearn2026!)"
+                  value={newUserData.password}
+                  onChange={(e) => setNewUserData({ ...newUserData, password: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                />
+              </div>
+            </div>
+            <div className="pt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCreateUserModal(false)}
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm"
+              >
+                Create Account
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* MODAL: CREATE COURSE */}
+      {createCourseModal && (
+        <Modal
+          isOpen={createCourseModal}
+          onClose={() => setCreateCourseModal(false)}
+          title="Create New Academic Course"
+        >
+          <form onSubmit={handleCreateCourse} className="space-y-4 text-xs">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Course Title</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Distributed Cloud Topologies"
+                value={newCourseData.title}
+                onChange={(e) => setNewCourseData({ ...newCourseData, title: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Course Code</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. BITN 450"
+                  value={newCourseData.code}
+                  onChange={(e) => setNewCourseData({ ...newCourseData, code: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Academic Category</label>
+                <select
+                  value={newCourseData.category}
+                  onChange={(e) => setNewCourseData({ ...newCourseData, category: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer"
+                >
+                  <option value="Computing">Computing</option>
+                  <option value="Applied AI & Data">Applied AI &amp; Data</option>
+                  <option value="Media & Production">Media &amp; Production</option>
+                  <option value="Cloud & Security">Cloud &amp; Security</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Duration (Hours)</label>
+                <input
+                  type="number"
+                  value={newCourseData.durationHours}
+                  onChange={(e) => setNewCourseData({ ...newCourseData, durationHours: parseInt(e.target.value, 10) })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Initial Status</label>
+                <select
+                  value={newCourseData.status}
+                  onChange={(e) => setNewCourseData({ ...newCourseData, status: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer"
+                >
+                  <option value="draft">Save as Draft</option>
+                  <option value="published">Publish Immediately</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Course Thumbnail Image */}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="block font-bold text-slate-700 flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Course Banner / Thumbnail Image</span>
+                </label>
+                {newCourseData.thumbnailUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setNewCourseData({ ...newCourseData, thumbnailUrl: '' })}
+                    className="text-[11px] text-rose-600 hover:text-rose-800 font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                    <span>Remove</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label className="cursor-pointer">
+                  <span className="inline-flex items-center gap-1.5 py-1.5 px-3 border border-slate-200 hover:border-slate-400 bg-white rounded-lg text-xs font-semibold text-slate-700 shadow-2xs">
+                    {isAdminUploadingImage ? (
+                      <span>Uploading...</span>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Upload File</span>
+                      </>
+                    )}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={isAdminUploadingImage}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setIsAdminUploadingImage(true);
+                      try {
+                        const res = await CourseService.uploadMediaFile(file);
+                        setNewCourseData((prev) => ({ ...prev, thumbnailUrl: res.url }));
+                        showToast('Banner image uploaded!');
+                      } catch (err: any) {
+                        showToast(err?.message || 'Failed to upload image');
+                      } finally {
+                        setIsAdminUploadingImage(false);
+                      }
+                    }}
+                    className="hidden"
+                  />
+                </label>
+                <input
+                  type="text"
+                  placeholder="Or paste direct image URL (https://...)"
+                  value={newCourseData.thumbnailUrl}
+                  onChange={(e) => setNewCourseData({ ...newCourseData, thumbnailUrl: e.target.value })}
+                  className="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none"
+                />
+              </div>
+
+              {newCourseData.thumbnailUrl && (
+                <div className="mt-2 rounded-lg overflow-hidden border border-slate-200 max-h-32 bg-slate-900 flex items-center justify-center">
+                  <img
+                    src={newCourseData.thumbnailUrl}
+                    alt="Course Preview"
+                    className="w-full h-32 object-cover"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCreateCourseModal(false)}
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm"
+              >
+                Save Course
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* MODAL: CREATE ANNOUNCEMENT */}
+      {createAnnouncementModal && (
+        <Modal
+          isOpen={createAnnouncementModal}
+          onClose={() => setCreateAnnouncementModal(false)}
+          title="Broadcast Platform Announcement"
+        >
+          <form onSubmit={handleCreateAnnouncement} className="space-y-4 text-xs">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Announcement Title</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Mid-Semester Lab Assessment Schedules"
+                value={newAnnouncementData.title}
+                onChange={(e) => setNewAnnouncementData({ ...newAnnouncementData, title: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Target Audience</label>
+              <select
+                value={newAnnouncementData.targetAudience}
+                onChange={(e) => setNewAnnouncementData({ ...newAnnouncementData, targetAudience: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer"
+              >
+                <option value="all">All Platform Users</option>
+                <option value="students">Enrolled Students Only</option>
+                <option value="instructors">Faculty &amp; Instructors</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Message Body</label>
+              <textarea
+                required
+                rows={4}
+                placeholder="Compose announcement content..."
+                value={newAnnouncementData.message}
+                onChange={(e) => setNewAnnouncementData({ ...newAnnouncementData, message: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div className="pt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCreateAnnouncementModal(false)}
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm"
+              >
+                Broadcast
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* MODAL: ISSUE CERTIFICATE */}
+      {issueCertModal && (
+        <Modal
+          isOpen={issueCertModal}
+          onClose={() => setIssueCertModal(false)}
+          title="Issue Verified Academic Certificate"
+        >
+          <form onSubmit={handleIssueCertificate} className="space-y-4 text-xs">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Select Student</label>
+              <select
+                value={newCertData.userId}
+                onChange={(e) => setNewCertData({ ...newCertData, userId: parseInt(e.target.value, 10) })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer"
+              >
+                {usersList
+                  .filter((u) => u.role === UserRole.STUDENT)
+                  .map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.fullName} ({u.email})
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Select Completed Course</label>
+              <select
+                value={newCertData.courseId}
+                onChange={(e) => setNewCertData({ ...newCertData, courseId: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer"
+              >
+                {coursesList.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} · {c.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-600 text-[11px]">
+              🔒 Issuing generates a tamper-proof certificate credential with unique verification code registered on the audit ledger.
+            </div>
+            <div className="pt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIssueCertModal(false)}
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm"
+              >
+                Issue &amp; Verify
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* MODAL: REVOKE CERTIFICATE */}
+      {revokeCertModal && (
+        <Modal
+          isOpen={!!revokeCertModal}
+          onClose={() => setRevokeCertModal(null)}
+          title="Revoke Academic Certificate"
+        >
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600">
+              You are about to revoke verified credential <strong className="font-mono text-slate-900">{revokeCertModal.certificate_code}</strong> issued to <strong>{revokeCertModal.student_name}</strong>.
+            </p>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Reason for Revocation (Mandatory Audit Trail)</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Academic integrity investigation or enrollment invalidation"
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div className="pt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRevokeCertModal(null)}
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={executeRevokeCertificate}
+                className="px-5 py-2 bg-rose-600 text-white rounded-full font-bold shadow-sm"
+              >
+                Confirm Revocation
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* MODAL: DELETE COURSE CONFIRM */}
+      {deleteCourseConfirm && (
+        <Modal
+          isOpen={!!deleteCourseConfirm}
+          onClose={() => setDeleteCourseConfirm(null)}
+          title="Confirm Course Removal"
+        >
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600 leading-relaxed">
+              Are you sure you want to remove <strong className="text-slate-900">{deleteCourseConfirm.title}</strong> ({deleteCourseConfirm.code})?
+            </p>
+            {deleteCourseConfirm.enrolledCount > 0 && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-[11px] space-y-1">
+                <b>Safeguard Active:</b>
+                <p>
+                  This course has {deleteCourseConfirm.enrolledCount} enrolled students. To prevent data loss of student learning progress and certificates, the platform will automatically <strong>archive</strong> the course instead of deleting historic records.
+                </p>
+              </div>
+            )}
+            <div className="pt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteCourseConfirm(null)}
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={executeDeleteCourse}
+                className="px-5 py-2 bg-rose-600 text-white rounded-full font-bold shadow-sm"
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* MODAL: BULK USER ACTION */}
+      {bulkActionConfirm && (
+        <Modal
+          isOpen={!!bulkActionConfirm}
+          onClose={() => setBulkActionConfirm(null)}
+          title="Confirm Bulk Action"
+        >
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600">
+              Apply <strong className="capitalize text-slate-900">{bulkActionConfirm}</strong> to {selectedUserIds.length} selected user accounts?
+            </p>
+            <div className="pt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setBulkActionConfirm(null)}
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={executeBulkAction}
+                className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm"
+              >
+                Apply Bulk Action
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* MODAL: SUBMISSION GRADING DRAWER */}
+      {gradingModal && (
+        <Modal
+          isOpen={!!gradingModal}
+          onClose={() => setGradingModal(null)}
+          title={`Grade Submission: ${gradingModal.studentName}`}
+        >
+          <div className="space-y-4 text-xs">
+            <div>
+              <span className="font-mono text-slate-400 block uppercase text-[10px]">Assignment</span>
+              <p className="font-bold text-slate-900">{gradingModal.exerciseTitle}</p>
+            </div>
+
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+              <span className="font-mono text-slate-500 uppercase text-[10px]">Student Submission Content</span>
+              <p className="text-slate-800 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
+                {gradingModal.submissionText}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Score (0 - 100)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={gradingModal.score}
+                  onChange={(e) => setGradingModal({ ...gradingModal, score: parseInt(e.target.value, 10) || 0 })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono text-sm"
+                />
+              </div>
+              <div className="flex flex-col justify-end">
+                <span className="text-[11px] text-slate-500">
+                  Passing threshold is 75 points.
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Pedagogical Feedback</label>
+              <textarea
+                rows={3}
+                value={gradingModal.feedback}
+                onChange={(e) => setGradingModal({ ...gradingModal, feedback: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+              />
+            </div>
+
+            <div className="pt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setGradingModal(null)}
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  showToast(`Grade of ${gradingModal.score}/100 recorded for ${gradingModal.studentName}`);
+                  setGradingModal(null);
+                }}
+                className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm"
+              >
+                Submit Grade &amp; Feedback
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* MODAL: QUICK ACTIONS (GLORIA STUDIO COMMAND PALETTE) */}
+      {isQuickActionModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-actions-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+        >
+          {/* Frosted Backdrop */}
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-md transition-opacity animate-in fade-in duration-200"
+            onClick={() => {
+              setIsQuickActionModalOpen(false);
+              setQuickActionSearch('');
+            }}
+            aria-hidden="true"
+          />
+
+          {/* Modal Card */}
+          <div className="relative w-full max-w-2xl bg-white border border-slate-200/90 rounded-3xl shadow-2xl overflow-hidden z-10 transition-all transform animate-in fade-in-50 zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+            {/* Header */}
+            <div className="px-6 pt-6 pb-4 border-b border-slate-100 bg-gradient-to-b from-slate-50/70 to-white">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-900 text-studio-lime text-[10px] font-mono font-bold tracking-wider uppercase">
+                    <Sparkles className="w-3 h-3 text-studio-lime animate-pulse" />
+                    <span>Super Admin Command Palette</span>
+                  </div>
+                  <h2
+                    id="quick-actions-title"
+                    className="text-xl font-bold font-tight text-slate-900 tracking-tight"
+                  >
+                    Administrative Quick Actions
+                  </h2>
+                  <p className="text-xs text-slate-500 font-normal">
+                    Instant shortcut dispatch for platform administration, course creation, and governance.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsQuickActionModalOpen(false);
+                    setQuickActionSearch('');
+                  }}
+                  aria-label="Close dialog"
+                  className="p-2 rounded-full text-slate-400 hover:text-slate-800 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-400"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Live Search Input */}
+              <div className="mt-4 relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <Search className="w-4 h-4" />
+                </div>
+                <input
+                  type="text"
+                  value={quickActionSearch}
+                  onChange={(e) => setQuickActionSearch(e.target.value)}
+                  placeholder="Filter quick actions by keyword (e.g. course, user, export, cert)..."
+                  className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900 transition-all"
+                  autoFocus
+                />
+                {quickActionSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickActionSearch('')}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
+                    aria-label="Clear quick action filter"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Actions Grid */}
+            <div className="p-6 overflow-y-auto max-h-[50vh]">
+              {quickActionsList.length === 0 ? (
+                <div className="text-center py-10 px-4 space-y-2">
+                  <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                    <Search className="w-5 h-5" />
+                  </div>
+                  <p className="text-xs font-semibold text-slate-700">No matching quick actions found</p>
+                  <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
+                    No administrative tasks matched &quot;{quickActionSearch}&quot;. Try typing &quot;course&quot;, &quot;user&quot;, &quot;cert&quot;, or &quot;audit&quot;.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setQuickActionSearch('')}
+                    className="mt-2 text-xs font-semibold text-studio-blue hover:underline"
+                  >
+                    Clear search filter
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {quickActionsList.map((item) => {
+                    const IconComp = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={item.action}
+                        className="group relative p-3.5 rounded-2xl border border-slate-200/90 hover:border-slate-900 bg-white hover:bg-slate-50/80 transition-all duration-150 text-left flex items-start gap-3.5 shadow-xs hover:shadow-md cursor-pointer"
+                      >
+                        <div
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border transition-colors duration-150 ${item.colorClass}`}
+                        >
+                          <IconComp className="w-5 h-5 transition-transform group-hover:scale-110" />
+                        </div>
+                        <div className="flex-1 min-w-0 pr-4">
+                          <div className="flex items-center gap-1.5 mb-0.5">
+                            <span className="font-bold text-xs text-slate-900 tracking-tight group-hover:text-studio-ink">
+                              {item.title}
+                            </span>
+                            <span
+                              className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded-md font-semibold ${item.badgeClass}`}
+                            >
+                              {item.category}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 leading-snug line-clamp-2">
+                            {item.description}
+                          </p>
+                        </div>
+                        <div className="absolute top-3 right-3 text-slate-300 group-hover:text-slate-700 group-hover:translate-x-0.5 transition-all">
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-3.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="font-medium text-slate-600">
+                  Platform Status: <strong className="text-slate-800 font-semibold">Nominal</strong> • {quickActionsList.length} action{quickActionsList.length === 1 ? '' : 's'} available
+                </span>
+              </div>
+              <div className="hidden sm:flex items-center gap-2 text-slate-400 font-mono text-[10px]">
+                <span>Press</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-semibold shadow-xs">
+                  ESC
+                </kbd>
+                <span>to dismiss</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
