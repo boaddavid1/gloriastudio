@@ -1,4 +1,5 @@
 import express, { Express } from 'express';
+import fs from 'fs';
 import path from 'path';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -23,7 +24,11 @@ export function createApp(): Express {
       origin: (origin, callback) => {
         // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
         if (!origin) return callback(null, true);
-        if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        if (
+          allowedOrigins.includes('*') ||
+          allowedOrigins.includes(origin) ||
+          origin.endsWith('.vercel.app')
+        ) {
           return callback(null, true);
         }
         return callback(new AppError(`Origin ${origin} not allowed by CORS`, 403, 'CORS_DISALLOWED'));
@@ -46,7 +51,17 @@ export function createApp(): Express {
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
   // Static uploads directory serving
-  app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+  const uploadsPath = process.env.VERCEL
+    ? path.join('/tmp', 'uploads')
+    : path.resolve(__dirname, '../uploads');
+  if (!fs.existsSync(uploadsPath)) {
+    try {
+      fs.mkdirSync(uploadsPath, { recursive: true });
+    } catch {
+      // Ephemeral environments
+    }
+  }
+  app.use('/uploads', express.static(uploadsPath));
 
   // Cookie parser
   app.use(cookieParser());
