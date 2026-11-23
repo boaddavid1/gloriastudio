@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm install --no-package-lock",
   "buildCommand": "npm run build --workspace=@elearning/shared && npm run build --workspace=@elearning/backend && npm run build --workspace=@elearning/frontend",
   "outputDirectory": "apps/frontend/dist",
   "framework": "vite",
