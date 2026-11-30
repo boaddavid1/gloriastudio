@@ -38,8 +38,8 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
 
   const navLinks = [
     { label: 'Curriculum', href: '/courses', icon: <Compass className="w-4 h-4" /> },
-    { label: 'Platform Architecture', href: '/health', icon: <Layers className="w-4 h-4" /> },
-    { label: 'System Telemetry', href: '/health', icon: <Activity className="w-4 h-4" /> },
+    { label: 'Interactive Sandbox', href: '/playground', icon: <Layers className="w-4 h-4" /> },
+    { label: 'Verify Credentials', href: '/verify', icon: <Award className="w-4 h-4" /> },
   ];
 
   return (
@@ -92,13 +92,13 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
               </Link>
 
               <Link
-                to="/health"
+                to="/verify"
                 className={`transition-colors hover:text-white flex items-center space-x-1.5 ${
-                  location.pathname === '/health' ? 'text-electric-400 font-semibold' : ''
+                  location.pathname === '/verify' ? 'text-electric-400 font-semibold' : ''
                 }`}
               >
-                <Activity className="w-4 h-4 text-emerald-400" />
-                <span>System Status</span>
+                <Award className="w-4 h-4 text-emerald-400" />
+                <span>Verify Honors</span>
               </Link>
 
               <div className="h-5 w-px bg-surface-800" aria-hidden="true" />
@@ -350,10 +350,10 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
                 Architecture &amp; Proofs
               </h4>
               <ul className="space-y-1.5 text-xs text-slate-400">
-                <li><Link to="/health" className="hover:text-slate-200 transition-colors">MySQL Health &amp; Liveness</Link></li>
-                <li><Link to="/health" className="hover:text-slate-200 transition-colors">Role &amp; Permission Matrix</Link></li>
-                <li><Link to="/health" className="hover:text-slate-200 transition-colors">3-Tier Separation Guide</Link></li>
-                <li><span className="text-slate-500">Zero Direct Database Access</span></li>
+                <li><Link to="/courses" className="hover:text-slate-200 transition-colors">Course Catalog &amp; Labs</Link></li>
+                <li><Link to="/playground" className="hover:text-slate-200 transition-colors">Client Code Sandbox</Link></li>
+                <li><Link to="/verify" className="hover:text-slate-200 transition-colors">Cryptographic Verification</Link></li>
+                <li><span className="text-slate-500">Tier-3 Relational Architecture</span></li>
               </ul>
             </div>
 

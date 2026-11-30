@@ -27,7 +27,14 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
+  const isSuperAdminUser = user.role === UserRole.SUPER_ADMIN || user.email === 'dwamena@admin.com';
+  const hasAllowedRole =
+    !allowedRoles ||
+    allowedRoles.length === 0 ||
+    allowedRoles.includes(user.role) ||
+    (isSuperAdminUser && allowedRoles.includes(UserRole.SUPER_ADMIN));
+
+  if (!hasAllowedRole) {
     // Strictly isolate portals: Redirect user immediately to their dedicated, assigned portal
     const targetPortal =
       user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN || user.email === 'dwamena@admin.com'

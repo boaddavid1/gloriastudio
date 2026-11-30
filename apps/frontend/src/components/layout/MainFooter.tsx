@@ -49,7 +49,6 @@ export const MainFooter: React.FC<MainFooterProps> = ({ className = '' }) => {
           <h5>Workspace</h5>
           <ul>
             <li><Link to="/playground">Client Code Sandbox</Link></li>
-            <li><Link to="/health">System Telemetry &amp; MySQL</Link></li>
             <li><Link to="/verify">Verify Credentials</Link></li>
             <li><Link to="/courses">Capstone Project Specs</Link></li>
             <li><Link to="/login">Student Workspace</Link></li>
@@ -79,7 +78,7 @@ export const MainFooter: React.FC<MainFooterProps> = ({ className = '' }) => {
         <div className="flex space-x-4 font-mono text-[11px]">
           <Link to="/courses" className="hover:text-white transition-colors">Curriculum</Link>
           <span>&bull;</span>
-          <Link to="/health" className="hover:text-white transition-colors">Platform Architecture</Link>
+          <Link to="/verify" className="hover:text-white transition-colors">Verify Credentials</Link>
           <span>&bull;</span>
           <span className="text-studio-lime">Zero Direct DB Access</span>
         </div>

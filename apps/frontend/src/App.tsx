@@ -144,12 +144,21 @@ export const App: React.FC = () => {
               </PublicLayout>
             }
           />
+          {/* System Status Route - Restricted Strictly to Superadmin */}
           <Route
             path="/health"
             element={
-              <PublicLayout>
-                <HealthPage />
-              </PublicLayout>
+              <ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
+                <Navigate to="/admin/dashboard?tab=system-status" replace />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/system-status"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
+                <Navigate to="/admin/dashboard?tab=system-status" replace />
+              </ProtectedRoute>
             }
           />
           <Route path="/verify" element={<CertificateVerifyPage />} />

@@ -274,16 +274,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
         {/* Sidebar Footer */}
         <div className="p-4 border-t border-surface-800/80 space-y-2">
-          <Link
-            to="/health"
-            className="flex items-center justify-between px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-slate-200 hover:bg-surface-800/50"
-          >
-            <div className="flex items-center space-x-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span>Backend Telemetry</span>
-            </div>
-            <ExternalLink className="w-3 h-3 text-slate-500" />
-          </Link>
           <button
             type="button"
             onClick={handleLogout}

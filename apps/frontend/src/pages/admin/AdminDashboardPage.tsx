@@ -30,6 +30,7 @@ import {
   ArrowRight,
   Upload,
   Image as ImageIcon,
+  Activity,
 } from 'lucide-react';
 import { CourseService } from '../../services/courseService';
 import { useAuth } from '../../context/AuthContext';
@@ -38,6 +39,7 @@ import type { AccountStatus } from '@elearning/shared';
 import { NotificationDropdown } from '../../components/notifications/NotificationDropdown';
 import { Modal } from '../../components/ui/Modal';
 import { analyticsService } from '../../services/analyticsService';
+import { SuperAdminSystemStatus } from '../../components/admin/SuperAdminSystemStatus';
 import {
   AdminApiService,
   AdminStats,
@@ -61,13 +63,14 @@ type AdminTab =
   | 'announcements'
   | 'certificates'
   | 'audit-logs'
-  | 'settings';
+  | 'settings'
+  | 'system-status';
 
 export const AdminDashboardPage: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
+  const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN || user?.email === 'dwamena@admin.com';
 
   // Redirect non-admin users strictly to their assigned dashboard
   useEffect(() => {
@@ -100,10 +103,14 @@ export const AdminDashboardPage: React.FC = () => {
 
   useEffect(() => {
     const t = searchParams.get('tab') as AdminTab;
+    if ((t === 'system-status' || t === 'audit-logs' || t === 'settings') && !isSuperAdmin) {
+      setActiveTab('overview');
+      return;
+    }
     if (t && t !== activeTab) {
       setActiveTabState(t);
     }
-  }, [searchParams]);
+  }, [searchParams, isSuperAdmin]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [dateRange, setDateRange] = useState<'7d' | '30d' | '90d' | 'all'>('30d');
   const [isLoading, setIsLoading] = useState(false);
@@ -829,6 +836,21 @@ export const AdminDashboardPage: React.FC = () => {
                     Super Admin Controls
                   </span>
                 </div>
+
+                <button
+                  type="button"
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                    activeTab === 'system-status' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                  onClick={() => {
+                    setActiveTab('system-status');
+                    setMobileNavOpen(false);
+                  }}
+                >
+                  <Activity className="w-4 h-4 text-emerald-400" />
+                  <span>System Status &amp; Telemetry</span>
+                  <span className="ml-auto w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                </button>
 
                 <button
                   type="button"
@@ -2204,6 +2226,11 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* TAB 13: SYSTEM STATUS & TELEMETRY (Super Admin only) */}
+          {activeTab === 'system-status' && isSuperAdmin && (
+            <SuperAdminSystemStatus />
           )}
         </div>
       </main>

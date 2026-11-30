@@ -61,14 +61,6 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
         >
           Verify
         </Link>
-        <Link
-          to="/health"
-          className={`transition-opacity hover:opacity-75 ${
-            currentPath === '/health' ? 'underline underline-offset-8 font-bold text-studio-lime' : ''
-          }`}
-        >
-          System Status
-        </Link>
       </div>
 
       {/* Auth Actions / User Section */}
@@ -181,13 +173,6 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
             className="block py-2 px-3 rounded-lg hover:bg-white/10"
           >
             Verify
-          </Link>
-          <Link
-            to="/health"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block py-2 px-3 rounded-lg hover:bg-white/10"
-          >
-            System Status
           </Link>
 
           {!isAuthenticated && (
