@@ -311,11 +311,14 @@ export const AdminApiService = {
       if (params.search) qs.set('search', params.search);
       if (params.status) qs.set('status', params.status);
       if (params.category) qs.set('category', params.category);
+      if (params.page) qs.set('page', String(params.page));
+      if (params.limit) qs.set('limit', String(params.limit));
 
       const res = await apiClient<any>(`/admin/courses?${qs.toString()}`);
       return {
         courses: res.data || res,
         pagination: (res as any).pagination || { total: (res.data || res).length, page: 1, limit: 20, totalPages: 1 },
+        source: 'api' as const,
       };
     } catch {
       let filtered = [...localCourses];
@@ -329,7 +332,7 @@ export const AdminApiService = {
       if (params.category && params.category !== 'all') {
         filtered = filtered.filter((c) => c.category === params.category);
       }
-      return { courses: filtered, pagination: { total: filtered.length, page: 1, limit: 20, totalPages: 1 } };
+      return { courses: filtered, pagination: { total: filtered.length, page: 1, limit: 20, totalPages: 1 }, source: 'fallback' as const };
     }
   },
 

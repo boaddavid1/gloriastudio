@@ -39,9 +39,12 @@ export class AuthService {
         localStorage.setItem('gloria_auth_user', JSON.stringify(session.user));
       } catch {}
       return session;
-    } catch (err) {
-      // In-browser fallback for local dev / offline resilience
-      if (email === 'dwamena@admin.com' && payload.password === 'Dwamena1234') {
+    } catch (err: any) {
+      // Only allow offline dev fallback on localhost when backend server is completely unreachable (no HTTP response)
+      const isLocalhost =
+        typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+      if (isLocalhost && !err?.status && email === 'dwamena@admin.com' && payload.password === 'Dwamena1234') {
         const fallbackSession: AuthSessionResponse = {
           user: {
             id: 99,

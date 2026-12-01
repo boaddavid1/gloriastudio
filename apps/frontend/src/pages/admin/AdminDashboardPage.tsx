@@ -115,6 +115,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [dateRange, setDateRange] = useState<'7d' | '30d' | '90d' | 'all'>('30d');
   const [isLoading, setIsLoading] = useState(false);
+  const [isUsingFallbackData, setIsUsingFallbackData] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // User Profile Dropdown
@@ -258,6 +259,7 @@ export const AdminDashboardPage: React.FC = () => {
         setStats(statsRes);
         setUsersList(Array.isArray(usersRes) ? usersRes : usersRes?.users || []);
         setCoursesList(Array.isArray(coursesRes) ? coursesRes : coursesRes?.courses || []);
+        setIsUsingFallbackData((coursesRes as any)?.source === 'fallback');
         setEnrollmentsList(Array.isArray(enrRes) ? enrRes : enrRes?.enrollments || []);
         setAnnouncementsList(Array.isArray(annRes) ? annRes : annRes?.announcements || []);
         setCertificatesList(Array.isArray(certsRes) ? certsRes : certsRes?.certificates || []);
@@ -1173,6 +1175,20 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Sub-view Content Switcher */}
         <div className="p-4 sm:p-6 space-y-6 flex-1">
+          {isUsingFallbackData && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-3"
+            >
+              <div>
+                <strong className="font-bold">Database connection unavailable:</strong> Live course data could not be loaded from MySQL. Ensure{' '}
+                <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_HOST</code>,{' '}
+                <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_USER</code>,{' '}
+                <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_PASSWORD</code>, and{' '}
+                <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_NAME</code> are configured in Vercel Environment Variables and redeploy.
+              </div>
+            </div>
+          )}
           {/* TAB 1: OVERVIEW & METRICS */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
