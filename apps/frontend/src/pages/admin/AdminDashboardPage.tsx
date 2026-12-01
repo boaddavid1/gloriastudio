@@ -156,6 +156,7 @@ export const AdminDashboardPage: React.FC = () => {
   });
 
   const [createCourseModal, setCreateCourseModal] = useState(false);
+  const [editingAdminCourseId, setEditingAdminCourseId] = useState<string | null>(null);
   const [isAdminUploadingImage, setIsAdminUploadingImage] = useState(false);
   const [isCreatingCourse, setIsCreatingCourse] = useState(false);
   const [courseCreateError, setCourseCreateError] = useState<string | null>(null);
@@ -296,7 +297,43 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  // Handle course creation
+  const openCreateCourseModal = () => {
+    setEditingAdminCourseId(null);
+    setCourseCreateError(null);
+    setNewCourseData({
+      title: '',
+      code: '',
+      tagline: '',
+      overview: '',
+      category: 'Computing',
+      level: 'Beginner',
+      durationHours: 12,
+      instructorName: '',
+      status: 'draft',
+      thumbnailUrl: '',
+    });
+    setCreateCourseModal(true);
+  };
+
+  const openEditCourseModal = (course: AdminCourseItem) => {
+    setEditingAdminCourseId(course.id);
+    setCourseCreateError(null);
+    setNewCourseData({
+      title: course.title || '',
+      code: course.code || '',
+      tagline: course.tagline || '',
+      overview: course.overview || '',
+      category: course.category || 'Computing',
+      level: course.level || 'Beginner',
+      durationHours: course.durationHours || 12,
+      instructorName: course.instructorName || '',
+      status: course.status || 'draft',
+      thumbnailUrl: course.thumbnailUrl || '',
+    });
+    setCreateCourseModal(true);
+  };
+
+  // Handle course creation or update
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     setCourseCreateError(null);
@@ -320,25 +357,47 @@ export const AdminDashboardPage: React.FC = () => {
         instructorName: newCourseData.instructorName.trim() || user?.fullName || 'Academic Fellow',
         thumbnailUrl: newCourseData.thumbnailUrl.trim(),
       };
-      const created = await AdminApiService.createCourse(payload);
-      const normalizedCreated: AdminCourseItem = {
-        id: created.id,
-        code: created.code || payload.code,
-        title: created.title || payload.title,
-        category: created.category || payload.category,
-        level: created.level || payload.level,
-        durationHours: created.durationHours ?? payload.durationHours,
-        totalModules: created.totalModules ?? 0,
-        rating: created.rating ?? 5.0,
-        enrolledCount: created.enrolledCount ?? 0,
-        completionsCount: created.completionsCount ?? 0,
-        status: created.status || (payload.status as 'draft' | 'published' | 'archived'),
-        instructorName: created.instructorName || payload.instructorName,
-        thumbnailUrl: created.thumbnailUrl || payload.thumbnailUrl || undefined,
-        createdAt: created.createdAt || new Date().toISOString(),
-      };
-      setCoursesList((prev) => [normalizedCreated, ...prev]);
+
+      if (editingAdminCourseId) {
+        const updated = await AdminApiService.updateCourse(editingAdminCourseId, payload);
+        setCoursesList((prev) =>
+          prev.map((c) =>
+            c.id === editingAdminCourseId
+              ? {
+                  ...c,
+                  ...updated,
+                  thumbnailUrl: updated.thumbnailUrl ?? (payload.thumbnailUrl || undefined),
+                }
+              : c
+          )
+        );
+        showToast(`Course "${updated.title || trimmedTitle}" updated successfully`);
+      } else {
+        const created = await AdminApiService.createCourse(payload);
+        const normalizedCreated: AdminCourseItem = {
+          id: created.id,
+          code: created.code || payload.code,
+          title: created.title || payload.title,
+          category: created.category || payload.category,
+          level: created.level || payload.level,
+          durationHours: created.durationHours ?? payload.durationHours,
+          totalModules: created.totalModules ?? 0,
+          rating: created.rating ?? 5.0,
+          enrolledCount: created.enrolledCount ?? 0,
+          completionsCount: created.completionsCount ?? 0,
+          status: created.status || (payload.status as 'draft' | 'published' | 'archived'),
+          instructorName: created.instructorName || payload.instructorName,
+          thumbnailUrl: created.thumbnailUrl || payload.thumbnailUrl || undefined,
+          createdAt: created.createdAt || new Date().toISOString(),
+        };
+        setCoursesList((prev) => [normalizedCreated, ...prev]);
+        showToast(
+          `Course "${normalizedCreated.title}" successfully ${normalizedCreated.status === 'published' ? 'published' : 'saved as draft'}`
+        );
+      }
+
       setCreateCourseModal(false);
+      setEditingAdminCourseId(null);
       setCourseCreateError(null);
       setNewCourseData({
         title: '',
@@ -352,16 +411,13 @@ export const AdminDashboardPage: React.FC = () => {
         status: 'draft',
         thumbnailUrl: '',
       });
-      showToast(
-        `Course "${normalizedCreated.title}" successfully ${normalizedCreated.status === 'published' ? 'published' : 'saved as draft'}`
-      );
       AdminApiService.getDashboardStats(dateRange)
         .then((s) => setStats(s))
         .catch(() => {});
     } catch (err) {
-      const msg = (err as Error)?.message || 'Failed to create course';
+      const msg = (err as Error)?.message || 'Failed to save course';
       setCourseCreateError(msg);
-      showToast('Error creating course: ' + msg);
+      showToast('Error saving course: ' + msg);
     } finally {
       setIsCreatingCourse(false);
     }
@@ -553,7 +609,7 @@ export const AdminDashboardPage: React.FC = () => {
         action: () => {
           setIsQuickActionModalOpen(false);
           setQuickActionSearch('');
-          setCreateCourseModal(true);
+          openCreateCourseModal();
         },
       },
       {
@@ -1655,8 +1711,8 @@ export const AdminDashboardPage: React.FC = () => {
                   </button>
 
                   <button
-                    onClick={() => setCreateCourseModal(true)}
-                    className="text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm"
+                    onClick={openCreateCourseModal}
+                    className="text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5 text-studio-lime" />
                     <span>New Course</span>
@@ -1729,15 +1785,22 @@ export const AdminDashboardPage: React.FC = () => {
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
+                                onClick={() => openEditCourseModal(c)}
+                                className="text-[10px] text-blue-700 hover:bg-blue-50 px-2 py-1 rounded font-semibold cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => handleCourseStatusToggle(c.id, c.status)}
-                                className="text-[10px] text-slate-700 hover:bg-slate-200 px-2 py-1 rounded"
+                                className="text-[10px] text-slate-700 hover:bg-slate-200 px-2 py-1 rounded cursor-pointer"
                               >
                                 {c.status === 'published' ? 'Unpublish' : 'Publish'}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setDeleteCourseConfirm(c)}
-                                className="text-[10px] text-rose-600 hover:bg-rose-100 px-2 py-1 rounded"
+                                className="text-[10px] text-rose-600 hover:bg-rose-100 px-2 py-1 rounded cursor-pointer"
                                 title="Safely remove course"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -2368,15 +2431,16 @@ export const AdminDashboardPage: React.FC = () => {
         </Modal>
       )}
 
-      {/* MODAL: CREATE COURSE */}
+      {/* MODAL: CREATE / EDIT COURSE */}
       {createCourseModal && (
         <Modal
           isOpen={createCourseModal}
           onClose={() => {
             setCreateCourseModal(false);
+            setEditingAdminCourseId(null);
             setCourseCreateError(null);
           }}
-          title="Create New Academic Course"
+          title={editingAdminCourseId ? 'Edit Academic Course' : 'Create New Academic Course'}
           maxWidth="lg"
         >
           <form onSubmit={handleCreateCourse} className="space-y-4 text-xs">
@@ -2518,10 +2582,11 @@ export const AdminDashboardPage: React.FC = () => {
                   </span>
                   <input
                     type="file"
-                    accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                    accept=".png,.jpg,.jpeg,.jfif,.webp,.gif,.avif,image/png,image/jpeg,image/webp,image/gif,image/avif"
                     disabled={isAdminUploadingImage}
                     onChange={async (e) => {
-                      const file = e.target.files?.[0];
+                      const inputEl = e.target;
+                      const file = inputEl.files?.[0];
                       if (!file) return;
                       setCourseCreateError(null);
                       setIsAdminUploadingImage(true);
@@ -2535,6 +2600,7 @@ export const AdminDashboardPage: React.FC = () => {
                         showToast(msg);
                       } finally {
                         setIsAdminUploadingImage(false);
+                        inputEl.value = '';
                       }
                     }}
                     className="hidden"

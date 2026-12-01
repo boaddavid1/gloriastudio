@@ -821,6 +821,108 @@ export class AdminService {
   }
 
   /**
+   * Update full course details (including banner/thumbnail image)
+   */
+  public async updateCourse(
+    courseId: string,
+    data: any,
+    creatorUser: { id: number; email: string; role: UserRole }
+  ) {
+    const [existingRows] = await executePrepared<RowDataPacket[]>(
+      `SELECT id, code, title, tagline, category, level, duration_hours, total_modules,
+              rating, enrolled_count, status, instructor_name, instructor_id, overview, thumbnail_url, created_at
+       FROM courses WHERE id = ? LIMIT 1`,
+      [courseId]
+    );
+    if (existingRows.length === 0) {
+      throw AppError.notFound(`Course '${courseId}' not found`);
+    }
+    const current = existingRows[0];
+
+    const title = data.title !== undefined ? String(data.title).trim() : current.title;
+    if (!title) {
+      throw AppError.badRequest('Course title is required');
+    }
+
+    const code = data.code !== undefined ? String(data.code).trim().toUpperCase().slice(0, 20) : current.code;
+    if (!code) {
+      throw AppError.badRequest('Course code is required');
+    }
+
+    if (code !== current.code) {
+      const [dup] = await executePrepared<RowDataPacket[]>(
+        'SELECT id FROM courses WHERE code = ? AND id != ? LIMIT 1',
+        [code, courseId]
+      );
+      if (dup.length > 0) {
+        throw AppError.conflict(`A course with code '${code}' already exists`);
+      }
+    }
+
+    const category = data.category !== undefined ? String(data.category).trim() || current.category : current.category;
+    const level: 'Beginner' | 'Intermediate' | 'Advanced' =
+      data.level && ['Beginner', 'Intermediate', 'Advanced'].includes(data.level)
+        ? data.level
+        : current.level;
+    const durationHours =
+      data.durationHours !== undefined ? Math.max(1, Number(data.durationHours) || current.duration_hours) : current.duration_hours;
+    const instructorName =
+      data.instructorName !== undefined ? String(data.instructorName).trim() || current.instructor_name : current.instructor_name;
+    const tagline =
+      data.tagline !== undefined ? String(data.tagline).trim().slice(0, 500) || title : current.tagline;
+    const overview =
+      data.overview !== undefined ? String(data.overview).trim() || current.overview : current.overview;
+    const status: 'draft' | 'published' | 'archived' =
+      data.status && ['draft', 'published', 'archived'].includes(data.status)
+        ? data.status
+        : current.status;
+    const thumbnailUrl =
+      data.thumbnailUrl !== undefined
+        ? String(data.thumbnailUrl || '').trim() || null
+        : data.thumbnail_url !== undefined
+        ? String(data.thumbnail_url || '').trim() || null
+        : current.thumbnail_url;
+
+    await executePrepared(
+      `UPDATE courses
+       SET code = ?, title = ?, tagline = ?, category = ?, level = ?, duration_hours = ?,
+           instructor_name = ?, overview = ?, thumbnail_url = ?, status = ?
+       WHERE id = ?`,
+      [code, title, tagline, category, level, durationHours, instructorName, overview, thumbnailUrl, status, courseId]
+    );
+
+    await this.recordAuditLog({
+      userId: creatorUser.id,
+      userEmail: creatorUser.email,
+      userRole: creatorUser.role,
+      action: 'COURSE_UPDATED',
+      resourceType: 'course',
+      resourceId: courseId,
+      details: { title, code, status, thumbnailUrl },
+    });
+
+    return {
+      id: courseId,
+      code,
+      title,
+      tagline,
+      overview,
+      category,
+      level,
+      durationHours,
+      totalModules: current.total_modules,
+      rating: current.rating,
+      enrolledCount: current.enrolled_count,
+      status,
+      instructorName,
+      instructorId: current.instructor_id,
+      thumbnailUrl: thumbnailUrl || undefined,
+      createdAt: current.created_at,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  /**
    * Update course status (published, draft, archived)
    */
   public async updateCourseStatus(

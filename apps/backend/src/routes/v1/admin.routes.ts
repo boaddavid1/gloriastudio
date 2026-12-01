@@ -24,6 +24,8 @@ router.post('/users/bulk', (req, res, next) => adminController.bulkUpdateUsers(r
 // 3. Course Management
 router.get('/courses', (req, res, next) => adminController.getCourses(req, res, next));
 router.post('/courses', (req, res, next) => adminController.createCourse(req, res, next));
+router.put('/courses/:id', (req, res, next) => adminController.updateCourse(req, res, next));
+router.patch('/courses/:id', (req, res, next) => adminController.updateCourse(req, res, next));
 router.patch('/courses/:id/status', (req, res, next) => adminController.updateCourseStatus(req, res, next));
 router.delete('/courses/:id', (req, res, next) => adminController.deleteCourse(req, res, next));
 

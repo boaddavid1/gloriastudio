@@ -309,11 +309,13 @@ export const InstructorDashboardPage: React.FC = () => {
   }, [user]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      setCourseFormError('Please select a valid image file (.png, .jpg, .webp, .svg).');
+      setCourseFormError('Please select a valid image file (.png, .jpg, .jpeg, .webp, .gif).');
+      inputEl.value = '';
       return;
     }
 
@@ -327,6 +329,7 @@ export const InstructorDashboardPage: React.FC = () => {
       setCourseFormError(err?.message || 'Failed to upload course image');
     } finally {
       setIsUploadingImage(false);
+      inputEl.value = '';
     }
   };
 
@@ -772,7 +775,7 @@ export const InstructorDashboardPage: React.FC = () => {
                 </span>
                 <input
                   type="file"
-                  accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                  accept=".png,.jpg,.jpeg,.jfif,.webp,.gif,.avif,image/png,image/jpeg,image/webp,image/gif,image/avif"
                   onChange={handleImageUpload}
                   disabled={isUploadingImage}
                   className="hidden"

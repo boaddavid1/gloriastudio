@@ -9,13 +9,18 @@ import { requestLogger } from './middlewares/logger.middleware';
 import { errorHandler } from './middlewares/error.middleware';
 import { csrfProtection } from './middlewares/csrf.middleware';
 import { AppError } from './errors/app-error';
+import { UploadController } from './controllers/upload.controller';
 import v1Router from './routes/v1';
 
 export function createApp(): Express {
   const app = express();
 
-  // Security headers
-  app.use(helmet());
+  // Security headers (allow cross-origin image/media embedding from /uploads)
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    })
+  );
 
   // CORS configuration
   const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim());
@@ -61,6 +66,7 @@ export function createApp(): Express {
       // Ephemeral environments
     }
   }
+  app.get('/uploads/:filename', UploadController.serveUploadedFile);
   app.use('/uploads', express.static(uploadsPath));
 
   // Cookie parser

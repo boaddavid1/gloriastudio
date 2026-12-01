@@ -83,6 +83,8 @@ export interface AdminCourseItem {
   instructorName: string;
   instructorId?: number;
   thumbnailUrl?: string;
+  tagline?: string;
+  overview?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -334,6 +336,14 @@ export const AdminApiService = {
   async createCourse(data: any): Promise<AdminCourseItem> {
     const res = await apiClient<any>('/admin/courses', {
       method: 'POST',
+      body: JSON.stringify(data),
+    });
+    return res.data || res;
+  },
+
+  async updateCourse(id: string, data: any): Promise<AdminCourseItem> {
+    const res = await apiClient<any>(`/admin/courses/${id}`, {
+      method: 'PUT',
       body: JSON.stringify(data),
     });
     return res.data || res;

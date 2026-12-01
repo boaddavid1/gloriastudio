@@ -150,6 +150,21 @@ export class AdminController {
     }
   }
 
+  public async updateCourse(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) throw AppError.unauthorized('Authentication required');
+      const courseId = req.params.id;
+      const updated = await adminService.updateCourse(
+        courseId,
+        req.body,
+        { id: req.user.id, email: req.user.email, role: req.user.role }
+      );
+      res.status(200).json({ success: true, data: updated });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   public async updateCourseStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.user) throw AppError.unauthorized('Authentication required');

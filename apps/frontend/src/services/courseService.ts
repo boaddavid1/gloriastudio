@@ -197,11 +197,92 @@ export class CourseService {
   }
 
   /**
-   * Uploads a video or Word/PDF document.
+   * Compresses oversized raster images (> 1.5MB) client-side so uploads always stay
+   * fast and well under serverless request payload limits.
+   */
+  private static async prepareImageDataUrl(file: File): Promise<{ filename: string; dataUrl: string; mimeType: string }> {
+    const readRaw = () =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = (err) => reject(err);
+        reader.readAsDataURL(file);
+      });
+
+    const rawDataUrl = await readRaw();
+    const isCompressibleImage =
+      typeof document !== 'undefined' &&
+      ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'].includes(file.type.toLowerCase()) &&
+      file.size > 1.5 * 1024 * 1024;
+
+    if (!isCompressibleImage) {
+      return { filename: file.name, dataUrl: rawDataUrl, mimeType: file.type };
+    }
+
+    try {
+      const compressed = await new Promise<{ dataUrl: string; mimeType: string; ext: string }>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1600;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return reject(new Error('Canvas context unavailable'));
+          ctx.drawImage(img, 0, 0, width, height);
+          const outMime = 'image/jpeg';
+          const outUrl = canvas.toDataURL(outMime, 0.85);
+          resolve({ dataUrl: outUrl, mimeType: outMime, ext: '.jpg' });
+        };
+        img.onerror = () => reject(new Error('Image decode failed'));
+        img.src = rawDataUrl;
+      });
+      const base = file.name.replace(/\.[^.]+$/, '') || 'banner';
+      return {
+        filename: `${base}${compressed.ext}`,
+        dataUrl: compressed.dataUrl,
+        mimeType: compressed.mimeType,
+      };
+    } catch {
+      return { filename: file.name, dataUrl: rawDataUrl, mimeType: file.type };
+    }
+  }
+
+  /**
+   * Uploads an image, video, or Word/PDF document.
    */
   public static async uploadMediaFile(
     file: File
   ): Promise<{ url: string; filename: string; originalName: string; sizeBytes: number; mimeType: string }> {
+    const isImage = file.type.startsWith('image/');
+    if (isImage) {
+      const prepared = await this.prepareImageDataUrl(file);
+      return apiClient<{
+        url: string;
+        filename: string;
+        originalName: string;
+        sizeBytes: number;
+        mimeType: string;
+      }>('/upload', {
+        method: 'POST',
+        body: JSON.stringify({
+          filename: prepared.filename,
+          fileBase64: prepared.dataUrl,
+          mimeType: prepared.mimeType,
+        }),
+      });
+    }
+
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = async () => {

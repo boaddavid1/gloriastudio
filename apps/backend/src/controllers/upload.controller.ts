@@ -10,7 +10,11 @@ import { UserRole } from '@elearning/shared';
 const ALLOWED_EXTENSIONS = new Set([
   '.mp4', '.webm', '.mov', '.ogg', // Video
   '.pdf', '.doc', '.docx', '.txt', // Documents
-  '.png', '.jpg', '.jpeg', '.webp' // Media / posters
+  '.png', '.jpg', '.jpeg', '.jfif', '.webp', '.gif', '.avif' // Media / posters
+]);
+
+const IMAGE_EXTENSIONS = new Set([
+  '.png', '.jpg', '.jpeg', '.jfif', '.webp', '.gif', '.avif'
 ]);
 
 const UPLOADS_DIR = process.env.VERCEL
@@ -23,6 +27,23 @@ if (!fs.existsSync(UPLOADS_DIR)) {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   } catch {
     // Ephemeral environments
+  }
+}
+
+let fileDataColumnChecked = false;
+async function ensureFileDataColumn(): Promise<boolean> {
+  if (fileDataColumnChecked) return true;
+  try {
+    const [cols] = await pool.query<RowDataPacket[]>(
+      "SHOW COLUMNS FROM media_uploads LIKE 'file_data'"
+    );
+    if (cols.length === 0) {
+      await pool.query('ALTER TABLE media_uploads ADD COLUMN file_data LONGBLOB NULL');
+    }
+    fileDataColumnChecked = true;
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -43,11 +64,55 @@ export function determineCategory(ext: string): FileCategory {
     case '.png':
     case '.jpg':
     case '.jpeg':
+    case '.jfif':
     case '.webp':
+    case '.gif':
+    case '.avif':
       return 'image';
     default:
       return 'other';
   }
+}
+
+function isValidAnyImageMagicBytes(buffer: Buffer): boolean {
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return true;
+  }
+  // JPEG / JFIF: FF D8 FF
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return true;
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buffer.length >= 12 &&
+    buffer.toString('ascii', 0, 4) === 'RIFF' &&
+    buffer.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return true;
+  }
+  // GIF: GIF87a / GIF89a
+  if (
+    buffer.length >= 6 &&
+    (buffer.toString('ascii', 0, 6) === 'GIF87a' || buffer.toString('ascii', 0, 6) === 'GIF89a')
+  ) {
+    return true;
+  }
+  // AVIF / HEIF: ftyp at offset 4
+  if (buffer.length >= 12 && buffer.toString('ascii', 4, 8) === 'ftyp') {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -55,6 +120,10 @@ export function determineCategory(ext: string): FileCategory {
  */
 export function validateMagicBytes(buffer: Buffer, ext: string): boolean {
   if (buffer.length === 0) return false;
+
+  if (IMAGE_EXTENSIONS.has(ext)) {
+    return isValidAnyImageMagicBytes(buffer);
+  }
 
   switch (ext) {
     case '.pdf':
@@ -175,11 +244,24 @@ export class UploadController {
         throw AppError.badRequest('Both filename and fileBase64 are required for file upload.');
       }
 
-      // Extract and validate extension
-      const ext = path.extname(filename).toLowerCase();
+      // Extract and validate extension (fallback to mimeType if filename lacks recognized ext)
+      let ext = path.extname(filename).toLowerCase();
+      if (!ALLOWED_EXTENSIONS.has(ext) && mimeType) {
+        const mimeMap: Record<string, string> = {
+          'image/png': '.png',
+          'image/jpeg': '.jpg',
+          'image/jpg': '.jpg',
+          'image/webp': '.webp',
+          'image/gif': '.gif',
+          'image/avif': '.avif',
+        };
+        if (mimeMap[String(mimeType).toLowerCase()]) {
+          ext = mimeMap[String(mimeType).toLowerCase()];
+        }
+      }
       if (!ALLOWED_EXTENSIONS.has(ext)) {
         throw AppError.badRequest(
-          `File type '${ext}' is not permitted. Allowed formats: Video (.mp4, .webm, .mov, .ogg), Documents (.pdf, .doc, .docx, .txt), Images (.png, .jpg, .jpeg, .webp).`
+          `File type '${ext}' is not permitted. Allowed formats: Video (.mp4, .webm, .mov, .ogg), Documents (.pdf, .doc, .docx, .txt), Images (.png, .jpg, .jpeg, .jfif, .webp, .gif, .avif).`
         );
       }
 
@@ -205,27 +287,50 @@ export class UploadController {
       }
 
       // Generate unique, collision-resistant filename
-      const safeBasename = path.basename(filename, ext).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 50);
+      const safeBasename = path.basename(filename, path.extname(filename)).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 50) || 'upload';
       const uniqueSuffix = crypto.randomBytes(6).toString('hex');
       const savedFilename = `${Date.now()}_${safeBasename}_${uniqueSuffix}${ext}`;
       const filePath = path.join(UPLOADS_DIR, savedFilename);
 
-      await fs.promises.writeFile(filePath, buffer);
+      try {
+        await fs.promises.mkdir(UPLOADS_DIR, { recursive: true });
+        await fs.promises.writeFile(filePath, buffer);
+      } catch (diskErr) {
+        console.warn('[UploadController] Disk write warning:', (diskErr as Error).message);
+      }
 
       const publicUrl = `/uploads/${savedFilename}`;
       const category = determineCategory(ext);
 
-      // Persist upload metadata into MySQL
-      const [insertResult] = await pool.execute<ResultSetHeader>(
-        `INSERT INTO media_uploads (user_id, original_name, stored_filename, file_url, mime_type, file_category, size_bytes)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [userId, filename, savedFilename, publicUrl, mimeType || 'application/octet-stream', category, buffer.length]
-      );
+      // Persist upload metadata (and binary payload <= 4MB for Vercel serverless persistence) into MySQL
+      let insertId = 0;
+      const canStoreBlob = buffer.length <= 4 * 1024 * 1024 && (await ensureFileDataColumn());
+      if (canStoreBlob) {
+        try {
+          const [insertResult] = await pool.execute<ResultSetHeader>(
+            `INSERT INTO media_uploads (user_id, original_name, stored_filename, file_url, mime_type, file_category, size_bytes, file_data)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [userId, filename, savedFilename, publicUrl, mimeType || 'application/octet-stream', category, buffer.length, buffer]
+          );
+          insertId = insertResult.insertId;
+        } catch (blobErr) {
+          console.warn('[UploadController] Blob persistence fallback to metadata-only:', (blobErr as Error).message);
+        }
+      }
+
+      if (!insertId) {
+        const [insertResult] = await pool.execute<ResultSetHeader>(
+          `INSERT INTO media_uploads (user_id, original_name, stored_filename, file_url, mime_type, file_category, size_bytes)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [userId, filename, savedFilename, publicUrl, mimeType || 'application/octet-stream', category, buffer.length]
+        );
+        insertId = insertResult.insertId;
+      }
 
       res.status(201).json({
         success: true,
         data: {
-          id: insertResult.insertId,
+          id: insertId,
           url: publicUrl,
           filename: savedFilename,
           originalName: filename,
@@ -360,6 +465,58 @@ export class UploadController {
         data: { id: uploadId },
         meta: { timestamp: new Date().toISOString() },
       });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * Serves an uploaded file from local/tmp disk cache or MySQL persistent BLOB storage.
+   * Ensures uploads remain available across Vercel serverless invocations.
+   */
+  public static async serveUploadedFile(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const safeFilename = path.basename(req.params.filename || '');
+      if (!safeFilename) {
+        return next();
+      }
+
+      const diskPath = path.join(UPLOADS_DIR, safeFilename);
+      if (fs.existsSync(diskPath)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.sendFile(diskPath);
+        return;
+      }
+
+      const hasBlobCol = await ensureFileDataColumn();
+      if (!hasBlobCol) {
+        return next();
+      }
+
+      const [rows] = await pool.query<RowDataPacket[]>(
+        'SELECT file_data, mime_type FROM media_uploads WHERE stored_filename = ? LIMIT 1',
+        [safeFilename]
+      );
+
+      if (rows.length === 0 || !rows[0].file_data) {
+        return next();
+      }
+
+      const fileBuffer: Buffer = Buffer.isBuffer(rows[0].file_data)
+        ? rows[0].file_data
+        : Buffer.from(rows[0].file_data);
+
+      // Best-effort warm up local/tmp disk cache
+      try {
+        await fs.promises.mkdir(UPLOADS_DIR, { recursive: true });
+        await fs.promises.writeFile(diskPath, fileBuffer);
+      } catch {
+        // Ignore ephemeral cache write error
+      }
+
+      res.setHeader('Content-Type', rows[0].mime_type || 'application/octet-stream');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.status(200).send(fileBuffer);
     } catch (err) {
       next(err);
     }
