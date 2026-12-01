@@ -677,7 +677,7 @@ export class AdminService {
       const total = Number(countResult[0]?.total || 0);
 
       const [rows] = await executePrepared<RowDataPacket[]>(
-        `SELECT c.id, c.code, c.title, c.category, c.level, c.duration_hours, c.total_modules,
+        `SELECT c.id, c.code, c.title, c.tagline, c.overview, c.category, c.level, c.duration_hours, c.total_modules,
                 c.rating, c.enrolled_count, c.status, c.instructor_name, c.instructor_id, c.thumbnail_url, c.created_at, c.updated_at,
                 (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id AND e.status = 'completed') as completion_count
          FROM courses c
@@ -692,6 +692,8 @@ export class AdminService {
           id: r.id,
           code: r.code,
           title: r.title,
+          tagline: r.tagline || undefined,
+          overview: r.overview || undefined,
           category: r.category,
           level: r.level,
           durationHours: r.duration_hours,

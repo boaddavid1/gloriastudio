@@ -31,6 +31,7 @@ import {
   Upload,
   Image as ImageIcon,
   Activity,
+  Pencil,
 } from 'lucide-react';
 import { CourseService } from '../../services/courseService';
 import { useAuth } from '../../context/AuthContext';
@@ -1786,9 +1787,11 @@ export const AdminDashboardPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => openEditCourseModal(c)}
-                                className="text-[10px] text-blue-700 hover:bg-blue-50 px-2 py-1 rounded font-semibold cursor-pointer"
+                                className="inline-flex items-center gap-1 text-[10px] bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-md font-semibold cursor-pointer"
+                                title="Edit course details and banner image"
                               >
-                                Edit
+                                <Pencil className="w-3 h-3" />
+                                <span>Edit</span>
                               </button>
                               <button
                                 type="button"
@@ -2517,7 +2520,7 @@ export const AdminDashboardPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Initial Status</label>
+                <label className="block font-bold text-slate-700 mb-1">Status</label>
                 <select
                   value={newCourseData.status}
                   onChange={(e) => setNewCourseData({ ...newCourseData, status: e.target.value })}
@@ -2525,6 +2528,7 @@ export const AdminDashboardPage: React.FC = () => {
                 >
                   <option value="draft">Save as Draft</option>
                   <option value="published">Publish Immediately</option>
+                  {editingAdminCourseId && <option value="archived">Archived</option>}
                 </select>
               </div>
             </div>
@@ -2535,6 +2539,16 @@ export const AdminDashboardPage: React.FC = () => {
                 placeholder="Brief one-line description (optional)"
                 value={newCourseData.tagline}
                 onChange={(e) => setNewCourseData({ ...newCourseData, tagline: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Course Overview</label>
+              <textarea
+                rows={2}
+                placeholder="Course description and learning overview (optional)"
+                value={newCourseData.overview}
+                onChange={(e) => setNewCourseData({ ...newCourseData, overview: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl"
               />
             </div>
