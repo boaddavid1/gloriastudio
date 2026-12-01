@@ -1,4 +1,4 @@
-# AI-Assisted Interactive E-Learning & Media Studio Platform ("Gloria Studio")
+# AI-Assisted Interactive E-Learning & Media Studio Platform ("Media Vanguard")
 
 > **Final-Year Project — Phases 1 to 6 Complete**  
 > An interactive learning environment and educational media studio platform engineered specifically for tertiary and vocational computing learners, particularly African students studying web development, software engineering, and multimedia computing.
@@ -11,7 +11,7 @@
 - **Client-Isolated Code Playground Sandbox:** Multi-tab HTML5, CSS3, and modern JavaScript live development studio running inside an isolated iframe sandbox (`sandbox="allow-scripts allow-modals"`). **Student code is never executed on the backend**, eliminating remote execution vulnerabilities.
 - **Authoritative Server-Graded Assessment Engine:** Anti-cheat quiz grading system where question answers and scoring logic are strictly evaluated on the server and never leaked in client payloads.
 - **Socratic AI Learning Tutor & Media Studio:** Contextual AI assistant powered by Google Gemini 1.5 Flash. Adheres to strict Socratic guidance without dumping raw answers; includes instructor media studio tools for lesson script drafts and WebVTT subtitle formatting. Protected by sliding-window rate limiters (30 req/min) and daily user quotas (50 queries/day) with deterministic offline fallback.
-- **Tamper-Evident Certificates of Completion:** Server-side criteria evaluation (100% lessons completed + all quizzes passed) issuing unique verification identifiers (`GLORIA-YYYY-XXXX-XXXX`) with vector/print PDF formatting and a public registry lookup (`/verify/:code`) preserving learner privacy.
+- **Tamper-Evident Certificates of Completion:** Server-side criteria evaluation (100% lessons completed + all quizzes passed) issuing unique verification identifiers (`VANGUARD-YYYY-XXXX-XXXX`) with vector/print PDF formatting and a public registry lookup (`/verify/:code`) preserving learner privacy.
 - **Database-Backed Analytics Dashboards:** Real MySQL-powered telemetry across Student (progress, quiz history, activity log), Instructor (courses authored, enrollment totals, quiz pass rates), and Administrator (user role distribution, MySQL pool status, 24h error telemetry).
 
 ---

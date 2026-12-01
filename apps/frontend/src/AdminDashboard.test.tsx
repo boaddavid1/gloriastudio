@@ -176,7 +176,7 @@ describe('Super Admin Dashboard Integration', () => {
     vi.spyOn(AdminApiService, 'getCertificates').mockResolvedValue([] as any);
     vi.spyOn(AdminApiService, 'getAuditLogs').mockResolvedValue([] as any);
     vi.spyOn(AdminApiService, 'getSettings').mockResolvedValue({
-      platformName: 'Gloria Studio',
+      platformName: 'Media Vanguard',
       registrationOpen: true,
       requireEmailVerification: true,
       defaultStudentRole: 'student',
@@ -195,7 +195,7 @@ describe('Super Admin Dashboard Integration', () => {
     renderAdminDashboard();
 
     // Verify brand and header landmarks
-    expect(screen.getByText('GLORIA STUDIO')).toBeInTheDocument();
+    expect(screen.getByText('MEDIA VANGUARD')).toBeInTheDocument();
     expect(screen.getByText('Super Admin Portal')).toBeInTheDocument();
 
     // Verify overview statistics

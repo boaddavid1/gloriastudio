@@ -16,9 +16,9 @@ export const CertificateSvg: React.FC<CertificateSvgProps> = ({
   studentName,
   courseTitle,
   issuedAt,
-  certificateCode = 'GLORIA-2026-CERT-AUTH',
+  certificateCode = 'VANGUARD-2026-CERT-AUTH',
   instructorName = 'Harish K. Subramanian',
-  issuingOrganization = 'Gloria Studio Academy',
+  issuingOrganization = 'Media Vanguard Academy',
   className = 'w-full h-auto block',
   id = 'cert',
 }) => {
@@ -242,7 +242,7 @@ export const CertificateSvg: React.FC<CertificateSvgProps> = ({
         <polygon points="604,0 675,0 675,354 639.5,374 604,354" fill="#0f3f8c" />
         <polygon points="604,354 639.5,374 675,354 675,368 639.5,388 604,368" fill="#f5a623" />
 
-        {/* Gloria Brand Logo */}
+        {/* Media Vanguard Brand Logo */}
         <g id="logo" transform="translate(44 40)">
           <path
             d="M 34 9 A 16 16 0 1 0 34 29 L 34 21 L 22 21"
@@ -261,7 +261,7 @@ export const CertificateSvg: React.FC<CertificateSvgProps> = ({
             fill="#1a56b0"
             letterSpacing="-.4"
           >
-            Gloria
+            Media
           </text>
           <text
             x="40"
@@ -272,7 +272,7 @@ export const CertificateSvg: React.FC<CertificateSvgProps> = ({
             fill="#1a56b0"
             letterSpacing="-.4"
           >
-            Studio
+            Vanguard
           </text>
         </g>
 

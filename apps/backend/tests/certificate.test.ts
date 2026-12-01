@@ -32,11 +32,11 @@ describe('Certificate Endpoints (/api/v1/certificates)', () => {
       vi.spyOn(certificateService, 'verifyCertificate').mockResolvedValue({
         isValid: true,
         certificate: {
-          code: 'GLORIA-2026-A1B2-C3D4',
+          code: 'VANGUARD-2026-A1B2-C3D4',
           courseTitle: 'Full-Stack Systems & Resilient Web Engineering',
           studentName: 'Jane Doe',
           instructorName: 'Kofi Mensah',
-          issuingOrganization: 'Gloria E-Learning Academy',
+          issuingOrganization: 'Media Vanguard Academy',
           issuedAt: '2026-11-12T10:00:00Z',
           criteriaMet: {
             completedLessons: 12,
@@ -48,13 +48,13 @@ describe('Certificate Endpoints (/api/v1/certificates)', () => {
         },
       });
 
-      const res = await request(app).get('/api/v1/certificates/verify/GLORIA-2026-A1B2-C3D4');
+      const res = await request(app).get('/api/v1/certificates/verify/VANGUARD-2026-A1B2-C3D4');
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.isValid).toBe(true);
       expect(res.body.data.certificate.studentName).toBe('Jane Doe');
-      expect(res.body.data.certificate.code).toBe('GLORIA-2026-A1B2-C3D4');
+      expect(res.body.data.certificate.code).toBe('VANGUARD-2026-A1B2-C3D4');
       // Ensure private fields like userId or email are NOT in the public response
       expect(res.body.data.certificate.userId).toBeUndefined();
       expect(res.body.data.certificate.email).toBeUndefined();
@@ -108,11 +108,11 @@ describe('Certificate Endpoints (/api/v1/certificates)', () => {
         id: 'cert-123',
         userId: 10,
         courseId: 'web-dev-101',
-        certificateCode: 'GLORIA-2026-X9Y8-Z7W6',
+        certificateCode: 'VANGUARD-2026-X9Y8-Z7W6',
         studentName: 'Jane Doe',
         courseTitle: 'Full-Stack Systems & Resilient Web Engineering',
         instructorName: 'Kofi Mensah',
-        issuingOrganization: 'Gloria E-Learning Academy',
+        issuingOrganization: 'Media Vanguard Academy',
         issuedAt: '2026-11-12T12:00:00Z',
         criteriaMet: {
           completedLessons: 10,
@@ -130,7 +130,7 @@ describe('Certificate Endpoints (/api/v1/certificates)', () => {
 
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
-      expect(res.body.data.certificateCode).toBe('GLORIA-2026-X9Y8-Z7W6');
+      expect(res.body.data.certificateCode).toBe('VANGUARD-2026-X9Y8-Z7W6');
       expect(res.body.data.courseTitle).toBe('Full-Stack Systems & Resilient Web Engineering');
     });
   });
@@ -142,11 +142,11 @@ describe('Certificate Endpoints (/api/v1/certificates)', () => {
           id: '1',
           userId: 10,
           courseId: 'web-dev-101',
-          certificateCode: 'GLORIA-2026-1111-2222',
+          certificateCode: 'VANGUARD-2026-1111-2222',
           studentName: 'Jane Doe',
           courseTitle: 'Introduction to Modern Web Development',
           instructorName: 'Amina Bello',
-          issuingOrganization: 'Gloria E-Learning Academy',
+          issuingOrganization: 'Media Vanguard Academy',
           issuedAt: '2026-11-10T14:00:00Z',
           criteriaMet: {
             completedLessons: 8,
@@ -165,7 +165,7 @@ describe('Certificate Endpoints (/api/v1/certificates)', () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.length).toBe(1);
-      expect(res.body.data[0].certificateCode).toBe('GLORIA-2026-1111-2222');
+      expect(res.body.data[0].certificateCode).toBe('VANGUARD-2026-1111-2222');
     });
   });
 

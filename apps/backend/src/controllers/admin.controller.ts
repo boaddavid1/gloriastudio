@@ -338,7 +338,7 @@ export class AdminController {
       const type = (req.query.type as 'users' | 'courses' | 'enrollments' | 'analytics') || 'users';
       const csv = await adminService.exportDataToCsv(type);
       res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', `attachment; filename="gloria-${type}-${Date.now()}.csv"`);
+      res.setHeader('Content-Disposition', `attachment; filename="mediavanguard-${type}-${Date.now()}.csv"`);
       res.status(200).send(csv);
     } catch (err) {
       next(err);

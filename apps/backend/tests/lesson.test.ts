@@ -118,7 +118,7 @@ describe('Phase 4: E-Learning, Interactive Video, Code Playground & Progress API
             lessonId: 'les-1-1',
             language: 'en',
             label: 'English [CC]',
-            vttContent: 'WEBVTT\n\n1\n00:00:01.000 --> 00:00:05.000\nWelcome to Gloria Studio.',
+            vttContent: 'WEBVTT\n\n1\n00:00:01.000 --> 00:00:05.000\nWelcome to Media Vanguard.',
             isDefault: true,
           },
         ],

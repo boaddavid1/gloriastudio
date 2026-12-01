@@ -414,8 +414,9 @@ export const InstructorDashboardPage: React.FC = () => {
         thumbnailUrl: newCourse.thumbnailUrl.trim() || undefined,
       };
 
+      let savedCourseId = editingCourseId || trimmedCode.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       if (editingCourseId) {
-        await CourseService.updateCourse(editingCourseId, {
+        const updated = await CourseService.updateCourse(editingCourseId, {
           title: trimmedTitle,
           tagline: trimmedTagline,
           category: newCourse.category,
@@ -427,17 +428,19 @@ export const InstructorDashboardPage: React.FC = () => {
           thumbnailUrl: newCourse.thumbnailUrl.trim() || null,
           status: newCourse.status,
         });
+        savedCourseId = updated?.id || editingCourseId;
         triggerToast(`Course "${trimmedTitle}" updated successfully!`);
         setCreateCourseModal(false);
         setEditingCourseId(null);
       } else {
-        await CourseService.createCourse(payload);
+        const created = await CourseService.createCourse(payload);
+        savedCourseId = created?.id || savedCourseId;
         triggerToast(
           `Course "${trimmedTitle}" created! You can now add syllabus modules, videos, documents, and Gemini quizzes.`
         );
         setCreateCourseModal(false);
         setCurriculumModalCourse({
-          id: trimmedCode.toLowerCase(),
+          id: savedCourseId,
           code: trimmedCode,
           title: trimmedTitle,
           category: newCourse.category,
@@ -445,7 +448,7 @@ export const InstructorDashboardPage: React.FC = () => {
       }
 
       const newDraftItem = {
-        id: trimmedCode.toLowerCase(),
+        id: savedCourseId,
         code: trimmedCode,
         title: trimmedTitle,
         category: newCourse.category,
@@ -459,7 +462,7 @@ export const InstructorDashboardPage: React.FC = () => {
       if (newCourse.status === 'published') {
         setClassesData((prev) => [
           {
-            id: trimmedCode.toLowerCase(),
+            id: savedCourseId,
             name: trimmedTitle,
             code: trimmedCode,
             count: 0,
@@ -719,7 +722,7 @@ export const InstructorDashboardPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Course Overview * (min 20 chars)</label>
+            <label className="block font-bold text-slate-700 mb-1">Course Overview * (min 5 chars)</label>
             <textarea
               required
               rows={3}
@@ -769,7 +772,7 @@ export const InstructorDashboardPage: React.FC = () => {
                 </span>
                 <input
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,image/svg+xml,image/*"
+                  accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                   onChange={handleImageUpload}
                   disabled={isUploadingImage}
                   className="hidden"
@@ -835,7 +838,7 @@ export const InstructorDashboardPage: React.FC = () => {
           <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
             <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
           </svg>
-          <span>GLORIA STUDIO</span>
+          <span>MEDIA VANGUARD</span>
         </Link>
         <span className="dash-role mono">Tutor portal</span>
 

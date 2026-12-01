@@ -35,9 +35,9 @@ export const CertificateVerifyPage: React.FC = () => {
   const [studentName, setStudentName] = useState(user?.fullName || 'Amara Okafor');
   const [courseTitle, setCourseTitle] = useState('Full-Stack Distributed Systems Engineering');
   const [conferralDate, setConferralDate] = useState('November 2026');
-  const [certificateCode, setCertificateCode] = useState(urlCode || 'GLORIA-2026-CERT-AUTH');
+  const [certificateCode, setCertificateCode] = useState(urlCode || 'VANGUARD-2026-CERT-AUTH');
   const [instructorName, setInstructorName] = useState('Harish K. Subramanian');
-  const [issuingOrg, setIssuingOrg] = useState('Gloria Studio Academy');
+  const [issuingOrg, setIssuingOrg] = useState('Media Vanguard Academy');
 
   // Verify certificate by code against server MySQL ledger
   const performVerification = async (codeToVerify: string) => {
@@ -346,7 +346,7 @@ export const CertificateVerifyPage: React.FC = () => {
               Certificate of Completion Verification
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Cryptographically verified academic ledger records from Gloria Interactive Studio.
+              Cryptographically verified academic ledger records from Media Vanguard.
             </p>
           </div>
 
@@ -357,7 +357,7 @@ export const CertificateVerifyPage: React.FC = () => {
                 type="text"
                 value={searchCode}
                 onChange={(e) => setSearchCode(e.target.value.toUpperCase())}
-                placeholder="e.g. GLORIA-2026-XXXX-XXXX"
+                placeholder="e.g. VANGUARD-2026-XXXX-XXXX"
                 className="w-full pl-8 pr-3 py-2 text-xs font-mono uppercase bg-slate-50 border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0f3f8c] focus:border-transparent"
                 aria-label="Certificate Code to Verify"
               />
@@ -482,7 +482,7 @@ export const CertificateVerifyPage: React.FC = () => {
                 type="text"
                 value={certificateCode}
                 onChange={(e) => setCertificateCode(e.target.value.toUpperCase())}
-                placeholder="GLORIA-2026-CERT-AUTH"
+                placeholder="VANGUARD-2026-CERT-AUTH"
                 className="control-input font-mono uppercase"
                 autoComplete="off"
               />

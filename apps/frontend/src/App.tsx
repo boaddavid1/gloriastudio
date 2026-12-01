@@ -31,7 +31,7 @@ const RoleBasedDashboardRedirect: React.FC = () => {
   if (isLoading) {
     return (
       <StudioScreenLoader
-        title="Gloria Studio"
+        title="Media Vanguard"
         subtitle="Resolving your studio workspace..."
         messages={[
           'Resolving workspace credentials',

@@ -228,8 +228,8 @@ export const ProfilePage: React.FC = () => {
     (isSuperAdmin
       ? 'dwamena@admin.com'
       : isInstructor
-      ? 'instructor@gloriastudio.org'
-      : 'student@gloriastudio.org');
+      ? 'instructor@mediavanguard.org'
+      : 'student@mediavanguard.org');
 
   const initials = fullName
     .split(' ')
@@ -315,7 +315,7 @@ export const ProfilePage: React.FC = () => {
             <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
-            <span>GLORIA STUDIO</span>
+            <span>MEDIA VANGUARD</span>
           </Link>
 
           {/* Role Indicator Pill */}
@@ -838,7 +838,7 @@ export const ProfilePage: React.FC = () => {
                         </div>
 
                         <p className="text-xs sm:text-sm text-slate-300 font-medium">
-                          Distinguished Systems Architect &amp; Curriculum Director &bull; Gloria Studio Faculty
+                          Distinguished Systems Architect &amp; Curriculum Director &bull; Media Vanguard Faculty
                         </p>
 
                         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-xs text-slate-400 pt-1">
@@ -1079,7 +1079,7 @@ export const ProfilePage: React.FC = () => {
                       <span>Masterclass Pedagogical Architecture &amp; Delivery Standards</span>
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      The core educational framework powering all masterclass cohorts at Gloria Studio.
+                      The core educational framework powering all masterclass cohorts at Media Vanguard.
                     </p>
                   </div>
 
@@ -1323,7 +1323,7 @@ export const ProfilePage: React.FC = () => {
                         </h2>
                         </div>
                       <p className="text-xs md:text-sm text-slate-600 mt-1">
-                        Recognized milestones, course specializations, verified certificates, and skill badges earned on Gloria Studio.
+                        Recognized milestones, course specializations, verified certificates, and skill badges earned on Media Vanguard.
                       </p>
                       </div>
 
@@ -1545,7 +1545,7 @@ export const ProfilePage: React.FC = () => {
                   <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
                 </svg>
                 <span className="mono text-xs text-[#d4fb52] tracking-wider uppercase">
-                  GLORIA STUDIO · ACCREDITED CERTIFICATE
+                  MEDIA VANGUARD · ACCREDITED CERTIFICATE
                 </span>
                 </div>
               <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
@@ -1606,7 +1606,7 @@ export const ProfilePage: React.FC = () => {
                   </div>
 
                 <div className="text-right">
-                  <div className="font-serif italic text-base text-slate-800">Gloria Academic Board</div>
+                  <div className="font-serif italic text-base text-slate-800">Media Vanguard Academic Board</div>
                   <span className="text-[11px] text-slate-500 block">Accredited Registrar</span>
                   </div>
                 </div>
@@ -1627,7 +1627,7 @@ export const ProfilePage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(
-                      `https://gloriastudio.org/verify/${selectedCert.certificateId}`
+                      `https://mediavanguard.org/verify/${selectedCert.certificateId}`
                     );
                     showToast('Public verification link copied to clipboard');
                   }}

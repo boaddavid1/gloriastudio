@@ -135,7 +135,7 @@ export class AnalyticsService {
       } else if (a.activity_type === 'cert_earned') {
         description = `Earned Verified Certificate for ${a.course_title || 'Course'}`;
       } else if (a.activity_type === 'login') {
-        description = 'Authenticated to Gloria Studio Workspace';
+        description = 'Authenticated to Media Vanguard Workspace';
       }
 
       return {
@@ -344,10 +344,9 @@ export class AnalyticsService {
   public async getAdminAnalytics(): Promise<AdminAnalytics> {
     // 1. Total users grouped by role
     const [roleRows] = await executePrepared<RowDataPacket[]>(
-      `SELECT r.name AS role_name, COUNT(u.id) AS count
-       FROM roles r
-       LEFT JOIN users u ON u.role_id = r.id
-       GROUP BY r.name`
+      `SELECT role AS role_name, COUNT(id) AS count
+       FROM users
+       GROUP BY role`
     );
 
     const usersByRole: Record<string, number> = {};
@@ -358,8 +357,8 @@ export class AnalyticsService {
     // 2. Course counts
     const [courseStats] = await executePrepared<RowDataPacket[]>(
       `SELECT COUNT(id) AS total,
-              SUM(CASE WHEN is_published = 1 THEN 1 ELSE 0 END) AS published,
-              SUM(CASE WHEN is_published = 0 THEN 1 ELSE 0 END) AS draft
+              SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) AS published,
+              SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS draft
        FROM courses`
     );
 

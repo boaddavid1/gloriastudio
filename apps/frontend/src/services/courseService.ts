@@ -71,7 +71,7 @@ export class CourseService {
             : {
                 name: c.instructorName || (typeof c.instructor === 'string' ? c.instructor : 'Faculty Instructor'),
                 title: c.instructorTitle || 'Course Instructor',
-                organization: c.instructorOrg || 'Gloria Studio',
+                organization: c.instructorOrg || 'Media Vanguard',
                 verified: true,
               },
           instructorName: c.instructorName || (typeof c.instructor === 'object' ? c.instructor?.name : c.instructor) || 'Faculty Instructor',

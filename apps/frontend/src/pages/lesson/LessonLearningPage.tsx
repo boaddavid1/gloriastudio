@@ -265,7 +265,7 @@ export const LessonLearningPage: React.FC = () => {
             <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
-            <span className="font-extrabold tracking-tight text-slate-900">GLORIA STUDIO</span>
+            <span className="font-extrabold tracking-tight text-slate-900">MEDIA VANGUARD</span>
           </div>
           <p className="mono text-xs text-slate-500">Initializing Interactive Lesson Workspace...</p>
           <StudioBarLoader color="blue" />
@@ -312,7 +312,7 @@ export const LessonLearningPage: React.FC = () => {
             <svg width="20" height="16" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
-            <span className="font-extrabold tracking-tight text-sm hidden md:inline">GLORIA STUDIO</span>
+            <span className="font-extrabold tracking-tight text-sm hidden md:inline">MEDIA VANGUARD</span>
           </Link>
 
           <div className="h-4 w-px bg-slate-200 hidden md:block" />
@@ -397,14 +397,14 @@ export const LessonLearningPage: React.FC = () => {
             <span>AI Tools</span>
           </button>
 
-          {/* Ask Gloria AI Tutor Pill */}
+          {/* Ask Media Vanguard AI Tutor Pill */}
           <button
             onClick={() => setIsTutorOpen(true)}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#d4fb52] hover:bg-[#c2ea00] text-[#0d0d0d] shadow-xs transition-all cursor-pointer min-h-[36px]"
-            title="Ask Gloria AI Tutor questions regarding this lesson"
+            title="Ask Media Vanguard AI Tutor questions regarding this lesson"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#0d0d0d]" />
-            <span>Gloria AI</span>
+            <span>Vanguard AI</span>
           </button>
 
           {/* Syllabus Drawer Toggle */}

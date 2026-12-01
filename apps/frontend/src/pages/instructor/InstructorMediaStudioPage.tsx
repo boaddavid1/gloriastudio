@@ -315,7 +315,7 @@ export const InstructorMediaStudioPage: React.FC = () => {
         level: curriculumLevel,
         durationHours: curriculumModules * 6,
         weeklyCommitmentHours: 4,
-        overview: generatedProposal.description || 'Comprehensive curriculum created with Gloria Studio.',
+        overview: generatedProposal.description || 'Comprehensive curriculum created with Media Vanguard.',
         learningOutcomes:
           generatedProposal.moduleOutcomes
             ?.flatMap((m) => m.lessons.map((l) => l.title))

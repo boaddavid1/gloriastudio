@@ -173,7 +173,7 @@ export class CourseService {
       instructor: {
         name: r.instructor_name || 'Faculty Instructor',
         title: r.instructor_title || 'Course Instructor',
-        organization: r.instructor_org || 'Gloria Studio',
+        organization: r.instructor_org || 'Media Vanguard',
         bio: r.instructor_bio,
         verified: true,
       },
@@ -526,7 +526,7 @@ export class CourseService {
       data.weeklyCommitmentHours,
       instructorInfo.name,
       instructorInfo.title || 'Course Instructor',
-      instructorInfo.org || 'Gloria Studio',
+      instructorInfo.org || 'Media Vanguard',
       instructorInfo.bio || null,
       instructorInfo.id,
       data.overview,

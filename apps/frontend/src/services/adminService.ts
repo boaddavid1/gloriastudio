@@ -82,6 +82,7 @@ export interface AdminCourseItem {
   status: 'draft' | 'published' | 'archived';
   instructorName: string;
   instructorId?: number;
+  thumbnailUrl?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -330,31 +331,12 @@ export const AdminApiService = {
     }
   },
 
-  async createCourse(data: any) {
-    try {
-      const res = await apiClient<any>('/admin/courses', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
-      return res.data || res;
-    } catch {
-      const newCourse: AdminCourseItem = {
-        id: data.id || `course-${Date.now().toString(36)}`,
-        code: data.code || 'SWE 101',
-        title: data.title,
-        category: data.category || 'Computing',
-        level: data.level || 'Beginner',
-        durationHours: data.durationHours || 12,
-        totalModules: data.totalModules || 1,
-        rating: 0,
-        enrolledCount: 0,
-        status: data.status || 'draft',
-        instructorName: data.instructorName || 'Academic Fellow',
-        createdAt: new Date().toISOString().split('T')[0],
-      };
-      localCourses.unshift(newCourse);
-      return newCourse;
-    }
+  async createCourse(data: any): Promise<AdminCourseItem> {
+    const res = await apiClient<any>('/admin/courses', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+    return res.data || res;
   },
 
   async updateCourseStatus(id: string, status: 'draft' | 'published' | 'archived') {
@@ -521,7 +503,7 @@ export const AdminApiService = {
       const course = localCourses.find((c) => c.id === courseId);
       const newCert: AdminCertificateItem = {
         id: localCertificates.length + 1,
-        certificate_code: `GLORIA-2026-${(course?.code || 'CERT').replace(/\s+/g, '')}-${Math.random().toString(36).slice(-4).toUpperCase()}`,
+        certificate_code: `VANGUARD-2026-${(course?.code || 'CERT').replace(/\s+/g, '')}-${Math.random().toString(36).slice(-4).toUpperCase()}`,
         student_name: user?.fullName || `User #${userId}`,
         student_email: user?.email || '',
         course_title: course?.title || courseId,
@@ -568,7 +550,7 @@ export const AdminApiService = {
       return res.data || res;
     } catch {
       return {
-        platformName: 'Gloria Studio Academic Platform',
+        platformName: 'Media Vanguard Academic Platform',
         allowRegistration: 'true',
         enforceMfaForAdmins: 'true',
         maxFileUploadMb: '250',

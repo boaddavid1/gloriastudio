@@ -108,8 +108,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
           <svg width="22" height="18" viewBox="0 0 22 18" fill="#fff" aria-hidden="true">
             <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
           </svg>
-          <span className="font-extrabold tracking-tight">GLORIA</span>
-          <span className="mono text-[10px] px-1.5 py-0.5 rounded bg-white/20 ml-1">STUDIO</span>
+          <span className="font-extrabold tracking-tight">MEDIA</span>
+          <span className="mono text-[10px] px-1.5 py-0.5 rounded bg-white/20 ml-1">VANGUARD</span>
         </Link>
 
         <div>
@@ -192,12 +192,6 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
                   ? 'Start with a free learner workspace. No payment details required.'
                   : 'Enter your academic credentials to open your courses, code labs, and media tools.'}
               </p>
-
-              <div className="text-[11px] text-slate-500 font-mono my-2.5">
-                {isRegister
-                  ? 'Live Backend Registration Endpoint: POST /api/v1/auth/register'
-                  : 'Live Backend Security: HTTP-only session tokens & bcrypt hashing'}
-              </div>
 
               {/* Social Login Buttons */}
               <div className="auth-social">
@@ -288,7 +282,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
                       setEmail(e.target.value);
                       if (errors.email) setErrors({ ...errors, email: '' });
                     }}
-                    placeholder="learner@gloriastudio.org"
+                    placeholder="learner@mediavanguard.org"
                     aria-invalid={!!errors.email}
                   />
                   {errors.email && <div className="auth-err">{errors.email}</div>}
@@ -340,7 +334,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
                       }}
                     />
                     <label htmlFor="terms">
-                      I agree to the <Link to="/health">Terms of Service</Link>, Academic Honor Code, and Privacy Policy.
+                      I agree to the Terms of Service, Academic Honor Code, and Privacy Policy.
                     </label>
                   </div>
                 )}

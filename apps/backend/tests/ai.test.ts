@@ -70,7 +70,7 @@ describe('Phase 5: AI Learning Assistant & Educational Media Studio API', () => 
       expect(provider.isConfigured()).toBe(true);
 
       const result = await provider.generateText('What is React?', { responseFormat: 'text' });
-      expect(result.text).toContain('Gloria Studio AI Tutor');
+      expect(result.text).toContain('Media Vanguard AI Tutor');
       expect(result.provider).toBe('mock');
     });
 

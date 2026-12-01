@@ -25,7 +25,7 @@ afterEach(() => {
 describe('Frontend Application Shell & Public Homepage', () => {
   it('renders application brand placeholder and navigation landmarks', () => {
     render(<App />);
-    const brandElements = screen.getAllByText('GLORIA');
+    const brandElements = screen.getAllByText('MEDIA');
     expect(brandElements.length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       /Master Full-Stack Engineering, Applied AI/i

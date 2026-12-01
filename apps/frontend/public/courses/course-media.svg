@@ -37,7 +37,7 @@
     <circle cx="22" cy="17" r="5" fill="#ef4444"/>
     <circle cx="38" cy="17" r="5" fill="#eab308"/>
     <circle cx="54" cy="17" r="5" fill="#22c55e"/>
-    <text x="220" y="21" fill="#fdba74" font-family="'Space Mono', monospace" font-size="10" text-anchor="middle">narrative_session.gloria_daw</text>
+    <text x="220" y="21" fill="#fdba74" font-family="'Space Mono', monospace" font-size="10" text-anchor="middle">narrative_session.mv_daw</text>
     <text x="415" y="21" fill="#d4fb52" font-family="'Space Mono', monospace" font-size="9" text-anchor="end">4K HDR • AV1</text>
 
     <!-- DAW Tracks -->

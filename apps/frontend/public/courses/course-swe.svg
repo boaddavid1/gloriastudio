@@ -49,7 +49,7 @@
     <text x="20" y="66" fill="#64748b" font-family="'Space Mono', monospace" font-size="11">01</text>
     <text x="45" y="66" fill="#c084fc" font-family="'Space Mono', monospace" font-size="11">import</text>
     <text x="95" y="66" fill="#e2e8f0" font-family="'Space Mono', monospace" font-size="11">{ RaftCluster } from</text>
-    <text x="250" y="66" fill="#6ee7b7" font-family="'Space Mono', monospace" font-size="11">'@gloria/core';</text>
+    <text x="250" y="66" fill="#6ee7b7" font-family="'Space Mono', monospace" font-size="11">'@mediavanguard/core';</text>
 
     <text x="20" y="92" fill="#64748b" font-family="'Space Mono', monospace" font-size="11">02</text>
     <text x="45" y="92" fill="#c084fc" font-family="'Space Mono', monospace" font-size="11">const</text>

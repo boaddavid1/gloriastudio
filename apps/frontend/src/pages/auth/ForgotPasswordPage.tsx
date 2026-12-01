@@ -32,7 +32,7 @@ export const ForgotPasswordPage: React.FC = () => {
           <div className="p-2 rounded-xl bg-electric-600/10 border border-electric-500/20 text-electric-400">
             <BookOpen className="w-6 h-6" />
           </div>
-          <span className="text-xl font-extrabold text-white tracking-tight">GLORIA STUDIO</span>
+          <span className="text-xl font-extrabold text-white tracking-tight">MEDIA VANGUARD</span>
         </Link>
         <h1 className="text-2xl font-bold tracking-tight text-white">
           Reset Account Password

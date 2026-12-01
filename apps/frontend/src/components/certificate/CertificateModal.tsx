@@ -160,7 +160,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
             issuedAt={certificate.issuedAt}
             certificateCode={certificate.certificateCode}
             instructorName={certificate.instructorName || 'Academic Director'}
-            issuingOrganization={certificate.issuingOrganization || 'Gloria Studio Academy'}
+            issuingOrganization={certificate.issuingOrganization || 'Media Vanguard Academy'}
             verifyUrl={verifyUrl}
           />
         </div>

@@ -201,7 +201,7 @@ export class MockAiProvider implements IAiProvider {
       }
     } else {
       // Freeform chat / tutor text
-      text = `Hello learner! I am your Gloria Studio AI Tutor. 
+      text = `Hello learner! I am your Media Vanguard AI Tutor. 
 
 When working with web development and ICT concepts, remember:
 1. Break down complex requirements into smaller milestones.

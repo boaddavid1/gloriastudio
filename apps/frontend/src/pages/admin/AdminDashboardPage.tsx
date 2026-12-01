@@ -157,9 +157,13 @@ export const AdminDashboardPage: React.FC = () => {
 
   const [createCourseModal, setCreateCourseModal] = useState(false);
   const [isAdminUploadingImage, setIsAdminUploadingImage] = useState(false);
+  const [isCreatingCourse, setIsCreatingCourse] = useState(false);
+  const [courseCreateError, setCourseCreateError] = useState<string | null>(null);
   const [newCourseData, setNewCourseData] = useState({
     title: '',
     code: '',
+    tagline: '',
+    overview: '',
     category: 'Computing',
     level: 'Beginner',
     durationHours: 12,
@@ -295,15 +299,52 @@ export const AdminDashboardPage: React.FC = () => {
   // Handle course creation
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCourseData.title) return;
+    setCourseCreateError(null);
 
+    const trimmedTitle = newCourseData.title.trim();
+    const trimmedCode = newCourseData.code.trim().toUpperCase();
+    if (!trimmedTitle || !trimmedCode) {
+      setCourseCreateError('Course title and course code are required.');
+      return;
+    }
+
+    setIsCreatingCourse(true);
     try {
-      const created = await AdminApiService.createCourse(newCourseData);
-      setCoursesList([created, ...coursesList]);
+      const payload = {
+        ...newCourseData,
+        title: trimmedTitle,
+        code: trimmedCode,
+        durationHours: Math.max(1, Number(newCourseData.durationHours) || 12),
+        tagline: newCourseData.tagline.trim() || trimmedTitle,
+        overview: newCourseData.overview.trim() || `${trimmedTitle} — structured curriculum track.`,
+        instructorName: newCourseData.instructorName.trim() || user?.fullName || 'Academic Fellow',
+        thumbnailUrl: newCourseData.thumbnailUrl.trim(),
+      };
+      const created = await AdminApiService.createCourse(payload);
+      const normalizedCreated: AdminCourseItem = {
+        id: created.id,
+        code: created.code || payload.code,
+        title: created.title || payload.title,
+        category: created.category || payload.category,
+        level: created.level || payload.level,
+        durationHours: created.durationHours ?? payload.durationHours,
+        totalModules: created.totalModules ?? 0,
+        rating: created.rating ?? 5.0,
+        enrolledCount: created.enrolledCount ?? 0,
+        completionsCount: created.completionsCount ?? 0,
+        status: created.status || (payload.status as 'draft' | 'published' | 'archived'),
+        instructorName: created.instructorName || payload.instructorName,
+        thumbnailUrl: created.thumbnailUrl || payload.thumbnailUrl || undefined,
+        createdAt: created.createdAt || new Date().toISOString(),
+      };
+      setCoursesList((prev) => [normalizedCreated, ...prev]);
       setCreateCourseModal(false);
+      setCourseCreateError(null);
       setNewCourseData({
         title: '',
         code: '',
+        tagline: '',
+        overview: '',
         category: 'Computing',
         level: 'Beginner',
         durationHours: 12,
@@ -311,9 +352,18 @@ export const AdminDashboardPage: React.FC = () => {
         status: 'draft',
         thumbnailUrl: '',
       });
-      showToast(`Course "${created.title}" successfully saved as draft`);
+      showToast(
+        `Course "${normalizedCreated.title}" successfully ${normalizedCreated.status === 'published' ? 'published' : 'saved as draft'}`
+      );
+      AdminApiService.getDashboardStats(dateRange)
+        .then((s) => setStats(s))
+        .catch(() => {});
     } catch (err) {
-      showToast('Error creating course: ' + (err as Error).message);
+      const msg = (err as Error)?.message || 'Failed to create course';
+      setCourseCreateError(msg);
+      showToast('Error creating course: ' + msg);
+    } finally {
+      setIsCreatingCourse(false);
     }
   };
 
@@ -456,7 +506,7 @@ export const AdminDashboardPage: React.FC = () => {
     showToast(`Generating ${type} report...`);
     const link = document.createElement('a');
     link.href = AdminApiService.exportCsvUrl(type);
-    link.setAttribute('download', `gloria-${type}-${Date.now()}.csv`);
+    link.setAttribute('download', `mediavanguard-${type}-${Date.now()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -660,7 +710,7 @@ export const AdminDashboardPage: React.FC = () => {
               <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
                 <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
               </svg>
-              <span className="font-extrabold tracking-tight">GLORIA STUDIO</span>
+              <span className="font-extrabold tracking-tight">MEDIA VANGUARD</span>
             </Link>
             <button
               type="button"
@@ -1633,22 +1683,31 @@ export const AdminDashboardPage: React.FC = () => {
                       {filteredCourses.map((c) => (
                         <tr key={c.id} className="hover:bg-slate-50">
                           <td className="p-3">
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono text-[11px] font-bold text-slate-500">{c.code}</span>
-                                <span className="font-bold text-slate-900">{c.title}</span>
+                            <div className="flex items-center gap-3">
+                              {c.thumbnailUrl && (
+                                <img
+                                  src={c.thumbnailUrl}
+                                  alt={c.title}
+                                  className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0 bg-slate-100"
+                                />
+                              )}
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-[11px] font-bold text-slate-500">{c.code}</span>
+                                  <span className="font-bold text-slate-900">{c.title}</span>
+                                </div>
+                                <span className="text-[11px] text-slate-500">{c.category} · {c.totalModules ?? 0} modules</span>
                               </div>
-                              <span className="text-[11px] text-slate-500">{c.category} · {c.totalModules} modules</span>
                             </div>
                           </td>
                           <td className="p-3 font-mono text-slate-600">
-                            {c.level} · {c.durationHours}h
+                            {c.level || 'Beginner'} · {c.durationHours ?? 12}h
                           </td>
                           <td className="p-3 font-medium text-slate-800">
-                            {c.instructorName}
+                            {c.instructorName || 'Academic Fellow'}
                           </td>
                           <td className="p-3 font-mono text-slate-700">
-                            {c.enrolledCount.toLocaleString()}
+                            {(c.enrolledCount ?? 0).toLocaleString()}
                           </td>
                           <td className="p-3 text-slate-700 font-mono">
                             ★ {c.rating || 4.8}
@@ -2156,7 +2215,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <label className="block font-bold text-slate-700 mb-1">Platform Brand Name</label>
                   <input
                     type="text"
-                    value={platformSettings.platformName || 'Gloria Studio Academic Platform'}
+                    value={platformSettings.platformName || 'Media Vanguard Academic Platform'}
                     onChange={(e) => setPlatformSettings({ ...platformSettings, platformName: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-medium"
                   />
@@ -2259,7 +2318,7 @@ export const AdminDashboardPage: React.FC = () => {
               <input
                 type="email"
                 required
-                placeholder="name@gloria.ac.gh"
+                placeholder="name@mediavanguard.org"
                 value={newUserData.email}
                 onChange={(e) => setNewUserData({ ...newUserData, email: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl"
@@ -2313,12 +2372,21 @@ export const AdminDashboardPage: React.FC = () => {
       {createCourseModal && (
         <Modal
           isOpen={createCourseModal}
-          onClose={() => setCreateCourseModal(false)}
+          onClose={() => {
+            setCreateCourseModal(false);
+            setCourseCreateError(null);
+          }}
           title="Create New Academic Course"
+          maxWidth="lg"
         >
           <form onSubmit={handleCreateCourse} className="space-y-4 text-xs">
+            {courseCreateError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium">
+                {courseCreateError}
+              </div>
+            )}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Course Title</label>
+              <label className="block font-bold text-slate-700 mb-1">Course Title *</label>
               <input
                 type="text"
                 required
@@ -2330,14 +2398,14 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Course Code</label>
+                <label className="block font-bold text-slate-700 mb-1">Course Code *</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. BITN 450"
                   value={newCourseData.code}
                   onChange={(e) => setNewCourseData({ ...newCourseData, code: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono uppercase"
                 />
               </div>
               <div>
@@ -2345,22 +2413,42 @@ export const AdminDashboardPage: React.FC = () => {
                 <select
                   value={newCourseData.category}
                   onChange={(e) => setNewCourseData({ ...newCourseData, category: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer bg-white"
                 >
                   <option value="Computing">Computing</option>
+                  <option value="Software Engineering">Software Engineering</option>
                   <option value="Applied AI & Data">Applied AI &amp; Data</option>
                   <option value="Media & Production">Media &amp; Production</option>
                   <option value="Cloud & Security">Cloud &amp; Security</option>
                 </select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Level</label>
+                <select
+                  value={newCourseData.level}
+                  onChange={(e) => setNewCourseData({ ...newCourseData, level: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer bg-white"
+                >
+                  <option value="Beginner">Beginner</option>
+                  <option value="Intermediate">Intermediate</option>
+                  <option value="Advanced">Advanced</option>
+                </select>
+              </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Duration (Hours)</label>
                 <input
                   type="number"
+                  min={1}
+                  max={500}
                   value={newCourseData.durationHours}
-                  onChange={(e) => setNewCourseData({ ...newCourseData, durationHours: parseInt(e.target.value, 10) })}
+                  onChange={(e) =>
+                    setNewCourseData({
+                      ...newCourseData,
+                      durationHours: Math.max(1, parseInt(e.target.value, 10) || 12),
+                    })
+                  }
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl"
                 />
               </div>
@@ -2369,12 +2457,32 @@ export const AdminDashboardPage: React.FC = () => {
                 <select
                   value={newCourseData.status}
                   onChange={(e) => setNewCourseData({ ...newCourseData, status: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer bg-white"
                 >
                   <option value="draft">Save as Draft</option>
                   <option value="published">Publish Immediately</option>
                 </select>
               </div>
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Tagline / Short Summary</label>
+              <input
+                type="text"
+                placeholder="Brief one-line description (optional)"
+                value={newCourseData.tagline}
+                onChange={(e) => setNewCourseData({ ...newCourseData, tagline: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Instructor Name</label>
+              <input
+                type="text"
+                placeholder={user?.fullName || 'Academic Fellow'}
+                value={newCourseData.instructorName}
+                onChange={(e) => setNewCourseData({ ...newCourseData, instructorName: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+              />
             </div>
 
             {/* Course Thumbnail Image */}
@@ -2410,18 +2518,21 @@ export const AdminDashboardPage: React.FC = () => {
                   </span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                     disabled={isAdminUploadingImage}
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
+                      setCourseCreateError(null);
                       setIsAdminUploadingImage(true);
                       try {
                         const res = await CourseService.uploadMediaFile(file);
                         setNewCourseData((prev) => ({ ...prev, thumbnailUrl: res.url }));
                         showToast('Banner image uploaded!');
                       } catch (err: any) {
-                        showToast(err?.message || 'Failed to upload image');
+                        const msg = err?.message || 'Failed to upload image';
+                        setCourseCreateError(msg);
+                        showToast(msg);
                       } finally {
                         setIsAdminUploadingImage(false);
                       }
@@ -2452,16 +2563,20 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="pt-3 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setCreateCourseModal(false)}
-                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600"
+                onClick={() => {
+                  setCreateCourseModal(false);
+                  setCourseCreateError(null);
+                }}
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm"
+                disabled={isCreatingCourse || isAdminUploadingImage}
+                className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm cursor-pointer disabled:opacity-50"
               >
-                Save Course
+                {isCreatingCourse ? 'Saving Course...' : 'Save Course'}
               </button>
             </div>
           </form>
@@ -2773,7 +2888,7 @@ export const AdminDashboardPage: React.FC = () => {
         </Modal>
       )}
 
-      {/* MODAL: QUICK ACTIONS (GLORIA STUDIO COMMAND PALETTE) */}
+      {/* MODAL: QUICK ACTIONS (MEDIA VANGUARD COMMAND PALETTE) */}
       {isQuickActionModalOpen && (
         <div
           role="dialog"

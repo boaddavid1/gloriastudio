@@ -67,7 +67,7 @@ export class AiQuizService {
     const targetCount = isFinal ? 20 : Math.min(10, Math.max(5, options?.questionCount || 8));
 
     // 3. Prepare AI Prompt
-    const systemPrompt = `You are an elite academic curriculum designer and pedagogical assessment expert for the Gloria Studio E-Learning platform.
+    const systemPrompt = `You are an elite academic curriculum designer and pedagogical assessment expert for the Media Vanguard E-Learning platform.
 Your task is to generate rigorous, technically authentic multiple-choice quiz questions to evaluate student comprehension.
 Every question must have exactly 4 choices with exactly 1 correct answer.
 Provide a clear, educational explanation for each question explaining why the correct answer is right.`;

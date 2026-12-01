@@ -7,13 +7,13 @@ import { Certificate, CertificateCriteriaMet, PublicCertificateVerification, Use
 export class CertificateService {
   /**
    * Generates a tamper-evident public verification code.
-   * Format: GLORIA-YYYY-XXXX-XXXX
+   * Format: VANGUARD-YYYY-XXXX-XXXX
    */
   private generateCertificateCode(): string {
     const year = new Date().getFullYear();
     const randomBlock1 = crypto.randomBytes(3).toString('hex').toUpperCase();
     const randomBlock2 = crypto.randomBytes(3).toString('hex').toUpperCase();
-    return `GLORIA-${year}-${randomBlock1}-${randomBlock2}`;
+    return `VANGUARD-${year}-${randomBlock1}-${randomBlock2}`;
   }
 
   /**
@@ -183,7 +183,7 @@ export class CertificateService {
 
     // 3. Generate unique verification code
     const certificateCode = this.generateCertificateCode();
-    const issuingOrg = 'Gloria Studio E-Learning Foundation';
+    const issuingOrg = 'Media Vanguard E-Learning Foundation';
 
     // 4. Persist certificate record
     const [insertResult] = await executePrepared<ResultSetHeader>(
@@ -290,7 +290,7 @@ export class CertificateService {
         studentDisplayName: '',
         courseTitle: '',
         issuedAt: '',
-        issuingOrganization: 'Gloria Studio E-Learning Foundation',
+        issuingOrganization: 'Media Vanguard E-Learning Foundation',
         status: 'revoked',
       };
     }
@@ -310,7 +310,7 @@ export class CertificateService {
       studentDisplayName: sanitizedDisplayName,
       courseTitle: cert.course_title,
       issuedAt: new Date(cert.issued_at).toISOString(),
-      issuingOrganization: cert.issuing_organization || 'Gloria Studio E-Learning Foundation',
+      issuingOrganization: cert.issuing_organization || 'Media Vanguard E-Learning Foundation',
       instructorName: cert.instructor_name || null,
       status: cert.status,
     };

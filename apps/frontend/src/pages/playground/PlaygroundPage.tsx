@@ -231,7 +231,7 @@ export const PlaygroundPage: React.FC = () => {
             <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
-            <span>GLORIA STUDIO</span>
+            <span>MEDIA VANGUARD</span>
           </Link>
           <span className="dash-role mono">Student Portal</span>
 
@@ -301,7 +301,7 @@ export const PlaygroundPage: React.FC = () => {
             >
               <span className="flex items-center gap-2">
                 <Sparkles className="w-3.5 h-3.5 text-studio-blue" />
-                <span className="font-medium">Gloria AI Tutor</span>
+                <span className="font-medium">Media Vanguard AI Tutor</span>
               </span>
               <span className="text-[10px] font-mono text-studio-ink font-semibold bg-studio-lime px-1.5 py-0.5 rounded">
                 Active
@@ -361,7 +361,7 @@ export const PlaygroundPage: React.FC = () => {
                 type="button"
                 onClick={() => setIsTutorOpen(true)}
                 className="flex items-center space-x-1.5 px-3 py-1.5 text-xs font-mono font-bold text-studio-ink bg-studio-lime hover:brightness-105 active:scale-95 rounded-xl border border-studio-lime/60 shadow-xs transition-all cursor-pointer"
-                title="Open Gloria AI Tutor for this code exercise"
+                title="Open Media Vanguard AI Tutor for this code exercise"
               >
                 <Sparkles className="w-3.5 h-3.5 text-studio-ink" />
                 <span>Ask AI Tutor</span>

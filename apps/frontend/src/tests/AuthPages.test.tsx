@@ -7,7 +7,7 @@ import { RegisterPage } from '../pages/auth/RegisterPage';
 
 describe('Authentication Interfaces', () => {
   describe('LoginPage', () => {
-    it('renders login form with accessible labels and security notice', () => {
+    it('renders login form with accessible labels and action button', () => {
       render(
         <BrowserRouter>
           <AuthProvider>
@@ -19,7 +19,7 @@ describe('Authentication Interfaces', () => {
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Sign In to Your Workspace/i);
       expect(screen.getByLabelText(/Academic Email Address/i)).toBeInTheDocument();
       expect(screen.getByLabelText(/^Password/i)).toBeInTheDocument();
-      expect(screen.getByText(/Live Backend Security/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Sign In$/i })).toBeInTheDocument();
     });
 
     it('shows validation errors when submitting empty form', () => {
@@ -40,7 +40,7 @@ describe('Authentication Interfaces', () => {
   });
 
   describe('RegisterPage', () => {
-    it('renders registration form with learner profile inputs and live backend notice', () => {
+    it('renders registration form with learner profile inputs and submit button', () => {
       render(
         <BrowserRouter>
           <AuthProvider>
@@ -53,7 +53,7 @@ describe('Authentication Interfaces', () => {
       expect(screen.getByLabelText(/Full Name/i)).toBeInTheDocument();
       expect(screen.getByLabelText(/Academic Email Address/i)).toBeInTheDocument();
       expect(screen.getByLabelText(/^Password/i)).toBeInTheDocument();
-      expect(screen.getByText(/Live Backend Registration Endpoint/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Create Account$/i })).toBeInTheDocument();
     });
   });
 });

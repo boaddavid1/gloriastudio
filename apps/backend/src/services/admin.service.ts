@@ -721,8 +721,40 @@ export class AdminService {
    * Create course
    */
   public async createCourse(data: any, creatorUser: { id: number; email: string; role: UserRole }) {
-    const courseId = data.id || `course-${Date.now().toString(36)}`;
-    const slug = data.slug || courseId;
+    const title = String(data.title || '').trim();
+    if (!title) {
+      throw AppError.badRequest('Course title is required');
+    }
+
+    const rawCode = String(data.code || '').trim().toUpperCase();
+    const code = (rawCode || `GLO-${Date.now().toString(36).toUpperCase().slice(-4)}`).slice(0, 20);
+    const slugBase = code.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `course-${Date.now().toString(36)}`;
+    const courseId = String(data.id || `${slugBase}-${Date.now().toString(36)}`).slice(0, 100);
+    const slug = String(data.slug || courseId).slice(0, 150);
+
+    const category = String(data.category || 'Computing').trim() || 'Computing';
+    const level: 'Beginner' | 'Intermediate' | 'Advanced' = ['Beginner', 'Intermediate', 'Advanced'].includes(data.level)
+      ? data.level
+      : 'Beginner';
+    const durationHours = Math.max(1, Number(data.durationHours) || 12);
+    const weeklyCommitmentHours = Math.max(1, Number(data.weeklyCommitmentHours) || 4);
+    const totalModules = Math.max(0, Number(data.totalModules ?? 0));
+    const instructorName = String(data.instructorName || '').trim() || creatorUser.email;
+    const status: 'draft' | 'published' | 'archived' = ['draft', 'published', 'archived'].includes(data.status)
+      ? data.status
+      : 'draft';
+    const thumbnailUrl = String(data.thumbnailUrl || data.thumbnail_url || '').trim() || null;
+    const tagline = String(data.tagline || title).trim().slice(0, 500);
+    const overview = String(data.overview || '').trim() || `${title} — structured curriculum track.`;
+
+    // Check duplicate course code
+    const [existing] = await executePrepared<RowDataPacket[]>(
+      'SELECT id, code FROM courses WHERE id = ? OR code = ? LIMIT 1',
+      [courseId, code]
+    );
+    if (existing.length > 0) {
+      throw AppError.conflict(`A course with code '${code}' already exists`);
+    }
 
     try {
       await executePrepared(
@@ -731,25 +763,25 @@ export class AdminService {
         [
           courseId,
           slug,
-          data.code || 'GLO-101',
-          data.title,
-          data.tagline || data.title,
-          data.category || 'Computing',
-          data.level || 'Beginner',
-          data.durationHours || 10,
-          data.weeklyCommitmentHours || 4,
-          data.totalModules || 1,
-          data.instructorName || creatorUser.email,
+          code,
+          title,
+          tagline,
+          category,
+          level,
+          durationHours,
+          weeklyCommitmentHours,
+          totalModules,
+          instructorName,
           data.instructorTitle || 'Academic Fellow',
-          data.instructorOrg || 'Gloria Institute of Technology',
+          data.instructorOrg || 'Media Vanguard Institute of Technology',
           data.instructorBio || '',
           data.instructorId || creatorUser.id,
-          data.overview || '',
-          JSON.stringify(data.learningOutcomes || []),
-          JSON.stringify(data.prerequisites || []),
+          overview,
+          JSON.stringify(Array.isArray(data.learningOutcomes) ? data.learningOutcomes : []),
+          JSON.stringify(Array.isArray(data.prerequisites) ? data.prerequisites : []),
           data.bannerGradient || 'linear-gradient(135deg, #1b73e8, #60a5fa)',
-          data.thumbnailUrl || data.thumbnail_url || null,
-          data.status || 'draft',
+          thumbnailUrl,
+          status,
         ]
       );
 
@@ -760,11 +792,30 @@ export class AdminService {
         action: 'COURSE_CREATED',
         resourceType: 'course',
         resourceId: courseId,
-        details: { title: data.title, code: data.code, status: data.status },
+        details: { title, code, status },
       });
 
-      return { id: courseId, title: data.title, status: data.status || 'draft' };
+      const nowIso = new Date().toISOString();
+      return {
+        id: courseId,
+        code,
+        title,
+        category,
+        level,
+        durationHours,
+        totalModules,
+        rating: 5.0,
+        enrolledCount: 0,
+        completionsCount: 0,
+        status,
+        instructorName,
+        instructorId: data.instructorId || creatorUser.id,
+        thumbnailUrl: thumbnailUrl || undefined,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
     } catch (err) {
+      if (err instanceof AppError) throw err;
       throw AppError.internal('Failed to create course: ' + (err as Error).message);
     }
   }
@@ -1107,7 +1158,7 @@ export class AdminService {
   }
 
   public async issueCertificate(userId: number, courseId: string, creatorUser: { id: number; email: string; role: UserRole }) {
-    const code = `GLORIA-${new Date().getFullYear()}-${courseId.toUpperCase().slice(0, 7)}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const code = `VANGUARD-${new Date().getFullYear()}-${courseId.toUpperCase().slice(0, 7)}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
     try {
       const [res] = await executePrepared<ResultSetHeader>(
@@ -1179,7 +1230,7 @@ export class AdminService {
     try {
       const [rows] = await executePrepared<RowDataPacket[]>('SELECT setting_key, setting_value FROM platform_settings');
       const settingsMap: Record<string, string> = {
-        platformName: 'Gloria Studio Academic Platform',
+        platformName: 'Media Vanguard Academic Platform',
         allowRegistration: 'true',
         enforceMfaForAdmins: 'true',
         maxFileUploadMb: '250',
@@ -1196,7 +1247,7 @@ export class AdminService {
       return settingsMap;
     } catch {
       return {
-        platformName: 'Gloria Studio Academic Platform',
+        platformName: 'Media Vanguard Academic Platform',
         allowRegistration: 'true',
         enforceMfaForAdmins: 'true',
         maxFileUploadMb: '250',

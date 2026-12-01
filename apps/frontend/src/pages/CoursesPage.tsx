@@ -189,7 +189,7 @@ export const CoursesPage: React.FC = () => {
             <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
-            <span>GLORIA STUDIO</span>
+            <span>MEDIA VANGUARD</span>
           </Link>
           <span className="dash-role mono">Student Portal</span>
 
@@ -248,7 +248,7 @@ export const CoursesPage: React.FC = () => {
             >
               <span className="flex items-center gap-2">
                 <Sparkles className="w-3.5 h-3.5 text-violet-600" />
-                <span className="font-medium">Gloria AI Tutor</span>
+                <span className="font-medium">Media Vanguard AI Tutor</span>
               </span>
               <span className="text-[10px] font-mono text-violet-600 font-semibold bg-violet-100 px-1.5 py-0.5 rounded">
                 Active

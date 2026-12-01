@@ -35,7 +35,7 @@ describe('Dashboards', () => {
       const aiTutorBtn = screen.getAllByRole('button', { name: /AI Tutor/i })[0];
       fireEvent.click(aiTutorBtn);
 
-      expect(screen.getByRole('heading', { name: /Gloria AI Tutor/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Media Vanguard AI Tutor/i })).toBeInTheDocument();
       expect(screen.getByLabelText(/Close AI Tutor panel/i)).toBeInTheDocument();
     });
   });
