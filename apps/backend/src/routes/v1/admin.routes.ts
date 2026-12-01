@@ -17,6 +17,7 @@ router.get('/users', (req, res, next) => adminController.getUsers(req, res, next
 router.post('/users', (req, res, next) => adminController.createUser(req, res, next));
 router.get('/users/:id', (req, res, next) => adminController.getUserById(req, res, next));
 router.put('/users/:id', (req, res, next) => adminController.updateUser(req, res, next));
+router.delete('/users/:id', (req, res, next) => adminController.deleteUser(req, res, next));
 router.patch('/users/:id/status', (req, res, next) => adminController.updateUserStatus(req, res, next));
 router.post('/users/:id/reset-password', (req, res, next) => adminController.resetUserPassword(req, res, next));
 router.post('/users/bulk', (req, res, next) => adminController.bulkUpdateUsers(req, res, next));

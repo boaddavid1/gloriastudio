@@ -310,11 +310,7 @@ export class AdminService {
         },
       };
     } catch (err) {
-      console.warn('Database query for users list degraded; returning empty directory:', (err as Error).message);
-      return {
-        users: [],
-        pagination: { page: 1, limit, total: 0, totalPages: 0 },
-      };
+      throw AppError.serviceUnavailable('Failed to load user directory: ' + (err as Error).message);
     }
   }
 
@@ -408,6 +404,12 @@ export class AdminService {
       throw AppError.forbidden('Only Super Administrators can create or provision super_admin accounts');
     }
 
+    const normalizedEmail = String(data.email || '').trim().toLowerCase();
+    const trimmedName = String(data.fullName || '').trim();
+    if (!normalizedEmail || !trimmedName) {
+      throw AppError.badRequest('Full Name and Email Address are required');
+    }
+
     const defaultPassword = data.password || 'GloriaLearn2026!';
     const passwordHash = await bcrypt.hash(defaultPassword, 12);
     const status = data.accountStatus || 'active';
@@ -415,17 +417,17 @@ export class AdminService {
     try {
       const [existing] = await executePrepared<RowDataPacket[]>(
         'SELECT id FROM users WHERE email = ? LIMIT 1',
-        [data.email.toLowerCase()]
+        [normalizedEmail]
       );
 
       if (existing.length > 0) {
-        throw AppError.conflict(`An account with email '${data.email}' already exists`);
+        throw AppError.conflict(`An account with email '${normalizedEmail}' already exists`);
       }
 
       const [res] = await executePrepared<ResultSetHeader>(
         `INSERT INTO users (email, password_hash, full_name, role, account_status)
          VALUES (?, ?, ?, ?, ?)`,
-        [data.email.toLowerCase(), passwordHash, data.fullName, data.role, status]
+        [normalizedEmail, passwordHash, trimmedName, data.role, status]
       );
 
       const newId = res.insertId;
@@ -437,15 +439,17 @@ export class AdminService {
         action: 'USER_CREATED',
         resourceType: 'user',
         resourceId: String(newId),
-        details: { email: data.email, role: data.role, fullName: data.fullName },
+        details: { email: normalizedEmail, role: data.role, fullName: trimmedName },
       });
 
       return {
         id: newId,
-        email: data.email.toLowerCase(),
-        fullName: data.fullName,
+        email: normalizedEmail,
+        fullName: trimmedName,
         role: data.role,
         accountStatus: status,
+        enrollmentsCount: 0,
+        completedLessonsCount: 0,
         createdAt: new Date().toISOString(),
       };
     } catch (err) {
@@ -487,16 +491,33 @@ export class AdminService {
       throw AppError.forbidden('Only Super Administrators can promote users to super_admin');
     }
 
+    if (targetUser.email === 'dwamena@admin.com' && data.role && data.role !== UserRole.SUPER_ADMIN) {
+      throw AppError.forbidden('Primary Super Administrator role cannot be downgraded');
+    }
+
     const updates: string[] = [];
     const params: unknown[] = [];
 
     if (data.fullName !== undefined) {
+      const trimmedName = String(data.fullName).trim();
+      if (!trimmedName) throw AppError.badRequest('Full Name cannot be empty');
       updates.push('full_name = ?');
-      params.push(data.fullName);
+      params.push(trimmedName);
     }
     if (data.email !== undefined) {
+      const normalizedEmail = String(data.email).trim().toLowerCase();
+      if (!normalizedEmail) throw AppError.badRequest('Email Address cannot be empty');
+      if (normalizedEmail !== String(targetUser.email).toLowerCase()) {
+        const [dup] = await executePrepared<RowDataPacket[]>(
+          'SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1',
+          [normalizedEmail, userId]
+        );
+        if (dup.length > 0) {
+          throw AppError.conflict(`An account with email '${normalizedEmail}' already exists`);
+        }
+      }
       updates.push('email = ?');
-      params.push(data.email.toLowerCase());
+      params.push(normalizedEmail);
     }
     if (data.role !== undefined) {
       updates.push('role = ?');
@@ -522,12 +543,62 @@ export class AdminService {
       details: data,
     });
 
-    const [updated] = await executePrepared<RowDataPacket[]>(
-      'SELECT id, email, full_name, role, account_status, updated_at FROM users WHERE id = ? LIMIT 1',
+    const [updatedRows] = await executePrepared<RowDataPacket[]>(
+      `SELECT u.id, u.email, u.full_name, u.role, u.account_status, u.created_at, u.updated_at,
+              (SELECT COUNT(*) FROM enrollments e WHERE e.user_id = u.id) as enrollments_count,
+              (SELECT COUNT(*) FROM lesson_progress lp WHERE lp.user_id = u.id AND lp.is_completed = 1) as completed_lessons_count
+       FROM users u WHERE u.id = ? LIMIT 1`,
       [userId]
     );
+    const u = updatedRows[0];
+    return {
+      id: u.id,
+      email: u.email,
+      fullName: u.full_name,
+      role: u.role,
+      accountStatus: u.account_status,
+      enrollmentsCount: Number(u.enrollments_count || 0),
+      completedLessonsCount: Number(u.completed_lessons_count || 0),
+      createdAt: u.created_at,
+      updatedAt: u.updated_at,
+    };
+  }
 
-    return updated[0];
+  /**
+   * Delete non-superadmin user account
+   */
+  public async deleteUser(
+    userId: number,
+    creatorUser: { id: number; email: string; role: UserRole }
+  ) {
+    if (userId === creatorUser.id) {
+      throw AppError.badRequest('You cannot delete your own active administrator account');
+    }
+
+    const [target] = await executePrepared<RowDataPacket[]>(
+      'SELECT id, email, full_name, role FROM users WHERE id = ? LIMIT 1',
+      [userId]
+    );
+    if (target.length === 0) {
+      throw AppError.notFound(`User #${userId} not found`);
+    }
+    if (target[0].role === UserRole.SUPER_ADMIN || target[0].email === 'dwamena@admin.com') {
+      throw AppError.forbidden('Super Administrator accounts cannot be deleted');
+    }
+
+    await executePrepared('DELETE FROM users WHERE id = ?', [userId]);
+
+    await this.recordAuditLog({
+      userId: creatorUser.id,
+      userEmail: creatorUser.email,
+      userRole: creatorUser.role,
+      action: 'USER_DELETED',
+      resourceType: 'user',
+      resourceId: String(userId),
+      details: { email: target[0].email, fullName: target[0].full_name, role: target[0].role },
+    });
+
+    return { success: true, id: userId, message: `User "${target[0].full_name}" removed successfully` };
   }
 
   /**
@@ -711,11 +782,7 @@ export class AdminService {
         pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
       };
     } catch (err) {
-      console.warn('Courses query fallback:', (err as Error).message);
-      return {
-        courses: [],
-        pagination: { page: 1, limit, total: 0, totalPages: 0 },
-      };
+      throw AppError.serviceUnavailable('Failed to load course catalog: ' + (err as Error).message);
     }
   }
 

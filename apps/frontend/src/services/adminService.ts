@@ -200,6 +200,7 @@ export const AdminApiService = {
       return {
         users: res.data || res,
         pagination: (res as any).pagination || { total: (res.data || res).length, page: params.page || 1, limit: params.limit || 15, totalPages: 1 },
+        source: 'api' as const,
       };
     } catch {
       let filtered = [...localUsers];
@@ -216,92 +217,55 @@ export const AdminApiService = {
       return {
         users: filtered,
         pagination: { total: filtered.length, page: 1, limit: 20, totalPages: 1 },
+        source: 'fallback' as const,
       };
     }
   },
 
-  async createUser(data: { email: string; fullName: string; role: UserRole; password?: string; accountStatus?: AccountStatus }) {
-    try {
-      const res = await apiClient<any>('/admin/users', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
-      return res.data || res;
-    } catch {
-      const newUser: AdminUserItem = {
-        id: localUsers.length + 1,
-        email: data.email,
-        fullName: data.fullName,
-        role: data.role,
-        accountStatus: data.accountStatus || 'active',
-        enrollmentsCount: 0,
-        completedLessonsCount: 0,
-        createdAt: new Date().toISOString().split('T')[0],
-      };
-      localUsers.unshift(newUser);
-      return newUser;
-    }
+  async createUser(data: { email: string; fullName: string; role: UserRole; password?: string; accountStatus?: AccountStatus }): Promise<AdminUserItem> {
+    const res = await apiClient<any>('/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+    return res.data || res;
   },
 
-  async updateUser(id: number, data: Partial<AdminUserItem>) {
-    try {
-      const res = await apiClient<any>(`/admin/users/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      });
-      return res.data || res;
-    } catch {
-      const idx = localUsers.findIndex((u) => u.id === id);
-      if (idx !== -1) {
-        localUsers[idx] = { ...localUsers[idx], ...data };
-        return localUsers[idx];
-      }
-      throw new Error('User not found');
-    }
+  async updateUser(id: number, data: Partial<AdminUserItem>): Promise<AdminUserItem> {
+    const res = await apiClient<any>(`/admin/users/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+    return res.data || res;
+  },
+
+  async deleteUser(id: number): Promise<{ success: boolean; id: number; message: string }> {
+    const res = await apiClient<any>(`/admin/users/${id}`, {
+      method: 'DELETE',
+    });
+    return res.data || res;
   },
 
   async updateUserStatus(id: number, status: AccountStatus, reason?: string) {
-    try {
-      const res = await apiClient<any>(`/admin/users/${id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status, reason }),
-      });
-      return res.data || res;
-    } catch {
-      const idx = localUsers.findIndex((u) => u.id === id);
-      if (idx !== -1) {
-        localUsers[idx].accountStatus = status;
-      }
-      return { id, accountStatus: status };
-    }
+    const res = await apiClient<any>(`/admin/users/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, reason }),
+    });
+    return res.data || res;
   },
 
   async resetUserPassword(id: number) {
-    try {
-      const res = await apiClient<any>(`/admin/users/${id}/reset-password`, {
-        method: 'POST',
-      });
-      return res.data || res;
-    } catch {
-      return {
-        temporaryPassword: 'Temp-' + Math.random().toString(36).slice(-6).toUpperCase() + '!',
-        message: 'Temporary password created. Please communicate this credential to the student/staff member.',
-      };
-    }
+    const res = await apiClient<any>(`/admin/users/${id}/reset-password`, {
+      method: 'POST',
+    });
+    return res.data || res;
   },
 
   async bulkUpdateUsers(userIds: number[], action: 'activate' | 'suspend' | 'deactivate') {
-    try {
-      const res = await apiClient<any>('/admin/users/bulk', {
-        method: 'POST',
-        body: JSON.stringify({ userIds, action }),
-      });
-      return res.data || res;
-    } catch {
-      const st: AccountStatus = action === 'activate' ? 'active' : action === 'suspend' ? 'suspended' : 'deactivated';
-      localUsers = localUsers.map((u) => (userIds.includes(u.id) && u.role !== UserRole.SUPER_ADMIN ? { ...u, accountStatus: st } : u));
-      return { success: true, count: userIds.length };
-    }
+    const res = await apiClient<any>('/admin/users/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ userIds, action }),
+    });
+    return res.data || res;
   },
 
   // 3. Courses
@@ -353,38 +317,18 @@ export const AdminApiService = {
   },
 
   async updateCourseStatus(id: string, status: 'draft' | 'published' | 'archived') {
-    try {
-      const res = await apiClient<any>(`/admin/courses/${id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-      });
-      return res.data || res;
-    } catch {
-      const idx = localCourses.findIndex((c) => c.id === id);
-      if (idx !== -1) {
-        localCourses[idx].status = status;
-      }
-      return { id, status };
-    }
+    const res = await apiClient<any>(`/admin/courses/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    return res.data || res;
   },
 
   async deleteCourse(id: string) {
-    try {
-      const res = await apiClient<any>(`/admin/courses/${id}`, {
-        method: 'DELETE',
-      });
-      return res.data || res;
-    } catch {
-      const idx = localCourses.findIndex((c) => c.id === id);
-      if (idx !== -1) {
-        if (localCourses[idx].enrolledCount > 0) {
-          localCourses[idx].status = 'archived';
-          return { success: true, message: 'Course safely archived to protect student progress records.' };
-        }
-        localCourses.splice(idx, 1);
-      }
-      return { success: true, message: 'Course removed' };
-    }
+    const res = await apiClient<any>(`/admin/courses/${id}`, {
+      method: 'DELETE',
+    });
+    return res.data || res;
   },
 
   // 4. Enrollments
@@ -589,6 +533,19 @@ export const AdminApiService = {
 
   // 9. CSV Export Trigger
   exportCsvUrl(type: 'users' | 'courses' | 'enrollments' | 'analytics'): string {
-    return `/api/v1/admin/export?type=${type}`;
+    const base = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+    return `${base}/admin/export?type=${type}`;
+  },
+
+  async downloadCsv(type: 'users' | 'courses' | 'enrollments' | 'analytics'): Promise<Blob> {
+    const url = this.exportCsvUrl(type);
+    const token = typeof window !== 'undefined' ? localStorage.getItem('gloria_auth_token') : null;
+    const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const response = await fetch(url, { headers, credentials: 'include' });
+    if (!response.ok) {
+      throw new Error(`Failed to export ${type} CSV (HTTP ${response.status})`);
+    }
+    return response.blob();
   },
 };

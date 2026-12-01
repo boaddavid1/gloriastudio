@@ -145,17 +145,37 @@ export const AdminDashboardPage: React.FC = () => {
 
   const [courseSearch, setCourseSearch] = useState('');
   const [courseStatusFilter, setCourseStatusFilter] = useState<string>('all');
+  const [courseCategoryFilter, setCourseCategoryFilter] = useState<string>('all');
 
   const [enrollmentSearch, setEnrollmentSearch] = useState('');
 
   // Modals state
   const [createUserModal, setCreateUserModal] = useState(false);
-  const [newUserData, setNewUserData] = useState({
+  const [editingUserId, setEditingUserId] = useState<number | null>(null);
+  const [isSavingUser, setIsSavingUser] = useState(false);
+  const [userFormError, setUserFormError] = useState<string | null>(null);
+  const [newUserData, setNewUserData] = useState<{
+    fullName: string;
+    email: string;
+    role: UserRole;
+    password: string;
+    accountStatus: AccountStatus;
+  }>({
     fullName: '',
     email: '',
     role: UserRole.STUDENT,
     password: '',
+    accountStatus: 'active',
   });
+  const [deleteUserConfirm, setDeleteUserConfirm] = useState<AdminUserItem | null>(null);
+  const [isDeletingUser, setIsDeletingUser] = useState(false);
+  const [resetPasswordModal, setResetPasswordModal] = useState<{
+    email?: string;
+    temporaryPassword: string;
+    message?: string;
+  } | null>(null);
+  const [copiedTempPw, setCopiedTempPw] = useState(false);
+  const [isDeletingCourse, setIsDeletingCourse] = useState(false);
 
   const [createCourseModal, setCreateCourseModal] = useState(false);
   const [editingAdminCourseId, setEditingAdminCourseId] = useState<string | null>(null);
@@ -259,7 +279,9 @@ export const AdminDashboardPage: React.FC = () => {
         setStats(statsRes);
         setUsersList(Array.isArray(usersRes) ? usersRes : usersRes?.users || []);
         setCoursesList(Array.isArray(coursesRes) ? coursesRes : coursesRes?.courses || []);
-        setIsUsingFallbackData((coursesRes as any)?.source === 'fallback');
+        setIsUsingFallbackData(
+          (coursesRes as any)?.source === 'fallback' || (usersRes as any)?.source === 'fallback'
+        );
         setEnrollmentsList(Array.isArray(enrRes) ? enrRes : enrRes?.enrollments || []);
         setAnnouncementsList(Array.isArray(annRes) ? annRes : annRes?.announcements || []);
         setCertificatesList(Array.isArray(certsRes) ? certsRes : certsRes?.certificates || []);
@@ -279,24 +301,98 @@ export const AdminDashboardPage: React.FC = () => {
     };
   }, [dateRange, isSuperAdmin]);
 
-  // Handle user creation
+  const openCreateUserModal = () => {
+    setEditingUserId(null);
+    setUserFormError(null);
+    setNewUserData({
+      fullName: '',
+      email: '',
+      role: UserRole.STUDENT,
+      password: '',
+      accountStatus: 'active',
+    });
+    setCreateUserModal(true);
+  };
+
+  const openEditUserModal = (target: AdminUserItem) => {
+    setEditingUserId(target.id);
+    setUserFormError(null);
+    setNewUserData({
+      fullName: target.fullName || '',
+      email: target.email || '',
+      role: target.role,
+      password: '',
+      accountStatus: target.accountStatus || 'active',
+    });
+    setCreateUserModal(true);
+  };
+
+  // Handle user creation or update
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newUserData.fullName || !newUserData.email) return;
+    setUserFormError(null);
+    const trimmedName = newUserData.fullName.trim();
+    const trimmedEmail = newUserData.email.trim().toLowerCase();
+    if (!trimmedName || !trimmedEmail) {
+      setUserFormError('Full name and email address are required.');
+      return;
+    }
 
+    setIsSavingUser(true);
     try {
-      const created = await AdminApiService.createUser({
-        fullName: newUserData.fullName,
-        email: newUserData.email,
-        role: newUserData.role as UserRole,
-        password: newUserData.password || 'GloriaLearn2026!',
-      });
-      setUsersList([created, ...usersList]);
+      if (editingUserId) {
+        const updated = await AdminApiService.updateUser(editingUserId, {
+          fullName: trimmedName,
+          email: trimmedEmail,
+          role: newUserData.role,
+          accountStatus: newUserData.accountStatus,
+        });
+        setUsersList((prev) =>
+          prev.map((u) => (u.id === editingUserId ? { ...u, ...updated } : u))
+        );
+        showToast(`User account for ${updated.fullName || trimmedName} updated successfully`);
+      } else {
+        const created = await AdminApiService.createUser({
+          fullName: trimmedName,
+          email: trimmedEmail,
+          role: newUserData.role as UserRole,
+          password: newUserData.password.trim() || 'GloriaLearn2026!',
+        });
+        setUsersList((prev) => [created, ...prev]);
+        showToast(`User account for ${created.fullName} created successfully`);
+      }
       setCreateUserModal(false);
-      setNewUserData({ fullName: '', email: '', role: UserRole.STUDENT, password: '' });
-      showToast(`User account for ${created.fullName} created successfully`);
+      setEditingUserId(null);
+      setUserFormError(null);
+      setNewUserData({ fullName: '', email: '', role: UserRole.STUDENT, password: '', accountStatus: 'active' });
+      AdminApiService.getDashboardStats(dateRange)
+        .then((s) => setStats(s))
+        .catch(() => {});
     } catch (err) {
-      showToast('Error creating user: ' + (err as Error).message);
+      const msg = (err as Error)?.message || 'Failed to save user account';
+      setUserFormError(msg);
+      showToast('Error saving user: ' + msg);
+    } finally {
+      setIsSavingUser(false);
+    }
+  };
+
+  const executeDeleteUser = async () => {
+    if (!deleteUserConfirm) return;
+    setIsDeletingUser(true);
+    try {
+      const res = await AdminApiService.deleteUser(deleteUserConfirm.id);
+      setUsersList((prev) => prev.filter((u) => u.id !== deleteUserConfirm.id));
+      setSelectedUserIds((prev) => prev.filter((id) => id !== deleteUserConfirm.id));
+      showToast(res.message || `User "${deleteUserConfirm.fullName}" deleted`);
+      setDeleteUserConfirm(null);
+      AdminApiService.getDashboardStats(dateRange)
+        .then((s) => setStats(s))
+        .catch(() => {});
+    } catch (err) {
+      showToast('Failed to delete user: ' + (err as Error).message);
+    } finally {
+      setIsDeletingUser(false);
     }
   };
 
@@ -441,11 +537,16 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   // Handle password reset
-  const handleResetPassword = async (userId: number) => {
+  const handleResetPassword = async (u: AdminUserItem) => {
     try {
-      const res = await AdminApiService.resetUserPassword(userId);
-      alert(`Temporary password generated for user: ${res.temporaryPassword}\n\nPlease copy this credential securely.`);
-      showToast('Password reset generated successfully');
+      const res = await AdminApiService.resetUserPassword(u.id);
+      setCopiedTempPw(false);
+      setResetPasswordModal({
+        email: res.email || u.email,
+        temporaryPassword: res.temporaryPassword,
+        message: res.message,
+      });
+      showToast('Temporary password generated successfully');
     } catch (err) {
       showToast('Failed to reset password: ' + (err as Error).message);
     }
@@ -485,19 +586,25 @@ export const AdminDashboardPage: React.FC = () => {
   // Handle course deletion
   const executeDeleteCourse = async () => {
     if (!deleteCourseConfirm) return;
+    setIsDeletingCourse(true);
     try {
       const res = await AdminApiService.deleteCourse(deleteCourseConfirm.id);
       if ((res as any).archived) {
-        setCoursesList(
-          coursesList.map((c) => (c.id === deleteCourseConfirm.id ? { ...c, status: 'archived' } : c))
+        setCoursesList((prev) =>
+          prev.map((c) => (c.id === deleteCourseConfirm.id ? { ...c, status: 'archived' } : c))
         );
       } else {
-        setCoursesList(coursesList.filter((c) => c.id !== deleteCourseConfirm.id));
+        setCoursesList((prev) => prev.filter((c) => c.id !== deleteCourseConfirm.id));
       }
       showToast(res.message);
       setDeleteCourseConfirm(null);
+      AdminApiService.getDashboardStats(dateRange)
+        .then((s) => setStats(s))
+        .catch(() => {});
     } catch (err) {
       showToast('Failed to delete course: ' + (err as Error).message);
+    } finally {
+      setIsDeletingCourse(false);
     }
   };
 
@@ -560,25 +667,33 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  // CSV Export Handler
-  const triggerCsvExport = (type: 'users' | 'courses' | 'enrollments' | 'analytics') => {
-    showToast(`Generating ${type} report...`);
-    const link = document.createElement('a');
-    link.href = AdminApiService.exportCsvUrl(type);
-    link.setAttribute('download', `mediavanguard-${type}-${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  // CSV Export Handler (Authenticated Blob Download)
+  const triggerCsvExport = async (type: 'users' | 'courses' | 'enrollments' | 'analytics') => {
+    showToast(`Generating ${type} CSV report...`);
+    try {
+      const blob = await AdminApiService.downloadCsv(type);
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.setAttribute('download', `mediavanguard-${type}-${Date.now()}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    } catch (err) {
+      showToast('Export failed: ' + (err as Error).message);
+    }
   };
 
   // Filtered Users List
   const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
     return usersList.filter((u) => {
       const matchesSearch =
-        !userSearch ||
-        u.fullName.toLowerCase().includes(userSearch.toLowerCase()) ||
-        u.email.toLowerCase().includes(userSearch.toLowerCase()) ||
-        String(u.id) === userSearch;
+        !q ||
+        (u.fullName || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q) ||
+        String(u.id) === q;
       const matchesRole = userRoleFilter === 'all' || u.role === userRoleFilter;
       const matchesStatus = userStatusFilter === 'all' || u.accountStatus === userStatusFilter;
       return matchesSearch && matchesRole && matchesStatus;
@@ -587,16 +702,19 @@ export const AdminDashboardPage: React.FC = () => {
 
   // Filtered Courses List
   const filteredCourses = useMemo(() => {
+    const q = courseSearch.trim().toLowerCase();
     return coursesList.filter((c) => {
       const matchesSearch =
-        !courseSearch ||
-        c.title.toLowerCase().includes(courseSearch.toLowerCase()) ||
-        c.code.toLowerCase().includes(courseSearch.toLowerCase()) ||
-        c.instructorName.toLowerCase().includes(courseSearch.toLowerCase());
+        !q ||
+        (c.title || '').toLowerCase().includes(q) ||
+        (c.code || '').toLowerCase().includes(q) ||
+        (c.instructorName || '').toLowerCase().includes(q) ||
+        (c.category || '').toLowerCase().includes(q);
       const matchesStatus = courseStatusFilter === 'all' || c.status === courseStatusFilter;
-      return matchesSearch && matchesStatus;
+      const matchesCategory = courseCategoryFilter === 'all' || c.category === courseCategoryFilter;
+      return matchesSearch && matchesStatus && matchesCategory;
     });
-  }, [coursesList, courseSearch, courseStatusFilter]);
+  }, [coursesList, courseSearch, courseStatusFilter, courseCategoryFilter]);
 
   // Quick Actions List
   const quickActionsList = useMemo(() => {
@@ -626,7 +744,7 @@ export const AdminDashboardPage: React.FC = () => {
         action: () => {
           setIsQuickActionModalOpen(false);
           setQuickActionSearch('');
-          setCreateUserModal(true);
+          openCreateUserModal();
         },
       },
       {
@@ -1044,7 +1162,13 @@ export const AdminDashboardPage: React.FC = () => {
                   : 'Search platform records, users, courses...'
               }
               aria-label="Search admin portal"
-              value={quickActionSearch || userSearch || ''}
+              value={
+                activeTab === 'courses'
+                  ? courseSearch
+                  : activeTab === 'users'
+                  ? userSearch
+                  : quickActionSearch
+              }
               onChange={(e) => {
                 const val = e.target.value;
                 setUserSearch(val);
@@ -1544,8 +1668,9 @@ export const AdminDashboardPage: React.FC = () => {
                   </button>
 
                   <button
-                    onClick={() => setCreateUserModal(true)}
-                    className="text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm"
+                    type="button"
+                    onClick={openCreateUserModal}
+                    className="text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5 text-studio-lime" />
                     <span>Add User</span>
@@ -1562,7 +1687,7 @@ export const AdminDashboardPage: React.FC = () => {
                         <th className="p-3 w-8">
                           <input
                             type="checkbox"
-                            checked={selectedUserIds.length > 0 && selectedUserIds.length === filteredUsers.length}
+                            checked={filteredUsers.length > 0 && selectedUserIds.length === filteredUsers.length}
                             onChange={(e) => {
                               if (e.target.checked) {
                                 setSelectedUserIds(filteredUsers.map((u) => u.id));
@@ -1584,6 +1709,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <tbody className="divide-y divide-slate-100">
                       {filteredUsers.map((u) => {
                         const isSelected = selectedUserIds.includes(u.id);
+                        const isProtected = u.role === UserRole.SUPER_ADMIN || u.id === user?.id;
                         return (
                           <tr key={u.id} className={`hover:bg-slate-50/80 ${isSelected ? 'bg-blue-50/40' : ''}`}>
                             <td className="p-3">
@@ -1599,11 +1725,11 @@ export const AdminDashboardPage: React.FC = () => {
                             </td>
                             <td className="p-3">
                               <div className="flex items-center gap-2.5">
-                                <div className="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-[11px]">
-                                  {u.fullName.charAt(0)}
+                                <div className="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-[11px] shrink-0">
+                                  {(u.fullName || u.email || 'U').charAt(0).toUpperCase()}
                                 </div>
                                 <div>
-                                  <div className="font-bold text-slate-900">{u.fullName}</div>
+                                  <div className="font-bold text-slate-900">{u.fullName || 'Unnamed User'}</div>
                                   <div className="text-[11px] text-slate-500 font-mono">{u.email}</div>
                                 </div>
                               </div>
@@ -1649,14 +1775,25 @@ export const AdminDashboardPage: React.FC = () => {
                               {u.enrollmentsCount || 0} active
                             </td>
                             <td className="p-3 text-slate-500 font-mono text-[11px]">
-                              {String(u.createdAt).slice(0, 10)}
+                              {u.createdAt ? String(u.createdAt).slice(0, 10) : '—'}
                             </td>
                             <td className="p-3 text-right">
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
+                                  onClick={() => openEditUserModal(u)}
+                                  disabled={u.role === UserRole.SUPER_ADMIN && !isSuperAdmin}
+                                  className="inline-flex items-center gap-1 text-[10px] bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-md font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                  title="Edit user name, email, role, or status"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                  <span>Edit</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isProtected}
                                   onClick={() => handleUserStatusToggle(u.id, u.accountStatus)}
-                                  className={`text-[10px] font-bold px-2 py-1 rounded-md transition-colors ${
+                                  className={`text-[10px] font-bold px-2 py-1 rounded-md transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                                     u.accountStatus === 'active'
                                       ? 'text-rose-700 hover:bg-rose-100'
                                       : 'text-emerald-700 hover:bg-emerald-100'
@@ -1666,11 +1803,20 @@ export const AdminDashboardPage: React.FC = () => {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleResetPassword(u.id)}
-                                  className="text-[10px] text-slate-600 hover:bg-slate-200 px-2 py-1 rounded-md"
+                                  onClick={() => handleResetPassword(u)}
+                                  className="text-[10px] text-slate-600 hover:bg-slate-200 px-2 py-1 rounded-md cursor-pointer"
                                   title="Reset password"
                                 >
                                   Reset PW
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isProtected}
+                                  onClick={() => setDeleteUserConfirm(u)}
+                                  className="text-[10px] text-rose-600 hover:bg-rose-100 px-2 py-1 rounded-md cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                                  title={isProtected ? 'Protected account' : 'Delete user'}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </td>
@@ -1682,8 +1828,21 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
 
                 {filteredUsers.length === 0 && (
-                  <div className="p-8 text-center text-xs text-slate-500">
-                    No users matching the current search filters.
+                  <div className="p-8 text-center text-xs text-slate-500 space-y-2">
+                    <p>No users matching the current search filters.</p>
+                    {(userSearch || userRoleFilter !== 'all' || userStatusFilter !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserSearch('');
+                          setUserRoleFilter('all');
+                          setUserStatusFilter('all');
+                        }}
+                        className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                      >
+                        Reset user filters
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -1716,12 +1875,25 @@ export const AdminDashboardPage: React.FC = () => {
                     <option value="draft">Drafts</option>
                     <option value="archived">Archived</option>
                   </select>
+
+                  <select
+                    value={courseCategoryFilter}
+                    onChange={(e) => setCourseCategoryFilter(e.target.value)}
+                    className="text-xs bg-slate-50 border border-slate-200 rounded-full px-3 py-1.5 cursor-pointer font-medium"
+                  >
+                    <option value="all">All Categories</option>
+                    <option value="Computing">Computing</option>
+                    <option value="Software Engineering">Software Engineering</option>
+                    <option value="Applied AI & Data">Applied AI &amp; Data</option>
+                    <option value="Media & Production">Media &amp; Production</option>
+                    <option value="Cloud & Security">Cloud &amp; Security</option>
+                  </select>
                 </div>
 
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => triggerCsvExport('courses')}
-                    className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5"
+                    className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Export CSV</span>
@@ -1757,12 +1929,19 @@ export const AdminDashboardPage: React.FC = () => {
                         <tr key={c.id} className="hover:bg-slate-50">
                           <td className="p-3">
                             <div className="flex items-center gap-3">
-                              {c.thumbnailUrl && (
+                              {c.thumbnailUrl ? (
                                 <img
                                   src={c.thumbnailUrl}
                                   alt={c.title}
+                                  onError={(e) => {
+                                    (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                  }}
                                   className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0 bg-slate-100"
                                 />
+                              ) : (
+                                <div className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-400">
+                                  <BookOpen className="w-4 h-4" />
+                                </div>
                               )}
                               <div>
                                 <div className="flex items-center gap-2">
@@ -1831,6 +2010,34 @@ export const AdminDashboardPage: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+
+                {filteredCourses.length === 0 && (
+                  <div className="p-8 text-center text-xs text-slate-500 space-y-2">
+                    <p>No courses matching the current search or filter criteria.</p>
+                    <div className="flex items-center justify-center gap-3">
+                      {(courseSearch || courseStatusFilter !== 'all' || courseCategoryFilter !== 'all') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCourseSearch('');
+                            setCourseStatusFilter('all');
+                            setCourseCategoryFilter('all');
+                          }}
+                          className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                        >
+                          Reset filters
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={openCreateCourseModal}
+                        className="text-xs font-semibold text-slate-900 bg-studio-lime px-3 py-1 rounded-full cursor-pointer"
+                      >
+                        + Create Course
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -2376,16 +2583,25 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </main>
 
-      {/* MODAL: ADD USER */}
+      {/* MODAL: ADD / EDIT USER */}
       {createUserModal && (
         <Modal
           isOpen={createUserModal}
-          onClose={() => setCreateUserModal(false)}
-          title="Add New Platform User"
+          onClose={() => {
+            setCreateUserModal(false);
+            setEditingUserId(null);
+            setUserFormError(null);
+          }}
+          title={editingUserId ? 'Edit Platform User' : 'Add New Platform User'}
         >
           <form onSubmit={handleCreateUser} className="space-y-4 text-xs">
+            {userFormError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-medium">
+                {userFormError}
+              </div>
+            )}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Full Name</label>
+              <label className="block font-bold text-slate-700 mb-1">Full Name *</label>
               <input
                 type="text"
                 required
@@ -2396,7 +2612,7 @@ export const AdminDashboardPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Email Address</label>
+              <label className="block font-bold text-slate-700 mb-1">Email Address *</label>
               <input
                 type="email"
                 required
@@ -2412,7 +2628,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <select
                   value={newUserData.role}
                   onChange={(e) => setNewUserData({ ...newUserData, role: e.target.value as any })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer bg-white"
                 >
                   <option value={UserRole.STUDENT}>Student</option>
                   <option value={UserRole.INSTRUCTOR}>Instructor</option>
@@ -2420,30 +2636,50 @@ export const AdminDashboardPage: React.FC = () => {
                   {isSuperAdmin && <option value={UserRole.SUPER_ADMIN}>Super Admin</option>}
                 </select>
               </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Temporary Password</label>
-                <input
-                  type="text"
-                  placeholder="Optional (Default: GloriaLearn2026!)"
-                  value={newUserData.password}
-                  onChange={(e) => setNewUserData({ ...newUserData, password: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl"
-                />
-              </div>
+              {editingUserId ? (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Account Status</label>
+                  <select
+                    value={newUserData.accountStatus}
+                    onChange={(e) => setNewUserData({ ...newUserData, accountStatus: e.target.value as AccountStatus })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl cursor-pointer bg-white"
+                  >
+                    <option value="active">Active</option>
+                    <option value="suspended">Suspended</option>
+                    <option value="deactivated">Deactivated</option>
+                  </select>
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Temporary Password</label>
+                  <input
+                    type="text"
+                    placeholder="Optional (Default: GloriaLearn2026!)"
+                    value={newUserData.password}
+                    onChange={(e) => setNewUserData({ ...newUserData, password: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                  />
+                </div>
+              )}
             </div>
             <div className="pt-3 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setCreateUserModal(false)}
-                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600"
+                onClick={() => {
+                  setCreateUserModal(false);
+                  setEditingUserId(null);
+                  setUserFormError(null);
+                }}
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm"
+                disabled={isSavingUser}
+                className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm cursor-pointer disabled:opacity-50"
               >
-                Create Account
+                {isSavingUser ? 'Saving...' : editingUserId ? 'Save Changes' : 'Create Account'}
               </button>
             </div>
           </form>
@@ -2846,7 +3082,7 @@ export const AdminDashboardPage: React.FC = () => {
       {deleteCourseConfirm && (
         <Modal
           isOpen={!!deleteCourseConfirm}
-          onClose={() => setDeleteCourseConfirm(null)}
+          onClose={() => !isDeletingCourse && setDeleteCourseConfirm(null)}
           title="Confirm Course Removal"
         >
           <div className="space-y-4 text-xs">
@@ -2864,17 +3100,90 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="pt-3 flex justify-end gap-2">
               <button
                 type="button"
+                disabled={isDeletingCourse}
                 onClick={() => setDeleteCourseConfirm(null)}
-                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600"
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                disabled={isDeletingCourse}
                 onClick={executeDeleteCourse}
-                className="px-5 py-2 bg-rose-600 text-white rounded-full font-bold shadow-sm"
+                className="px-5 py-2 bg-rose-600 text-white rounded-full font-bold shadow-sm cursor-pointer disabled:opacity-50"
               >
-                Confirm
+                {isDeletingCourse ? 'Removing...' : 'Confirm'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* MODAL: DELETE USER CONFIRM */}
+      {deleteUserConfirm && (
+        <Modal
+          isOpen={!!deleteUserConfirm}
+          onClose={() => !isDeletingUser && setDeleteUserConfirm(null)}
+          title="Confirm User Account Deletion"
+        >
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600 leading-relaxed">
+              Are you sure you want to permanently remove <strong className="text-slate-900">{deleteUserConfirm.fullName}</strong> (<span className="font-mono">{deleteUserConfirm.email}</span>)? This action is recorded in the audit ledger.
+            </p>
+            <div className="pt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={isDeletingUser}
+                onClick={() => setDeleteUserConfirm(null)}
+                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingUser}
+                onClick={executeDeleteUser}
+                className="px-5 py-2 bg-rose-600 text-white rounded-full font-bold shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                {isDeletingUser ? 'Deleting...' : 'Delete User'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* MODAL: TEMPORARY PASSWORD GENERATED */}
+      {resetPasswordModal && (
+        <Modal
+          isOpen={!!resetPasswordModal}
+          onClose={() => setResetPasswordModal(null)}
+          title="Temporary Password Generated"
+        >
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600 leading-relaxed">
+              A temporary password has been saved for <strong className="text-slate-900 font-mono">{resetPasswordModal.email}</strong>. Share it securely with the user:
+            </p>
+            <div className="flex items-center justify-between gap-2 p-3 bg-slate-900 text-studio-lime rounded-xl font-mono text-sm font-bold">
+              <span className="select-all">{resetPasswordModal.temporaryPassword}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(resetPasswordModal.temporaryPassword);
+                  setCopiedTempPw(true);
+                  setTimeout(() => setCopiedTempPw(false), 2000);
+                }}
+                className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-sans font-semibold cursor-pointer"
+              >
+                {copiedTempPw ? 'Copied!' : 'Copy'}
+              </button>
+            </div>
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setResetPasswordModal(null)}
+                className="px-5 py-2 bg-slate-900 text-white rounded-full font-bold cursor-pointer"
+              >
+                Done
               </button>
             </div>
           </div>

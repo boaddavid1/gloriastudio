@@ -74,6 +74,21 @@ export class AdminController {
     }
   }
 
+  public async deleteUser(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) throw AppError.unauthorized('Authentication required');
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) throw AppError.badRequest('Invalid user ID');
+      const result = await adminService.deleteUser(
+        id,
+        { id: req.user.id, email: req.user.email, role: req.user.role }
+      );
+      res.status(200).json({ success: true, data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   public async updateUserStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.user) throw AppError.unauthorized('Authentication required');
