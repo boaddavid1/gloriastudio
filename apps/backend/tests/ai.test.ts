@@ -4,6 +4,7 @@ import { createApp } from '../src/app';
 import { authService } from '../src/services/auth.service';
 import { aiService } from '../src/services/ai.service';
 import { videoTranscriptionService } from '../src/services/transcription.service';
+import * as docExtractor from '../src/services/document-extractor';
 import { AiProviderFactory } from '../src/ai/provider.factory';
 import { MockAiProvider } from '../src/ai/mock.provider';
 import { GeminiProvider } from '../src/ai/gemini.provider';
@@ -451,6 +452,27 @@ Missing header`;
         });
 
       expect(res.status).toBe(403);
+    });
+
+    it('extracts text content from uploaded course material via /api/v1/ai/extract-document', async () => {
+      vi.spyOn(docExtractor, 'extractDocumentContent').mockResolvedValue({
+        contentMarkdown: '## Syllabus Guide\n\nCore reading material content.',
+        wordCount: 7,
+      });
+
+      const res = await request(app)
+        .post('/api/v1/ai/extract-document')
+        .set('Authorization', `Bearer ${instructorToken}`)
+        .send({
+          documentUrl: '/uploads/syllabus.docx',
+          documentName: 'syllabus.docx',
+          title: 'Syllabus Guide',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.contentMarkdown).toContain('Core reading material content');
+      expect(res.body.data.wordCount).toBe(7);
     });
   });
 });

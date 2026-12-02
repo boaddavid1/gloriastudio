@@ -340,6 +340,21 @@ export class CourseService {
   }
 
   /**
+   * Extracts readable study content from an uploaded Word/PDF/Text module material.
+   */
+  public static async extractDocument(payload: {
+    documentUrl?: string | null;
+    documentName?: string | null;
+    uploadId?: number;
+    title?: string;
+  }): Promise<{ contentMarkdown: string; wordCount: number }> {
+    return apiClient('/ai/extract-document', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  /**
    * Prompts Gemini AI to generate 5-10 questions for normal modules, or 20 questions for the final course module.
    */
   public static async generateModuleQuiz(

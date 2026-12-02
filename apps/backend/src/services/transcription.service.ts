@@ -333,3 +333,4 @@ Return STRICT JSON:
 }
 
 export const videoTranscriptionService = new VideoTranscriptionService();
+

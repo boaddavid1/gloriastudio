@@ -42,15 +42,23 @@ export const CourseDetailPage: React.FC = () => {
     3: true,
   });
 
-  // Track authentic real-time completion per lesson id from backend progress
+  // Track authentic real-time completion per lesson id & passed compulsory quizzes
   const [completedLessons, setCompletedLessons] = useState<Record<string, boolean>>({});
+  const [passedQuizIds, setPassedQuizIds] = useState<Record<number, boolean>>({});
 
-  const applyCompletedIds = useCallback((lessonIds: string[] = []) => {
+  const applyCompletedIds = useCallback((lessonIds: string[] = [], quizIds?: number[]) => {
     const nextMap: Record<string, boolean> = {};
     lessonIds.forEach((lesId) => {
       if (lesId) nextMap[lesId] = true;
     });
     setCompletedLessons(nextMap);
+    if (Array.isArray(quizIds)) {
+      const nextQuizMap: Record<number, boolean> = {};
+      quizIds.forEach((qid) => {
+        if (qid) nextQuizMap[Number(qid)] = true;
+      });
+      setPassedQuizIds(nextQuizMap);
+    }
     setLastSyncedAt(new Date());
   }, []);
 
@@ -61,7 +69,7 @@ export const CourseDetailPage: React.FC = () => {
         const prog = await ProgressService.getCourseProgress(targetCourseId);
         if (mountedCheck && !mountedCheck()) return;
         setIsEnrolled(true);
-        applyCompletedIds(prog.completedLessonIds || []);
+        applyCompletedIds(prog.completedLessonIds || [], prog.passedQuizIds);
       } catch (err: any) {
         if (mountedCheck && !mountedCheck()) return;
         if (err?.status === 404 || err?.status === 403) {
@@ -112,13 +120,27 @@ export const CourseDetailPage: React.FC = () => {
 
       if (Array.isArray(payload.completedLessonIds)) {
         setIsEnrolled(true);
-        applyCompletedIds(payload.completedLessonIds);
+        applyCompletedIds(payload.completedLessonIds, payload.passedQuizIds);
       } else if (payload.lessonId && typeof payload.isCompleted === 'boolean') {
         setIsEnrolled(true);
         setCompletedLessons((prev) => ({
           ...prev,
           [payload.lessonId]: payload.isCompleted,
         }));
+        if (Array.isArray(payload.passedQuizIds)) {
+          const nextQuizMap: Record<number, boolean> = {};
+          payload.passedQuizIds.forEach((qid: number) => {
+            if (qid) nextQuizMap[Number(qid)] = true;
+          });
+          setPassedQuizIds(nextQuizMap);
+        }
+        setLastSyncedAt(new Date());
+      } else if (Array.isArray(payload.passedQuizIds)) {
+        const nextQuizMap: Record<number, boolean> = {};
+        payload.passedQuizIds.forEach((qid: number) => {
+          if (qid) nextQuizMap[Number(qid)] = true;
+        });
+        setPassedQuizIds(nextQuizMap);
         setLastSyncedAt(new Date());
       }
     };
@@ -207,15 +229,66 @@ export const CourseDetailPage: React.FC = () => {
     return allLessons.find((l) => !l.completed) || null;
   }, [allLessons]);
 
+  // Compulsory quiz totals across modules
+  const moduleQuizStats = useMemo(() => {
+    const withQuiz = modulesList.filter((m: any) => Boolean(m.quiz && m.quiz.id));
+    const passedCount = withQuiz.filter((m: any) => Boolean(passedQuizIds[Number(m.quiz.id)])).length;
+    return {
+      totalQuizzes: withQuiz.length,
+      passedQuizzes: passedCount,
+    };
+  }, [modulesList, passedQuizIds]);
+
+  const firstIncompleteModuleQuiz = useMemo(() => {
+    for (let mIdx = 0; mIdx < modulesList.length; mIdx++) {
+      const m = modulesList[mIdx] as any;
+      const allModLessonsDone =
+        !m.lessons || m.lessons.length === 0 || m.lessons.every((l: any) => !!completedLessons[l.id]);
+      if (allModLessonsDone && m.quiz && m.quiz.id && !passedQuizIds[Number(m.quiz.id)]) {
+        return {
+          moduleIndex: mIdx,
+          moduleTitle: m.title,
+          quizTitle: m.quiz.title || 'Compulsory Module Quiz',
+          lessonId: m.quiz.lessonId || m.lessons?.[0]?.id,
+          isFinal: Boolean(m.isFinalModule) || mIdx === modulesList.length - 1,
+        };
+      }
+    }
+    return null;
+  }, [modulesList, completedLessons, passedQuizIds]);
+
+  // First locked module index (locked if user is an enrolled/student learner and a previous module's compulsory quiz isn't passed yet)
+  const firstBlockedModuleIndex = useMemo(() => {
+    if (!isAuthenticated || !isEnrolled) return modulesList.length;
+    const role = auth?.user?.role;
+    if (role === 'admin' || role === 'super_admin' || role === 'instructor') {
+      return modulesList.length;
+    }
+    for (let mIdx = 0; mIdx < modulesList.length; mIdx++) {
+      const m = modulesList[mIdx] as any;
+      if (m.quiz && m.quiz.id && !passedQuizIds[Number(m.quiz.id)]) {
+        return mIdx + 1;
+      }
+    }
+    return modulesList.length;
+  }, [modulesList, passedQuizIds, isAuthenticated, isEnrolled, auth?.user?.role]);
+
   // Calculations
   const completedCount = useMemo(() => {
     return allLessons.filter((l) => l.completed).length;
   }, [allLessons]);
 
   const progressPercent = useMemo(() => {
-    if (allLessons.length === 0) return 0;
-    return Math.round((completedCount / allLessons.length) * 100);
-  }, [completedCount, allLessons.length]);
+    const totalRequirements = allLessons.length + moduleQuizStats.totalQuizzes;
+    if (totalRequirements === 0) return 0;
+    const completedRequirements = completedCount + moduleQuizStats.passedQuizzes;
+    return Math.min(100, Math.round((completedRequirements / totalRequirements) * 100));
+  }, [completedCount, allLessons.length, moduleQuizStats]);
+
+  const isCourseFullyCompleted =
+    allLessons.length > 0 &&
+    completedCount >= allLessons.length &&
+    moduleQuizStats.passedQuizzes >= moduleQuizStats.totalQuizzes;
 
   const minutesLeft = useMemo(() => {
     return allLessons
@@ -284,7 +357,7 @@ export const CourseDetailPage: React.FC = () => {
       }
       const prog = await LessonService.markComplete(targetCourseId, lesson.id, nextDone);
       if (Array.isArray(prog?.completedLessonIds)) {
-        applyCompletedIds(prog.completedLessonIds);
+        applyCompletedIds(prog.completedLessonIds, (prog as any).passedQuizIds);
       } else {
         setLastSyncedAt(new Date());
       }
@@ -302,6 +375,12 @@ export const CourseDetailPage: React.FC = () => {
   };
 
   const handleOpenLesson = async (lesson: LessonItem) => {
+    if (lesson.moduleIndex >= firstBlockedModuleIndex) {
+      showToast(
+        `Complete and pass the compulsory quiz for Module ${firstBlockedModuleIndex} first.`
+      );
+      return;
+    }
     showToast(`Opening "${lesson.title}" in sandbox workspace`);
     const targetCourseId = course?.id || id;
     if (isAuthenticated && !isEnrolled && targetCourseId) {
@@ -319,10 +398,46 @@ export const CourseDetailPage: React.FC = () => {
     }
   };
 
+  const handleOpenQuiz = async (lessonId: string, moduleIndex: number) => {
+    if (moduleIndex >= firstBlockedModuleIndex) {
+      showToast(
+        `Complete and pass the compulsory quiz for Module ${firstBlockedModuleIndex} first.`
+      );
+      return;
+    }
+    const targetCourseId = course?.id || id;
+    if (!targetCourseId || !lessonId) return;
+    if (isAuthenticated && !isEnrolled) {
+      try {
+        await CourseService.enroll(targetCourseId);
+        setIsEnrolled(true);
+      } catch {
+        // Non-blocking
+      }
+    }
+    navigate(`/courses/${targetCourseId}/learn/${lessonId}?tab=quiz`);
+  };
+
   const handleResume = async () => {
+    const targetCourseId = course?.id || id;
+    if (firstIncompleteModuleQuiz && firstIncompleteModuleQuiz.lessonId && targetCourseId) {
+      if (isAuthenticated && !isEnrolled) {
+        try {
+          await CourseService.enroll(targetCourseId);
+          setIsEnrolled(true);
+        } catch {
+          // Non-blocking
+        }
+      }
+      showToast(
+        `Opening compulsory quiz for Module ${firstIncompleteModuleQuiz.moduleIndex + 1}`
+      );
+      navigate(`/courses/${targetCourseId}/learn/${firstIncompleteModuleQuiz.lessonId}?tab=quiz`);
+      return;
+    }
+
     const targetLesson = nextLesson || allLessons[0] || null;
     if (targetLesson) {
-      const targetCourseId = course?.id || id;
       if (isAuthenticated && !isEnrolled && targetCourseId) {
         try {
           await CourseService.enroll(targetCourseId);
@@ -433,9 +548,13 @@ export const CourseDetailPage: React.FC = () => {
               <h3 id="nxt">
                 {allLessons.length === 0
                   ? 'Curriculum coming soon'
+                  : firstIncompleteModuleQuiz
+                  ? `Module ${firstIncompleteModuleQuiz.moduleIndex + 1} · Compulsory Quiz Required`
                   : nextLesson
                   ? `Module ${nextLesson.moduleIndex + 1} · ${nextLesson.title}`
-                  : 'Course complete'}
+                  : isCourseFullyCompleted
+                  ? 'Course complete'
+                  : 'Complete compulsory quizzes'}
               </h3>
               <div className="course-pb">
                 <i id="hf" style={{ width: `${progressPercent}%` }} />
@@ -446,7 +565,11 @@ export const CourseDetailPage: React.FC = () => {
               </div>
               <button className="course-btn" id="go" onClick={handleResume}>
                 <span>
-                  {allLessons.length > 0 && completedCount === allLessons.length
+                  {firstIncompleteModuleQuiz
+                    ? firstIncompleteModuleQuiz.isFinal
+                      ? 'Take Final Quiz'
+                      : 'Take Module Quiz'
+                    : isCourseFullyCompleted
                     ? 'Review course'
                     : progressPercent === 0
                     ? 'Start course'
@@ -518,21 +641,27 @@ export const CourseDetailPage: React.FC = () => {
 
                   {/* Modules Accordion List */}
                   <div id="ml" className="space-y-2.5">
-                    {modulesList.map((m, mIdx) => {
-                      const lessonsInMod = (m.lessons || []).map((l) => ({
+                    {modulesList.map((m: any, mIdx) => {
+                      const lessonsInMod = (m.lessons || []).map((l: any) => ({
                         ...l,
                         completed: !!completedLessons[l.id],
                       }));
-                      const doneInMod = lessonsInMod.filter((l) => l.completed).length;
-                      const isModComplete = doneInMod === lessonsInMod.length;
+                      const doneInMod = lessonsInMod.filter((l: any) => l.completed).length;
+                      const modQuiz = m.quiz && m.quiz.id ? m.quiz : null;
+                      const isQuizPassed = modQuiz ? Boolean(passedQuizIds[Number(modQuiz.id)]) : true;
+                      const isModComplete =
+                        lessonsInMod.length > 0 && doneInMod === lessonsInMod.length && isQuizPassed;
+                      const isModLocked = mIdx >= firstBlockedModuleIndex;
+                      const isFinalMod = Boolean(m.isFinalModule) || mIdx === modulesList.length - 1;
+                      const quizTargetLessonId = modQuiz?.lessonId || lessonsInMod[0]?.id;
                       const totalMins = lessonsInMod.reduce(
-                        (sum, l) => sum + (l.durationMinutes || 5),
+                        (sum: number, l: any) => sum + (l.durationMinutes || 5),
                         0
                       );
                       const isOpen = !!openModules[mIdx];
 
                       return (
-                        <div key={m.id || mIdx} className="course-mod">
+                        <div key={m.id || mIdx} className={`course-mod ${isModLocked ? 'opacity-75' : ''}`}>
                           <button
                             type="button"
                             className="course-mh"
@@ -543,9 +672,19 @@ export const CourseDetailPage: React.FC = () => {
                               {isModComplete ? '✓' : mIdx + 1}
                             </span>
                             <span className="b">
-                              <b>{m.title}</b>
+                              <b>
+                                {m.title}
+                                {isModLocked && (
+                                  <span className="ml-2 text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-semibold">
+                                    Locked · Pass Module {firstBlockedModuleIndex} Quiz
+                                  </span>
+                                )}
+                              </b>
                               <small>
                                 {doneInMod} of {lessonsInMod.length} lessons · {formatMinutes(totalMins)}
+                                {modQuiz && (
+                                  <> · {isQuizPassed ? '✓ Quiz passed' : 'Compulsory quiz required'}</>
+                                )}
                               </small>
                             </span>
                             <span className="ch">⌄</span>
@@ -553,7 +692,7 @@ export const CourseDetailPage: React.FC = () => {
 
                           {isOpen && (
                             <div>
-                              {lessonsInMod.map((les) => {
+                              {lessonsInMod.map((les: any) => {
                                 const isCurrent = nextLesson && nextLesson.id === les.id;
                                 const isDone = !!completedLessons[les.id];
 
@@ -570,7 +709,7 @@ export const CourseDetailPage: React.FC = () => {
                                   >
                                     <button
                                       type="button"
-                                      disabled={togglingLessonId === les.id}
+                                      disabled={togglingLessonId === les.id || isModLocked}
                                       className={`course-dot ${isDone ? 'ok' : ''}`}
                                       onClick={(e) =>
                                         toggleLesson(e, {
@@ -578,7 +717,13 @@ export const CourseDetailPage: React.FC = () => {
                                           moduleIndex: mIdx,
                                         })
                                       }
-                                      title={isDone ? 'Mark as incomplete' : 'Mark as complete'}
+                                      title={
+                                        isModLocked
+                                          ? `Pass Module ${firstBlockedModuleIndex} quiz first`
+                                          : isDone
+                                          ? 'Mark as incomplete'
+                                          : 'Mark as complete'
+                                      }
                                     >
                                       {isDone ? '✓' : ''}
                                     </button>
@@ -590,10 +735,41 @@ export const CourseDetailPage: React.FC = () => {
                                         {les.type} · {les.durationMinutes || 5} min
                                       </small>
                                     </span>
-                                    {isCurrent && <span className="course-tag k">Up next</span>}
+                                    {isCurrent && !isModLocked && <span className="course-tag k">Up next</span>}
                                   </div>
                                 );
                               })}
+
+                              {modQuiz && quizTargetLessonId && (
+                                <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+                                  <div className="text-xs">
+                                    <span className="font-bold text-slate-800 block">
+                                      {isFinalMod
+                                        ? 'Compulsory Final Course Quiz'
+                                        : `Compulsory Module ${mIdx + 1} Quiz`}
+                                    </span>
+                                    <span className="text-[11px] text-slate-500">
+                                      {modQuiz.totalQuestions ? `${modQuiz.totalQuestions} questions · ` : ''}
+                                      Minimum {modQuiz.passingScore ?? 80}% required to{' '}
+                                      {isFinalMod ? 'complete course' : 'unlock next module'}
+                                    </span>
+                                  </div>
+                                  {isQuizPassed ? (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                      ✓ Passed ({modQuiz.passingScore ?? 80}%+)
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={isModLocked}
+                                      onClick={() => handleOpenQuiz(quizTargetLessonId, mIdx)}
+                                      className="px-3.5 py-1.5 rounded-full bg-slate-900 hover:bg-black text-[#d4fb52] text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"
+                                    >
+                                      {isFinalMod ? 'Take Final Quiz →' : 'Take Compulsory Quiz →'}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>

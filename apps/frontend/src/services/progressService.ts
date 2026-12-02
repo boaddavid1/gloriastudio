@@ -2,14 +2,19 @@ import { apiClient } from './apiClient';
 
 export interface CourseProgressResponse {
   courseId: string;
-  status: string;
+  status?: string;
   totalLessons: number;
-  completedCount: number;
+  completedCount?: number;
+  completedLessonsCount?: number;
+  totalQuizzes?: number;
+  passedQuizzes?: number;
+  passedQuizIds?: number[];
+  courseCompleted?: boolean;
   progressPercentage: number;
   completedLessonIds: string[];
   lastAccessedLessonId?: string;
-  enrolledAt: string;
-  lastAccessedAt: string;
+  enrolledAt?: string;
+  lastAccessedAt?: string;
   completedAt?: string;
 }
 

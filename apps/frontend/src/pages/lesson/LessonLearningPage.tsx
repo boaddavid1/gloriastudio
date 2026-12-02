@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ChevronLeft,
@@ -139,6 +139,8 @@ export const LessonLearningPage: React.FC = () => {
     lessonId?: string;
   }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
 
   // Normalize route params: if route is /lesson/:lessonId, paramLessonId is populated.
   // Resolve context from curriculum catalog if courseId was not specified in the URL.
@@ -159,7 +161,8 @@ export const LessonLearningPage: React.FC = () => {
   const [course, setCourse] = useState<Course | null>(() =>
     resolvedContext?.course || (initialCourseId ? getCourseById(initialCourseId) : null)
   );
-  const [, setCourseProgress] = useState<CourseProgressResponse | null>(null);
+  const [courseProgress, setCourseProgress] = useState<CourseProgressResponse | null>(null);
+  const [localPassedQuizIds, setLocalPassedQuizIds] = useState<Record<number, boolean>>({});
   const [quizDetail, setQuizDetail] = useState<QuizDetail | null>(() =>
     effectiveLessonId === 'les-4-2' ? LESSON_4_2_QUIZ : null
   );
@@ -168,7 +171,13 @@ export const LessonLearningPage: React.FC = () => {
   const [accessError, setAccessError] = useState<string | null>(null);
   const [isCompleting, setIsCompleting] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState<'video' | 'notes' | 'lab' | 'quiz'>('video');
+  const [activeTab, setActiveTab] = useState<'video' | 'notes' | 'lab' | 'quiz'>(() => {
+    if (requestedTab === 'quiz') return 'quiz';
+    if (requestedTab === 'notes') return 'notes';
+    if (requestedTab === 'lab') return 'lab';
+    return resolvedContext || effectiveLessonId === 'les-4-2' ? 'video' : 'notes';
+  });
+  const initializedTabForLessonRef = useRef<string | null>(null);
   const [isTutorOpen, setIsTutorOpen] = useState(false);
   const [isAiToolsOpen, setIsAiToolsOpen] = useState(false);
   const [activeCodeSnippet, setActiveCodeSnippet] = useState('');
@@ -361,6 +370,22 @@ export const LessonLearningPage: React.FC = () => {
     };
   }, [initialCourseId, effectiveLessonId, resolvedContext]);
 
+  // Default tab once the lesson payload resolves: Video if lecture video exists, else Material/Notes
+  useEffect(() => {
+    if (!lesson) return;
+    if (initializedTabForLessonRef.current !== lesson.id) {
+      initializedTabForLessonRef.current = lesson.id;
+      setActiveTab(lesson.videoUrl && lesson.videoUrl.trim().length > 0 ? 'video' : 'notes');
+    }
+  }, [lesson]);
+
+  // Sync active tab when query param changes (e.g., ?tab=quiz)
+  useEffect(() => {
+    if (requestedTab === 'quiz' || requestedTab === 'notes' || requestedTab === 'lab' || requestedTab === 'video') {
+      setActiveTab(requestedTab);
+    }
+  }, [requestedTab]);
+
   // Handle Mark as Complete
   const handleToggleComplete = async () => {
     if (isCompleting) return;
@@ -376,7 +401,7 @@ export const LessonLearningPage: React.FC = () => {
 
       // Fire server update asynchronously if user is enrolled
       try {
-        await LessonService.markComplete(activeCourseId || 'default', effectiveLessonId);
+        await LessonService.markComplete(activeCourseId || 'default', effectiveLessonId, nextStatus);
       } catch {
         // Fallback local update
       }
@@ -392,16 +417,17 @@ export const LessonLearningPage: React.FC = () => {
   };
 
   // Find previous and next lessons from course syllabus
-  const { prevLesson, nextLesson, allLessonsFlat } = useMemo(() => {
-    const list: Array<{ id: string; title: string; moduleTitle: string; type: string }> = [];
+  const { prevLesson, nextLesson, allLessonsFlat, currentModuleIndex } = useMemo(() => {
+    const list: Array<{ id: string; title: string; moduleTitle: string; moduleIndex: number; type: string }> = [];
     if (course?.modules) {
-      course.modules.forEach((mod) => {
+      course.modules.forEach((mod, mIdx) => {
         if (mod.lessons) {
           mod.lessons.forEach((l) => {
             list.push({
               id: l.id,
               title: l.title,
               moduleTitle: mod.title,
+              moduleIndex: mIdx,
               type: l.type,
             });
           });
@@ -414,8 +440,26 @@ export const LessonLearningPage: React.FC = () => {
       prevLesson: currentIndex > 0 ? list[currentIndex - 1] : null,
       nextLesson: currentIndex >= 0 && currentIndex < list.length - 1 ? list[currentIndex + 1] : null,
       allLessonsFlat: list,
+      currentModuleIndex: currentIndex >= 0 ? list[currentIndex].moduleIndex : 0,
     };
   }, [course, effectiveLessonId]);
+
+  const isCurrentModuleQuizPassed = useMemo(() => {
+    if (!quizDetail) return true;
+    return Boolean(
+      quizDetail.latestAttempt?.passed ||
+        (lesson?.quiz as any)?.isPassed ||
+        localPassedQuizIds[quizDetail.id] ||
+        courseProgress?.passedQuizIds?.includes(quizDetail.id)
+    );
+  }, [quizDetail, lesson?.quiz, localPassedQuizIds, courseProgress?.passedQuizIds]);
+
+  const isCourseFullyCompleted = useMemo(() => {
+    if (courseProgress && typeof courseProgress.courseCompleted === 'boolean') {
+      return courseProgress.courseCompleted;
+    }
+    return isCurrentModuleQuizPassed;
+  }, [courseProgress, isCurrentModuleQuizPassed]);
 
   // Calculate dynamic progress
   const completedCount = useMemo(() => {
@@ -423,13 +467,32 @@ export const LessonLearningPage: React.FC = () => {
   }, [allLessonsFlat, completedLessonMap]);
 
   const completionPercentage = useMemo(() => {
+    if (courseProgress && typeof courseProgress.progressPercentage === 'number') {
+      return courseProgress.progressPercentage;
+    }
     if (allLessonsFlat.length === 0) return 60;
     return Math.round((completedCount / allLessonsFlat.length) * 100);
-  }, [completedCount, allLessonsFlat.length]);
+  }, [courseProgress, completedCount, allLessonsFlat.length]);
 
   const isCurrentCompleted = !!completedLessonMap[effectiveLessonId];
 
-  const handleNavigateLesson = (targetLessonId: string) => {
+  const handleNavigateLesson = (targetLessonId: string, targetModuleIndex?: number) => {
+    const resolvedTargetModIndex =
+      typeof targetModuleIndex === 'number'
+        ? targetModuleIndex
+        : allLessonsFlat.find((l) => l.id === targetLessonId)?.moduleIndex;
+
+    if (
+      typeof resolvedTargetModIndex === 'number' &&
+      resolvedTargetModIndex > currentModuleIndex &&
+      quizDetail &&
+      !isCurrentModuleQuizPassed
+    ) {
+      setActiveTab('quiz');
+      showToast('Compulsory quiz required: pass this module quiz (80%+) to unlock the next module.');
+      return;
+    }
+
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       setSidebarOpen(false);
     }
@@ -466,14 +529,22 @@ export const LessonLearningPage: React.FC = () => {
           <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
-          <h1 className="text-lg font-extrabold text-slate-900">Course Enrollment Required</h1>
+          <h1 className="text-lg font-extrabold text-slate-900">
+            {accessError.toLowerCase().includes('quiz')
+              ? 'Compulsory Module Quiz Required'
+              : 'Course Enrollment Required'}
+          </h1>
           <p className="text-xs text-slate-600 leading-relaxed">{accessError}</p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
               to={activeCourseId ? `/courses/${activeCourseId}` : '/courses'}
               className="px-4 py-2 rounded-full bg-[#0d0d0d] text-[#d4fb52] text-xs font-bold hover:bg-black transition-colors"
             >
-              {activeCourseId ? 'Go to Course & Enroll' : 'Browse Courses'}
+              {activeCourseId
+                ? accessError.toLowerCase().includes('quiz')
+                  ? 'Return to Course & Complete Quiz'
+                  : 'Go to Course & Enroll'
+                : 'Browse Courses'}
             </Link>
             <Link
               to="/courses"
@@ -491,6 +562,14 @@ export const LessonLearningPage: React.FC = () => {
   const moduleTitle = lesson?.moduleTitle || 'Module';
   const lessonTitle = lesson?.title || 'Lesson';
   const resolvedCourseLink = paramCourseId || activeCourseId ? `/courses/${paramCourseId || activeCourseId}` : '/courses';
+  const hasVideo = Boolean(lesson?.videoUrl && lesson.videoUrl.trim().length > 0);
+  const hasExercise = Boolean(lesson?.exercise) || effectiveLessonId === 'les-4-2';
+  const hasQuiz = Boolean(quizDetail) || effectiveLessonId === 'les-4-2';
+  const isPdfMaterial = Boolean(
+    lesson?.documentUrl &&
+      (/\.pdf($|\?)/i.test(lesson.documentUrl) || /\.pdf$/i.test(lesson.documentName || ''))
+  );
+  const effectiveActiveTab = !hasVideo && activeTab === 'video' ? 'notes' : activeTab;
 
   return (
     <div className="lesson-page min-h-screen bg-[#f8fafc] text-slate-900 selection:bg-[#d4fb52] selection:text-[#0d0d0d] font-tight flex flex-col">
@@ -647,74 +726,99 @@ export const LessonLearningPage: React.FC = () => {
                   Workspace Mode:
                 </span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
-                  <Video className="w-3 h-3 text-sky-600" />
-                  Video & Policy Lab
+                  {hasVideo ? (
+                    <>
+                      <Video className="w-3 h-3 text-sky-600" />
+                      <span>{effectiveLessonId === 'les-4-2' ? 'Video & Policy Lab' : 'Video & Study Notes'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <FileText className="w-3 h-3 text-sky-600" />
+                      <span>Uploaded Study Material</span>
+                    </>
+                  )}
                 </span>
-                <span className="text-xs text-slate-400">· {lesson?.durationMinutes || 5} min read & watch</span>
+                <span className="text-xs text-slate-400">
+                  · {lesson?.durationMinutes || 5} {hasVideo ? 'min read & watch' : 'min read'}
+                </span>
               </div>
 
               {/* Mode Tabs */}
               <div className="flex items-center gap-1 bg-slate-200/70 p-1 rounded-full text-xs font-semibold">
-                <button
-                  onClick={() => setActiveTab('video')}
-                  className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1.5 ${
-                    activeTab === 'video'
-                      ? 'bg-[#0d0d0d] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Video className="w-3.5 h-3.5" />
-                  <span>Interactive Video</span>
-                </button>
+                {hasVideo && (
+                  <button
+                    onClick={() => setActiveTab('video')}
+                    className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1.5 ${
+                      effectiveActiveTab === 'video'
+                        ? 'bg-[#0d0d0d] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    <span>Interactive Video</span>
+                  </button>
+                )}
 
                 <button
                   onClick={() => setActiveTab('notes')}
                   className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1.5 ${
-                    activeTab === 'notes'
+                    effectiveActiveTab === 'notes'
                       ? 'bg-[#0d0d0d] text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  <span>Lecture Notes</span>
+                  <span>{hasVideo ? 'Lecture Notes' : 'Course Material'}</span>
                 </button>
 
-                <button
-                  onClick={() => setActiveTab('lab')}
-                  className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1.5 ${
-                    activeTab === 'lab'
-                      ? 'bg-[#0d0d0d] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Code2 className="w-3.5 h-3.5" />
-                  <span>RBAC Policy Lab</span>
-                </button>
+                {hasExercise && (
+                  <button
+                    onClick={() => setActiveTab('lab')}
+                    className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1.5 ${
+                      effectiveActiveTab === 'lab'
+                        ? 'bg-[#0d0d0d] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Code2 className="w-3.5 h-3.5" />
+                    <span>{effectiveLessonId === 'les-4-2' ? 'RBAC Policy Lab' : 'Code Lab'}</span>
+                  </button>
+                )}
 
-                <button
-                  onClick={() => setActiveTab('quiz')}
-                  className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1.5 ${
-                    activeTab === 'quiz'
-                      ? 'bg-[#0d0d0d] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <HelpCircle className="w-3.5 h-3.5" />
-                  <span>Knowledge Check</span>
-                </button>
+                {hasQuiz && (
+                  <button
+                    onClick={() => setActiveTab('quiz')}
+                    className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer flex items-center gap-1.5 ${
+                      effectiveActiveTab === 'quiz'
+                        ? 'bg-[#0d0d0d] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>{!nextLesson ? 'Compulsory Final Quiz' : 'Compulsory Quiz'}</span>
+                    {quizDetail && (
+                      <span
+                        className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+                          isCurrentModuleQuizPassed
+                            ? 'bg-emerald-500/20 text-emerald-500'
+                            : 'bg-amber-400/25 text-amber-600'
+                        }`}
+                      >
+                        {isCurrentModuleQuizPassed ? '✓' : 'Required'}
+                      </span>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* TAB 1: Interactive Video + Quick Takeaways */}
-            {activeTab === 'video' && (
+            {/* TAB 1: Interactive Video + Quick Takeaways (only when instructor added a video) */}
+            {hasVideo && effectiveActiveTab === 'video' && (
               <div className="space-y-6">
                 {/* 16:9 Video Canvas Frame */}
                 <div className="w-full rounded-2xl overflow-hidden border border-slate-200/90 shadow-md bg-black relative">
                   <InteractiveVideoPlayer
-                    videoUrl={
-                      lesson?.videoUrl ||
-                      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
-                    }
+                    videoUrl={lesson!.videoUrl!}
                     subtitles={lesson?.subtitles}
                     markers={lesson?.markers}
                     onEnded={() => {
@@ -826,17 +930,33 @@ export const LessonLearningPage: React.FC = () => {
               </div>
             )}
 
-            {/* TAB 2: Comprehensive Lecture Notes & Transcript */}
-            {activeTab === 'notes' && (
+            {/* TAB 2: Comprehensive Lecture Notes & Uploaded Material */}
+            {effectiveActiveTab === 'notes' && (
               <div className="bg-white border border-slate-200/80 rounded-2xl p-6 md:p-8 space-y-6 shadow-xs">
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
                   <div>
-                    <span className="mono text-xs font-bold text-indigo-600 uppercase">
-                      {lesson?.content
-                        ? 'Auto-Transcribed Video Lecture Notes'
-                        : 'Lecture Notes & Reading Material'}
-                    </span>
-                    <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                      <span className="mono text-xs font-bold text-indigo-600 uppercase">
+                        {hasVideo && lesson?.content
+                          ? 'Auto-Transcribed Video Lecture Notes'
+                          : lesson?.documentUrl
+                          ? 'Uploaded Course Material'
+                          : 'Lesson Study Material'}
+                      </span>
+                      <span className="text-slate-300">|</span>
+                      <span className="text-xs text-slate-500">
+                        {moduleTitle} · {lesson?.durationMinutes || 5} min read
+                      </span>
+                      {(course?.instructorName || course?.instructor?.name) && (
+                        <>
+                          <span className="text-slate-300">|</span>
+                          <span className="text-xs text-slate-500">
+                            Instructor: <strong>{course?.instructorName || course?.instructor?.name}</strong>
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
                       {lessonTitle}
                     </h2>
                   </div>
@@ -846,21 +966,65 @@ export const LessonLearningPage: React.FC = () => {
                       type="button"
                       onClick={() => {
                         navigator.clipboard.writeText(lesson.content || '');
-                        showToast('Lecture notes copied to clipboard');
+                        showToast('Material content copied to clipboard');
                       }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer transition-colors"
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      <span>Copy Notes</span>
+                      <span>Copy Content</span>
                     </button>
                   )}
                 </div>
+
+                {!hasVideo && lesson?.description && (
+                  <p className="text-sm text-slate-600 leading-relaxed bg-slate-50/80 p-4 rounded-xl border border-slate-200/70">
+                    {lesson.description}
+                  </p>
+                )}
+
+                {lesson?.documentUrl && (
+                  <div className="space-y-3">
+                    <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200/80 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                          <FileText className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 truncate">
+                            {lesson.documentName || 'Course Reading Material (PDF / Word)'}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            Uploaded module reading material
+                          </div>
+                        </div>
+                      </div>
+                      <a
+                        href={lesson.documentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 transition-colors"
+                      >
+                        Open / Download File ↗
+                      </a>
+                    </div>
+
+                    {isPdfMaterial && (
+                      <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                        <iframe
+                          src={lesson.documentUrl}
+                          title={lesson.documentName || lessonTitle}
+                          className="w-full h-[600px] bg-white"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {lesson?.content ? (
                   <div className="space-y-4">
                     {renderStructuredNotes(lesson.content)}
 
-                    {lesson.subtitles && lesson.subtitles.length > 0 && (
+                    {hasVideo && lesson.subtitles && lesson.subtitles.length > 0 && (
                       <div className="mt-6 pt-5 border-t border-slate-200 space-y-2">
                         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
                           <Captions className="w-4 h-4 text-sky-600" />
@@ -872,55 +1036,16 @@ export const LessonLearningPage: React.FC = () => {
                       </div>
                     )}
                   </div>
-                ) : (
-                  <div className="space-y-4">
-                    {lesson?.description ? (
-                      <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-                        {lesson.description}
-                      </p>
-                    ) : (
-                      <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
-                        No reading notes or transcript have been added for this lesson yet.
-                      </div>
-                    )}
-
-                    {lesson?.documentUrl && (
-                      <div className="p-4 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <FileText className="w-4 h-4 text-purple-700 shrink-0" />
-                          <span className="text-xs font-semibold text-purple-950 truncate">
-                            {lesson.documentName || 'Course Reading Material (PDF / Document)'}
-                          </span>
-                        </div>
-                        <a
-                          href={lesson.documentUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shrink-0"
-                        >
-                          Open Document ↗
-                        </a>
-                      </div>
-                    )}
-
-                    {lesson?.subtitles && lesson.subtitles.length > 0 && (
-                      <div className="mt-4 pt-4 border-t border-slate-200 space-y-2">
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-                          <Captions className="w-4 h-4 text-sky-600" />
-                          <span>Timed WebVTT Captions ({lesson.subtitles[0].label})</span>
-                        </div>
-                        <pre className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600 overflow-x-auto max-h-64 whitespace-pre-wrap">
-                          {lesson.subtitles[0].vttContent}
-                        </pre>
-                      </div>
-                    )}
+                ) : !lesson?.documentUrl && !lesson?.description ? (
+                  <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
+                    No material content has been added for this module yet.
                   </div>
-                )}
+                ) : null}
               </div>
             )}
 
-            {/* TAB 3: Interactive RBAC Policy Lab (Code Playground) */}
-            {activeTab === 'lab' && (
+            {/* TAB 3: Interactive Policy / Code Lab */}
+            {hasExercise && effectiveActiveTab === 'lab' && (
               <div className="space-y-4">
                 <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-2">
                   <div className="flex items-center gap-2">
@@ -941,18 +1066,25 @@ export const LessonLearningPage: React.FC = () => {
               </div>
             )}
 
-            {/* TAB 4: Knowledge Check Quiz */}
-            {activeTab === 'quiz' && (
+            {/* TAB 4: Compulsory Module / Final Course Quiz */}
+            {hasQuiz && effectiveActiveTab === 'quiz' && (
               <div className="space-y-4">
                 <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-1">
-                  <span className="mono text-xs font-bold text-slate-500 uppercase">
-                    Interactive Checkpoint
-                  </span>
-                  <h3 className="text-base font-bold text-slate-900">
-                    Roles & Permissions Assessment
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="mono text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full uppercase">
+                      {!nextLesson ? 'Compulsory Final Course Quiz' : 'Compulsory Module Quiz'}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-600">
+                      {isCurrentModuleQuizPassed ? '✓ Passed (80%+)' : '80%+ score required to proceed'}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-slate-900 pt-1">
+                    {quizDetail?.title || 'Module Knowledge Check'}
                   </h3>
                   <p className="text-xs text-slate-600">
-                    Answer the multiple-choice questions to confirm your understanding and earn completion credits.
+                    {!nextLesson
+                      ? 'Passing this compulsory final quiz (80%+) is required to complete the course and unlock your certificate.'
+                      : 'Passing this compulsory module quiz (80%+) is required before moving to the next module.'}
                   </p>
                 </div>
 
@@ -960,10 +1092,51 @@ export const LessonLearningPage: React.FC = () => {
                   {quizDetail ? (
                     <LessonQuizPanel
                       quiz={quizDetail}
-                      onPassed={() => {
-                        if (!isCurrentCompleted) {
-                          handleToggleComplete();
+                      onPassed={async () => {
+                        setLocalPassedQuizIds((prev) => ({
+                          ...prev,
+                          [quizDetail.id]: true,
+                        }));
+                        setCompletedLessonMap((prev) => ({
+                          ...prev,
+                          [effectiveLessonId]: true,
+                        }));
+
+                        const resolvedId = paramCourseId || activeCourseId;
+                        if (resolvedId) {
+                          try {
+                            const updatedProg = await ProgressService.getCourseProgress(resolvedId);
+                            setCourseProgress(updatedProg);
+                            window.dispatchEvent(
+                              new CustomEvent('gloria:course-progress', { detail: updatedProg })
+                            );
+                            if ('BroadcastChannel' in window) {
+                              const ch = new BroadcastChannel('gloria_course_progress');
+                              ch.postMessage(updatedProg);
+                              ch.close();
+                            }
+                          } catch {
+                            window.dispatchEvent(
+                              new CustomEvent('gloria:course-progress', {
+                                detail: {
+                                  courseId: resolvedId,
+                                  lessonId: effectiveLessonId,
+                                  isCompleted: true,
+                                  passedQuizIds: [
+                                    ...Object.keys(localPassedQuizIds).map(Number),
+                                    quizDetail.id,
+                                  ],
+                                },
+                              })
+                            );
+                          }
                         }
+
+                        showToast(
+                          !nextLesson
+                            ? 'Compulsory Final Quiz passed! Course progress updated.'
+                            : 'Compulsory Module Quiz passed! Next module unlocked.'
+                        );
                       }}
                     />
                   ) : (
@@ -987,7 +1160,7 @@ export const LessonLearningPage: React.FC = () => {
               <div className="text-xs text-slate-500">
                 {prevLesson ? (
                   <button
-                    onClick={() => handleNavigateLesson(prevLesson.id)}
+                    onClick={() => handleNavigateLesson(prevLesson.id, prevLesson.moduleIndex)}
                     className="inline-flex items-center gap-1.5 font-semibold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -999,18 +1172,46 @@ export const LessonLearningPage: React.FC = () => {
               </div>
 
               {nextLesson ? (
+                nextLesson.moduleIndex > currentModuleIndex && hasQuiz && !isCurrentModuleQuizPassed ? (
+                  <button
+                    onClick={() => {
+                      setActiveTab('quiz');
+                      showToast('Pass the compulsory module quiz before moving to the next module.');
+                    }}
+                    className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-md transition-all cursor-pointer"
+                  >
+                    <HelpCircle className="w-4 h-4" />
+                    <span>Take Compulsory Module Quiz to Continue</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handleNavigateLesson(nextLesson.id, nextLesson.moduleIndex)}
+                    className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#0d0d0d] hover:bg-black text-[#d4fb52] text-xs font-bold shadow-md transition-all cursor-pointer"
+                  >
+                    <span>Continue to Next: {nextLesson.title}</span>
+                    <ChevronRight className="w-4 h-4 text-[#d4fb52]" />
+                  </button>
+                )
+              ) : hasQuiz && !isCurrentModuleQuizPassed ? (
                 <button
-                  onClick={() => handleNavigateLesson(nextLesson.id)}
+                  onClick={() => setActiveTab('quiz')}
                   className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#0d0d0d] hover:bg-black text-[#d4fb52] text-xs font-bold shadow-md transition-all cursor-pointer"
                 >
-                  <span>Continue to Next: {nextLesson.title}</span>
-                  <ChevronRight className="w-4 h-4 text-[#d4fb52]" />
+                  <HelpCircle className="w-4 h-4 text-[#d4fb52]" />
+                  <span>Take Compulsory Final Quiz</span>
                 </button>
-              ) : (
+              ) : isCourseFullyCompleted ? (
                 <div className="flex items-center gap-2 text-xs font-bold text-emerald-600 bg-emerald-50 px-4 py-2 rounded-full border border-emerald-200">
                   <Award className="w-4 h-4" />
-                  <span>Syllabus Completed!</span>
+                  <span>Course &amp; Compulsory Quizzes Completed!</span>
                 </div>
+              ) : (
+                <Link
+                  to={resolvedCourseLink}
+                  className="flex items-center gap-2 px-5 py-2 rounded-full bg-slate-900 hover:bg-black text-[#d4fb52] text-xs font-bold transition-all"
+                >
+                  <span>Return to Course Overview</span>
+                </Link>
               )}
             </div>
           </div>

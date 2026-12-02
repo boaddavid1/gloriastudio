@@ -10,7 +10,9 @@ import {
 import { executePrepared, pool } from '../db/pool';
 import { AppError } from '../errors/app-error';
 import { videoTranscriptionService } from './transcription.service';
+import { extractDocumentContent } from './document-extractor';
 import { generateWebVTTFromTranscript } from '../ai/vtt-helper';
+import { aiQuizService } from './ai-quiz.service';
 
 export interface CourseDbRow extends RowDataPacket {
   id: string;
@@ -522,6 +524,19 @@ export class CourseService {
       } catch (transErr) {
         console.warn('[CourseService] Auto-transcription skipped:', (transErr as Error).message);
       }
+    } else if (data.documentUrl && !resolvedLectureNotes) {
+      try {
+        const extracted = await extractDocumentContent({
+          documentUrl: data.documentUrl,
+          documentName: data.documentName,
+          title: data.title,
+        });
+        if (extracted.contentMarkdown) {
+          resolvedLectureNotes = extracted.contentMarkdown;
+        }
+      } catch (docErr) {
+        console.warn('[CourseService] Document extraction skipped:', (docErr as Error).message);
+      }
     }
 
     // 6. Automatically create a companion lesson for this module
@@ -552,6 +567,18 @@ export class CourseService {
       `UPDATE courses SET total_modules = (SELECT COUNT(id) FROM course_modules WHERE course_id = ?) WHERE id = ?`,
       [courseId, courseId]
     );
+
+    // 8. Provision a compulsory module/course assessment quiz automatically so every module has one
+    try {
+      await aiQuizService.generateModuleQuiz(courseId, moduleId, {
+        isFinalModule: Boolean(data.isFinalModule),
+        questionCount: data.isFinalModule ? 20 : 8,
+        instructorId,
+        userRole: userRole ?? undefined,
+      });
+    } catch (quizErr) {
+      console.warn('[CourseService] Auto-provisioning module quiz skipped:', (quizErr as Error).message);
+    }
 
     return this.getCourseById(courseId, userRole, instructorId);
   }
@@ -763,6 +790,19 @@ export class CourseService {
         });
         updatedNotes = transcribed.notesMarkdown;
         updatedVtt = updatedVtt || transcribed.vttContent;
+      } catch {
+        // Non-blocking
+      }
+    } else if (data.documentUrl && updatedNotes === undefined) {
+      try {
+        const extracted = await extractDocumentContent({
+          documentUrl: data.documentUrl,
+          documentName: data.documentName,
+          title: data.title || 'Module Reading Material',
+        });
+        if (extracted.contentMarkdown) {
+          updatedNotes = extracted.contentMarkdown;
+        }
       } catch {
         // Non-blocking
       }

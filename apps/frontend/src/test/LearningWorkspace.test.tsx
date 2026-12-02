@@ -511,5 +511,83 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
         expect(screen.getByText(/Timed WebVTT Captions/i)).toBeInTheDocument();
       });
     });
+
+    it('hides video player completely and displays only uploaded material content when no video lecture is attached', async () => {
+      vi.spyOn(LessonService, 'getLesson').mockResolvedValue({
+        id: 'doc-mod-1-lesson-1',
+        moduleId: 'doc-mod-1',
+        courseId: 'doc-101',
+        courseTitle: 'Technical Writing',
+        moduleTitle: 'API Specification Guidelines',
+        lessonOrder: 1,
+        title: 'API Specification Guidelines',
+        durationMinutes: 15,
+        type: 'reading',
+        videoUrl: undefined,
+        documentUrl: '/uploads/api-spec.pdf',
+        documentName: 'api-spec.pdf',
+        description: 'Read the attached API specification manual.',
+        content: '## API Design Rules\n\n- Always version REST endpoints.\n- Validate payloads with Zod.',
+        isPublished: true,
+        isCompleted: false,
+        subtitles: [],
+        markers: [],
+      });
+      vi.spyOn(CourseService, 'getCourse').mockResolvedValue({
+        id: 'doc-101',
+        code: 'TW101',
+        slug: 'doc-101',
+        title: 'Technical Writing',
+        tagline: 'Specs',
+        category: 'Engineering',
+        level: 'Beginner',
+        durationHours: 4,
+        weeklyCommitmentHours: 2,
+        totalModules: 1,
+        rating: 5,
+        reviewCount: 0,
+        enrolledCount: 1,
+        instructor: {
+          name: 'Dr. Mensah',
+          title: 'Lecturer',
+          organization: 'Media Vanguard',
+          verified: true,
+        },
+        overview: 'Overview',
+        learningOutcomes: [],
+        prerequisites: [],
+        modules: [],
+      });
+      vi.spyOn(ProgressService, 'getCourseProgress').mockResolvedValue({
+        courseId: 'doc-101',
+        totalLessons: 1,
+        completedLessonsCount: 0,
+        progressPercentage: 0,
+        completedLessonIds: [],
+      });
+      vi.spyOn(QuizService, 'getQuiz').mockRejectedValue(new Error('Not found'));
+
+      const { container } = render(
+        <MemoryRouter initialEntries={['/courses/doc-101/learn/doc-mod-1-lesson-1']}>
+          <AuthContext.Provider value={mockAuth}>
+            <Routes>
+              <Route path="/courses/:courseId/learn/:lessonId" element={<LessonLearningPage />} />
+            </Routes>
+          </AuthContext.Provider>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText(/Uploaded Course Material/i)).toBeInTheDocument();
+        expect(screen.getByText(/Always version REST endpoints/i)).toBeInTheDocument();
+        expect(screen.getByText(/Open \/ Download File/i)).toBeInTheDocument();
+      });
+
+      // Video player and Interactive Video tab must NOT render
+      expect(container.querySelector('video')).toBeNull();
+      expect(screen.queryByRole('button', { name: /Interactive Video/i })).toBeNull();
+      // Embedded PDF iframe renders for PDF materials
+      expect(container.querySelector('iframe[src="/uploads/api-spec.pdf"]')).toBeInTheDocument();
+    });
   });
 });

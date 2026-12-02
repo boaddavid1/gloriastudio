@@ -2,7 +2,12 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { UserRole, LessonDetail } from '@elearning/shared';
 import { executePrepared, pool } from '../db/pool';
 import { AppError } from '../errors/app-error';
+import { extractDocumentContent } from './document-extractor';
 import { realtimeServer } from '../realtime/socket.server';
+import {
+  syncCourseProgressToEnrollment,
+  findBlockingPreviousModuleQuiz,
+} from './progress.helper';
 
 export interface LessonExtendedRow extends RowDataPacket {
   id: string;
@@ -113,6 +118,18 @@ export class LessonService {
       if (enrollment.length === 0) {
         throw AppError.forbidden('You must enroll in this course before accessing its full lesson content');
       }
+
+      // Compulsory module quiz gate: earlier modules with quizzes must be passed first
+      const blockingQuiz = await findBlockingPreviousModuleQuiz(
+        userId,
+        lesson.course_id,
+        Number(lesson.module_order)
+      );
+      if (blockingQuiz) {
+        throw AppError.forbidden(
+          `Complete and pass the compulsory quiz for Module ${blockingQuiz.moduleOrder} ("${blockingQuiz.moduleTitle}") to unlock this module.`
+        );
+      }
     }
 
     // Check completion status
@@ -191,6 +208,14 @@ export class LessonService {
         'SELECT COUNT(*) as total FROM quiz_questions WHERE quiz_id = ?',
         [q.id]
       );
+      let isQuizPassed = false;
+      if (userId) {
+        const [passRows] = await executePrepared<RowDataPacket[]>(
+          'SELECT id FROM quiz_attempts WHERE quiz_id = ? AND user_id = ? AND passed = 1 LIMIT 1',
+          [q.id, userId]
+        );
+        isQuizPassed = passRows.length > 0;
+      }
       quiz = {
         id: q.id,
         lessonId: q.lessonId,
@@ -198,7 +223,28 @@ export class LessonService {
         instructions: q.instructions,
         passingScore: q.passingScore,
         totalQuestions: Number(qCount[0]?.total || 0),
+        isPassed: isQuizPassed,
       };
+    }
+
+    let resolvedContent = lesson.content || '';
+    if (!resolvedContent && lesson.document_url) {
+      try {
+        const extracted = await extractDocumentContent({
+          documentUrl: lesson.document_url,
+          documentName: lesson.document_name,
+          title: lesson.title,
+        });
+        if (extracted.contentMarkdown) {
+          resolvedContent = extracted.contentMarkdown;
+          await executePrepared('UPDATE course_lessons SET content = ? WHERE id = ?', [
+            resolvedContent,
+            lesson.id,
+          ]).catch(() => {});
+        }
+      } catch {
+        // Non-blocking
+      }
     }
 
     return {
@@ -217,7 +263,7 @@ export class LessonService {
       documentUrl: lesson.document_url || undefined,
       documentName: lesson.document_name || undefined,
       labProject: lesson.lab_project || undefined,
-      content: lesson.content || '',
+      content: resolvedContent,
       isPublished: Boolean(lesson.is_published),
       isCompleted,
       previousLessonId,
@@ -246,9 +292,9 @@ export class LessonService {
 
     // 2. Resolve canonical course_id and lesson_id
     const [lessonRow] = await executePrepared<RowDataPacket[]>(
-      `SELECT l.id, m.course_id 
-       FROM course_lessons l 
-       JOIN course_modules m ON l.module_id = m.id 
+      `SELECT l.id, l.type, l.module_id, m.course_id, m.module_order
+       FROM course_lessons l
+       JOIN course_modules m ON l.module_id = m.id
        WHERE (l.id = ? OR l.slug = ?) LIMIT 1`,
       [lessonId, lessonId]
     );
@@ -260,6 +306,40 @@ export class LessonService {
     const canonicalLessonId = lessonRow[0].id;
     const canonicalCourseId = lessonRow[0].course_id;
     const isCompletedFlag = Boolean(completed);
+
+    if (isCompletedFlag) {
+      const blockingQuiz = await findBlockingPreviousModuleQuiz(
+        userId,
+        canonicalCourseId,
+        Number(lessonRow[0].module_order)
+      );
+      if (blockingQuiz) {
+        throw AppError.forbidden(
+          `Complete and pass the compulsory quiz for Module ${blockingQuiz.moduleOrder} ("${blockingQuiz.moduleTitle}") first.`
+        );
+      }
+
+      // Dedicated quiz-assessment lessons cannot be marked complete without passing the quiz
+      if (lessonRow[0].type === 'quiz') {
+        const [quizPassCheck] = await executePrepared<RowDataPacket[]>(
+          `SELECT q.id
+           FROM quizzes q
+           LEFT JOIN quiz_attempts qa ON qa.quiz_id = q.id AND qa.user_id = ? AND qa.passed = 1
+           WHERE (q.lesson_id = ? OR q.module_id = ?)
+           LIMIT 1`,
+          [userId, canonicalLessonId, lessonRow[0].module_id]
+        );
+        if (quizPassCheck.length > 0) {
+          const [passedAttempt] = await executePrepared<RowDataPacket[]>(
+            `SELECT id FROM quiz_attempts WHERE quiz_id = ? AND user_id = ? AND passed = 1 LIMIT 1`,
+            [quizPassCheck[0].id, userId]
+          );
+          if (passedAttempt.length === 0) {
+            throw AppError.badRequest('You must pass the compulsory quiz (80%+) to complete this assessment.');
+          }
+        }
+      }
+    }
 
     // 3. Upsert completion record
     if (isCompletedFlag) {
@@ -278,54 +358,13 @@ export class LessonService {
       );
     }
 
-    // 4. Calculate total published lessons vs completed published lessons
-    const [totalRows] = await executePrepared<RowDataPacket[]>(
-      `SELECT COUNT(l.id) AS total
-       FROM course_lessons l
-       JOIN course_modules m ON l.module_id = m.id
-       WHERE m.course_id = ? AND l.is_published = 1`,
-      [canonicalCourseId]
-    );
-    const totalLessons = Number(totalRows[0]?.total || 1);
-
-    const [completedRows] = await executePrepared<RowDataPacket[]>(
-      `SELECT COUNT(lp.id) AS completed
-       FROM lesson_progress lp
-       JOIN course_lessons l ON lp.lesson_id = l.id
-       WHERE lp.user_id = ? AND lp.course_id = ? AND lp.is_completed = 1 AND l.is_published = 1`,
-      [userId, canonicalCourseId]
-    );
-    const completedCount = Number(completedRows[0]?.completed || 0);
-
-    const progressPercentage = Math.min(100, Math.round((completedCount / totalLessons) * 100));
-    const isFinished = progressPercentage === 100;
-
-    // 5. Update enrollment table
-    await executePrepared<ResultSetHeader>(
-      `UPDATE enrollments 
-       SET progress_percentage = ?, 
-           status = IF(? = 1, 'completed', IF(status = 'completed', 'active', status)),
-           completed_at = IF(? = 1, COALESCE(completed_at, CURRENT_TIMESTAMP), NULL),
-           last_accessed_at = CURRENT_TIMESTAMP
-       WHERE user_id = ? AND course_id = ?`,
-      [progressPercentage, isFinished ? 1 : 0, isFinished ? 1 : 0, userId, canonicalCourseId]
-    );
-
-    // 6. Return progress breakdown
-    const [completedList] = await executePrepared<RowDataPacket[]>(
-      'SELECT lesson_id FROM lesson_progress WHERE user_id = ? AND course_id = ? AND is_completed = 1',
-      [userId, canonicalCourseId]
-    );
+    // 4. Sync combined lessons + compulsory quizzes progress onto enrollment
+    const synced = await syncCourseProgressToEnrollment(userId, canonicalCourseId);
 
     const progressPayload = {
-      courseId: canonicalCourseId,
+      ...synced,
       lessonId: canonicalLessonId,
       isCompleted: isCompletedFlag,
-      totalLessons,
-      completedCount,
-      completedLessonsCount: completedCount,
-      progressPercentage,
-      completedLessonIds: completedList.map((r) => r.lesson_id),
     };
 
     try {

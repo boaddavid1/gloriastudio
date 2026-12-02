@@ -13,6 +13,7 @@ import {
 } from '@elearning/shared';
 import { aiService } from '../services/ai.service';
 import { videoTranscriptionService } from '../services/transcription.service';
+import { extractDocumentContent } from '../services/document-extractor';
 import { AppError } from '../errors/app-error';
 
 export class AiController {
@@ -353,6 +354,38 @@ export class AiController {
         description,
         moduleId,
         courseId,
+      });
+
+      res.status(200).json({
+        success: true,
+        data: result,
+        meta: { timestamp: new Date().toISOString() },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * POST /api/v1/ai/extract-document
+   * Extracts readable study content from an uploaded Word/PDF/Text module material.
+   */
+  public static async extractDocument(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw AppError.unauthorized('Authentication required');
+      }
+
+      const { documentUrl, documentName, uploadId, title } = req.body || {};
+      if (!documentUrl && !uploadId) {
+        throw AppError.badRequest('documentUrl or uploadId is required to extract material content.');
+      }
+
+      const result = await extractDocumentContent({
+        documentUrl,
+        documentName,
+        uploadId: uploadId ? Number(uploadId) : undefined,
+        title,
       });
 
       res.status(200).json({

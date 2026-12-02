@@ -2,6 +2,8 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { QuizDetail, QuizAttemptResult, QuizQuestionResult, UserRole } from '@elearning/shared';
 import { executePrepared, pool } from '../db/pool';
 import { AppError } from '../errors/app-error';
+import { syncCourseProgressToEnrollment } from './progress.helper';
+import { realtimeServer } from '../realtime/socket.server';
 
 export interface QuizRow extends RowDataPacket {
   id: number;
@@ -175,8 +177,13 @@ export class QuizService {
     userId: number,
     answers: Record<string, number>
   ): Promise<QuizAttemptResult> {
-    const [quizzes] = await executePrepared<QuizRow[]>(
-      'SELECT id, lesson_id, title, passing_score FROM quizzes WHERE id = ? LIMIT 1',
+    const [quizzes] = await executePrepared<RowDataPacket[]>(
+      `SELECT q.id, q.lesson_id, q.module_id, COALESCE(q.course_id, m.course_id, lm.course_id) AS course_id, q.title, q.passing_score
+       FROM quizzes q
+       LEFT JOIN course_modules m ON q.module_id = m.id
+       LEFT JOIN course_lessons l ON q.lesson_id = l.id
+       LEFT JOIN course_modules lm ON l.module_id = lm.id
+       WHERE q.id = ? LIMIT 1`,
       [quizId]
     );
 
@@ -245,6 +252,31 @@ export class QuizService {
           'INSERT INTO quiz_attempt_answers (attempt_id, question_id, selected_option_id, is_correct) VALUES (?, ?, ?, ?)',
           [attemptId, r.questionId, r.selectedOptionId, r.isCorrect ? 1 : 0]
         );
+      }
+    }
+
+    // Sync course progress & push real-time progress update if enrolled
+    const resolvedCourseId = quiz.course_id as string | undefined;
+    if (resolvedCourseId) {
+      try {
+        const [enrollmentRows] = await executePrepared<RowDataPacket[]>(
+          'SELECT id FROM enrollments WHERE user_id = ? AND course_id = ? LIMIT 1',
+          [userId, resolvedCourseId]
+        );
+        if (enrollmentRows.length > 0) {
+          if (passed && quiz.lesson_id) {
+            await executePrepared(
+              `INSERT INTO lesson_progress (user_id, course_id, lesson_id, is_completed, completed_at)
+               VALUES (?, ?, ?, TRUE, CURRENT_TIMESTAMP)
+               ON DUPLICATE KEY UPDATE is_completed = TRUE, completed_at = CURRENT_TIMESTAMP`,
+              [userId, resolvedCourseId, quiz.lesson_id]
+            );
+          }
+          const synced = await syncCourseProgressToEnrollment(userId, resolvedCourseId);
+          realtimeServer.sendToUser(userId, 'progress:updated', synced);
+        }
+      } catch {
+        // Non-blocking sync
       }
     }
 
