@@ -12,6 +12,7 @@ import {
   UserRole,
 } from '@elearning/shared';
 import { aiService } from '../services/ai.service';
+import { videoTranscriptionService } from '../services/transcription.service';
 import { AppError } from '../errors/app-error';
 
 export class AiController {
@@ -323,6 +324,40 @@ export class AiController {
       res.status(200).json({
         success: true,
         data: { message: 'AI draft deleted successfully' },
+        meta: { timestamp: new Date().toISOString() },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * POST /api/v1/ai/transcribe-video
+   * Transcribes an uploaded lecture video via Gemini AI and produces study notes + WebVTT captions.
+   */
+  public static async transcribeVideo(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw AppError.unauthorized('Authentication required');
+      }
+
+      const { videoUrl, uploadId, title, description, moduleId, courseId } = req.body || {};
+      if (!videoUrl && !uploadId) {
+        throw AppError.badRequest('videoUrl or uploadId is required to transcribe a video lecture.');
+      }
+
+      const result = await videoTranscriptionService.transcribeVideo({
+        videoUrl,
+        uploadId: uploadId ? Number(uploadId) : undefined,
+        title,
+        description,
+        moduleId,
+        courseId,
+      });
+
+      res.status(200).json({
+        success: true,
+        data: result,
         meta: { timestamp: new Date().toISOString() },
       });
     } catch (err) {

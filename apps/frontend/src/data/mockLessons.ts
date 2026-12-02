@@ -364,7 +364,7 @@ Always adhere to the Principle of Least Privilege when assigning team permission
 export function getMockLessonDetail(lessonId: string, customCourseId?: string): LessonDetail {
   const match = findLessonContext(lessonId);
   const course = match?.course || MOCK_COURSES[0];
-  const mod = match?.module || course.modules?.[0];
+  const mod = match?.module || course?.modules?.[0];
   const lesson = match?.lesson || {
     id: lessonId,
     title: 'Roles and permissions',
@@ -372,13 +372,13 @@ export function getMockLessonDetail(lessonId: string, customCourseId?: string): 
     type: 'video',
   };
 
-  const courseId = customCourseId || course.id;
-  const courseTitle = course.title;
+  const courseId = customCourseId || course?.id || 'course-workspace';
+  const courseTitle = course?.title || 'Media Vanguard Course Workspace';
 
   // Calculate prev and next lessons in current course syllabus
   let prevId: string | undefined = undefined;
   let nextId: string | undefined = undefined;
-  if (course.modules) {
+  if (course?.modules) {
     const flattened: string[] = [];
     course.modules.forEach((m: CourseModule) =>
       m.lessons?.forEach((l: { id: string }) => flattened.push(l.id))

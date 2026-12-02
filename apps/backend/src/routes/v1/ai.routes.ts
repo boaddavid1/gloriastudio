@@ -40,6 +40,11 @@ router.post(
   requireRole(UserRole.INSTRUCTOR, UserRole.ADMIN),
   AiController.generateCourseContent
 );
+router.post(
+  '/transcribe-video',
+  requireRole(UserRole.INSTRUCTOR, UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AiController.transcribeVideo
+);
 
 // 4. Saved AI Drafts & History Management
 router.post('/drafts', AiController.saveDraft);

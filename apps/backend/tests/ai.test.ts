@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import { authService } from '../src/services/auth.service';
 import { aiService } from '../src/services/ai.service';
+import { videoTranscriptionService } from '../src/services/transcription.service';
 import { AiProviderFactory } from '../src/ai/provider.factory';
 import { MockAiProvider } from '../src/ai/mock.provider';
 import { GeminiProvider } from '../src/ai/gemini.provider';
@@ -411,6 +412,45 @@ Missing header`;
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.id).toBe(501);
+    });
+  });
+
+  describe('7. Video Lecture Transcription to Notes & WebVTT', () => {
+    it('transcribes a video lecture into structured study notes and WebVTT subtitles', async () => {
+      vi.spyOn(AiProviderFactory, 'getDefaultProvider').mockReturnValue(new MockAiProvider());
+      vi.spyOn(videoTranscriptionService as any, 'loadStoredVideoBinary').mockResolvedValue({
+        buffer: Buffer.from('mock-mp4-data'),
+        mimeType: 'video/mp4',
+        originalName: 'distributed-systems-intro.mp4',
+      });
+
+      const res = await request(app)
+        .post('/api/v1/ai/transcribe-video')
+        .set('Authorization', `Bearer ${instructorToken}`)
+        .send({
+          videoUrl: '/uploads/1234_distributed-systems.mp4',
+          title: 'Distributed Consensus Basics',
+          description: 'Introduction to Raft and leader election.',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.transcript).toContain('Distributed Consensus Basics');
+      expect(res.body.data.notesMarkdown).toContain('## Lecture Notes: Distributed Consensus Basics');
+      expect(res.body.data.notesMarkdown).toContain('### Video Lecture Transcript');
+      expect(res.body.data.vttContent).toMatch(/^WEBVTT/);
+    });
+
+    it('rejects unprivileged student attempting to invoke instructor transcription endpoint', async () => {
+      const res = await request(app)
+        .post('/api/v1/ai/transcribe-video')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({
+          videoUrl: '/uploads/lecture.mp4',
+          title: 'Test Lecture',
+        });
+
+      expect(res.status).toBe(403);
     });
   });
 });

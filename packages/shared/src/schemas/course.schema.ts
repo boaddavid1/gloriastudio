@@ -53,6 +53,9 @@ export const CreateModuleRequestSchema = z.object({
   videoUrl: z.string().max(1000).optional().nullable(),
   documentUrl: z.string().max(1000).optional().nullable(),
   documentName: z.string().max(255).optional().nullable(),
+  transcript: z.string().optional().nullable(),
+  lectureNotes: z.string().optional().nullable(),
+  vttContent: z.string().optional().nullable(),
   isFinalModule: z.boolean().default(false),
 });
 

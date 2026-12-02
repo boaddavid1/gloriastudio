@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, Component, ErrorInfo, ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
@@ -59,6 +59,55 @@ const RoleBasedDashboardRedirect: React.FC = () => {
   return <Navigate to="/student/dashboard" replace />;
 };
 
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; errorMessage: string }
+> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, errorMessage: error?.message || 'Unexpected workspace error' };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Media Vanguard UI error boundary caught:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 font-tight">
+          <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4 shadow-sm">
+            <h1 className="text-lg font-extrabold text-slate-900">Workspace Recovery</h1>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Something interrupted rendering this view ({this.state.errorMessage}).
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 rounded-full bg-[#0d0d0d] text-[#d4fb52] text-xs font-bold hover:bg-black transition-colors cursor-pointer"
+              >
+                Reload Page
+              </button>
+              <a
+                href="/courses"
+                className="px-4 py-2 rounded-full border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
+              >
+                Back to Courses
+              </a>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export const App: React.FC = () => {
   const [showFirstVisitLoader, setShowFirstVisitLoader] = useState<boolean>(() => {
     if (typeof window === 'undefined' || process.env.NODE_ENV === 'test') {
@@ -95,6 +144,7 @@ export const App: React.FC = () => {
       <AuthProvider>
         <NotificationProvider>
           <NotificationToasts />
+          <AppErrorBoundary>
           <Routes>
           {/* Public Routes with Shared Layout */}
           <Route
@@ -303,6 +353,7 @@ export const App: React.FC = () => {
             }
           />
         </Routes>
+        </AppErrorBoundary>
       </NotificationProvider>
     </AuthProvider>
     </BrowserRouter>

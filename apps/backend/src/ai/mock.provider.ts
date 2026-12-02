@@ -219,5 +219,32 @@ How can I help you think through your current exercise?`;
       outputTokensEstimate: Math.ceil(text.length / 4),
     };
   }
+
+  public async transcribeMedia(
+    _buffer: Buffer,
+    _mimeType: string,
+    prompt: string
+  ): Promise<AiGenerateResult> {
+    const topicMatch = prompt.match(/Module Title:\s*(.+)/i);
+    const topic = topicMatch?.[1]?.trim() || 'Video Lecture';
+
+    const text = JSON.stringify({
+      transcript: `Welcome to this lecture on ${topic}. In this session, we break down the core architectural principles, step-by-step workflow, and practical engineering guidelines you need to apply in real projects. Pay close attention to how each concept builds toward production reliability and clean system design.`,
+      summary: `Comprehensive video lecture covering ${topic}, core terminology, and practical implementation steps.`,
+      keyTakeaways: [
+        `Understand the foundational principles behind ${topic}.`,
+        'Apply structured engineering workflows from planning to verification.',
+        'Review practical examples and check understanding with the module quiz.',
+      ],
+    });
+
+    return {
+      text,
+      provider: this.name,
+      model: this.defaultModel,
+      inputTokensEstimate: Math.ceil(prompt.length / 4),
+      outputTokensEstimate: Math.ceil(text.length / 4),
+    };
+  }
 }
 

@@ -32,6 +32,7 @@ export interface CourseModuleDetail {
   videoUrl?: string | null;
   documentUrl?: string | null;
   documentName?: string | null;
+  lectureNotes?: string | null;
   isFinalModule?: boolean;
   quizId?: number | null;
   quiz?: any | null;

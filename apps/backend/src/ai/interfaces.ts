@@ -19,5 +19,11 @@ export interface IAiProvider {
   readonly defaultModel: string;
   isConfigured(): boolean;
   generateText(prompt: string, options?: AiGenerateOptions): Promise<AiGenerateResult>;
+  transcribeMedia?(
+    buffer: Buffer,
+    mimeType: string,
+    prompt: string,
+    options?: AiGenerateOptions
+  ): Promise<AiGenerateResult>;
 }
 

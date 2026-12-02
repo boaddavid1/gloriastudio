@@ -96,6 +96,7 @@ describe('Playground & Grading Endpoints (/api/v1/playground)', () => {
             user_id: 10,
             title: 'CSS Grid Layout Lab',
             lesson_id: 'lesson-101',
+            instructor_id: 5,
           },
         ] as any,
         [],

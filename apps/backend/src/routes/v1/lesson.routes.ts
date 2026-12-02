@@ -4,6 +4,7 @@ import { authenticateToken, optionalAuthenticateToken } from '../../middlewares/
 
 const router = Router();
 
+router.get('/by-id/:lessonId', authenticateToken, LessonController.getLessonById);
 router.get('/:courseId/:lessonId', authenticateToken, LessonController.getLesson);
 router.post('/:courseId/:lessonId/complete', authenticateToken, LessonController.markComplete);
 

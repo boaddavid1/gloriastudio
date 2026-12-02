@@ -15,6 +15,9 @@ export interface LessonDetail {
   durationMinutes: number;
   type: 'video' | 'reading' | 'lab' | 'quiz';
   videoUrl?: string;
+  documentUrl?: string;
+  documentName?: string;
+  labProject?: string;
   content?: string;
   isPublished: boolean;
   isCompleted: boolean;

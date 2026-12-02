@@ -1,10 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { CodePlayground } from '../components/playground/CodePlayground';
 import { InteractiveVideoPlayer } from '../components/video/InteractiveVideoPlayer';
 import { LessonQuizPanel } from '../components/quiz/LessonQuizPanel';
+import { LessonLearningPage } from '../pages/lesson/LessonLearningPage';
+import { CourseDetailPage } from '../pages/CourseDetailPage';
 import { QuizService } from '../services/quizService';
-import { QuizDetail, QuizAttemptResult } from '@elearning/shared';
+import { LessonService } from '../services/lessonService';
+import { CourseService } from '../services/courseService';
+import { ProgressService } from '../services/progressService';
+import { AuthContext } from '../context/AuthContext';
+import { QuizDetail, QuizAttemptResult, UserRole } from '@elearning/shared';
 
 describe('Phase 4: Frontend Interactive Components & Security', () => {
   beforeEach(() => {
@@ -180,6 +187,328 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
         expect(screen.getByText(/Quiz Passed!/i)).toBeInTheDocument();
         expect(screen.getByText(/You scored 100%/i)).toBeInTheDocument();
         expect(screen.getByText(/The capturing phase executes downward/i)).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe('4. Dynamic Lesson Route Resolution (/lesson/:lessonId)', () => {
+    const mockAuth = {
+      user: {
+        id: 10,
+        email: 'learner@mediavanguard.org',
+        fullName: 'Test Learner',
+        role: UserRole.STUDENT,
+        accountStatus: 'active' as const,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      role: UserRole.STUDENT,
+      isAuthenticated: true,
+      isLoading: false,
+      login: vi.fn(),
+      register: vi.fn(),
+      logout: vi.fn(),
+      refreshSession: vi.fn(),
+    };
+
+    it('renders dynamic instructor lesson at /lesson/:lessonId without crashing when MOCK_COURSES is empty', async () => {
+      vi.spyOn(LessonService, 'getLessonById').mockResolvedValue({
+        id: 'rt34-mod-1-8725-lesson-1',
+        moduleId: 'rt34-mod-1-8725',
+        courseId: 'rt34',
+        courseTitle: 'Realtime Studio Workflows',
+        moduleTitle: 'Foundations of RT34',
+        lessonOrder: 1,
+        title: 'Foundations of RT34',
+        durationMinutes: 25,
+        type: 'video',
+        videoUrl: 'https://example.org/rt34.mp4',
+        description: 'Live dynamic module content',
+        content: 'Module overview',
+        isPublished: true,
+        isCompleted: false,
+        subtitles: [],
+        markers: [],
+      });
+      vi.spyOn(CourseService, 'getCourse').mockResolvedValue({
+        id: 'rt34',
+        code: 'RT34',
+        slug: 'rt34',
+        title: 'Realtime Studio Workflows',
+        tagline: 'Dynamic curriculum',
+        category: 'Engineering',
+        level: 'Beginner',
+        durationHours: 6,
+        weeklyCommitmentHours: 4,
+        totalModules: 1,
+        rating: 5,
+        reviewCount: 0,
+        enrolledCount: 1,
+        instructor: {
+          name: 'Ada Instructor',
+          title: 'Lead Architect',
+          organization: 'Media Vanguard',
+          verified: true,
+        },
+        overview: 'Overview',
+        learningOutcomes: [],
+        prerequisites: [],
+        modules: [
+          {
+            id: 'rt34-mod-1-8725',
+            order: 1,
+            title: 'Foundations of RT34',
+            durationHours: 6,
+            description: 'Live dynamic module content',
+            lessons: [
+              {
+                id: 'rt34-mod-1-8725-lesson-1',
+                title: 'Foundations of RT34',
+                durationMinutes: 25,
+                type: 'video',
+              },
+            ],
+          },
+        ],
+      });
+      vi.spyOn(ProgressService, 'getCourseProgress').mockResolvedValue({
+        courseId: 'rt34',
+        totalLessons: 1,
+        completedLessonsCount: 0,
+        progressPercentage: 0,
+        completedLessonIds: [],
+      });
+      vi.spyOn(QuizService, 'getQuiz').mockRejectedValue(new Error('Not found'));
+
+      render(
+        <MemoryRouter initialEntries={['/lesson/rt34-mod-1-8725-lesson-1']}>
+          <AuthContext.Provider value={mockAuth}>
+            <Routes>
+              <Route path="/lesson/:lessonId" element={<LessonLearningPage />} />
+            </Routes>
+          </AuthContext.Provider>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getAllByText('Foundations of RT34').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Realtime Studio Workflows').length).toBeGreaterThan(0);
+      });
+    });
+
+    it('falls back safely when API is unreachable and does not render a blank page', async () => {
+      vi.spyOn(LessonService, 'getLessonById').mockRejectedValue(new Error('Network error'));
+      vi.spyOn(CourseService, 'getCourse').mockRejectedValue(new Error('Network error'));
+      vi.spyOn(ProgressService, 'getCourseProgress').mockRejectedValue(new Error('Network error'));
+      vi.spyOn(QuizService, 'getQuiz').mockRejectedValue(new Error('Network error'));
+
+      render(
+        <MemoryRouter initialEntries={['/lesson/rt34-mod-1-8725-lesson-1']}>
+          <AuthContext.Provider value={mockAuth}>
+            <Routes>
+              <Route path="/lesson/:lessonId" element={<LessonLearningPage />} />
+            </Routes>
+          </AuthContext.Provider>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Mark complete/i })).toBeInTheDocument();
+      });
+    });
+
+    it('navigates from Start course button on CourseDetailPage to LessonLearningPage without rendering a blank page', async () => {
+      const mockCourse = {
+        id: 'rt34',
+        code: 'RT34',
+        slug: 'rt34',
+        title: 'Realtime Studio Workflows',
+        tagline: 'Dynamic curriculum',
+        category: 'Engineering',
+        level: 'Beginner',
+        durationHours: 6,
+        weeklyCommitmentHours: 4,
+        totalModules: 1,
+        rating: 5,
+        reviewCount: 0,
+        enrolledCount: 1,
+        instructor: {
+          name: 'Ada Instructor',
+          title: 'Lead Architect',
+          organization: 'Media Vanguard',
+          verified: true,
+        },
+        overview: 'Overview',
+        learningOutcomes: [],
+        prerequisites: [],
+        modules: [
+          {
+            id: 'rt34-mod-1-8725',
+            order: 1,
+            title: 'Foundations of RT34',
+            durationHours: 6,
+            description: 'Live dynamic module content',
+            lessons: [
+              {
+                id: 'rt34-mod-1-8725-lesson-1',
+                title: 'Foundations of RT34',
+                durationMinutes: 25,
+                type: 'video',
+              },
+            ],
+          },
+        ],
+      };
+
+      vi.spyOn(CourseService, 'getCourseById').mockResolvedValue(mockCourse as any);
+      vi.spyOn(CourseService, 'getCourse').mockResolvedValue(mockCourse as any);
+      vi.spyOn(CourseService, 'enroll').mockResolvedValue({ success: true, alreadyEnrolled: false });
+      vi.spyOn(ProgressService, 'getCourseProgress').mockResolvedValue({
+        courseId: 'rt34',
+        totalLessons: 1,
+        completedLessonsCount: 0,
+        progressPercentage: 0,
+        completedLessonIds: [],
+      });
+      vi.spyOn(LessonService, 'getLesson').mockResolvedValue({
+        id: 'rt34-mod-1-8725-lesson-1',
+        moduleId: 'rt34-mod-1-8725',
+        courseId: 'rt34',
+        courseTitle: 'Realtime Studio Workflows',
+        moduleTitle: 'Foundations of RT34',
+        lessonOrder: 1,
+        title: 'Foundations of RT34',
+        durationMinutes: 25,
+        type: 'video',
+        videoUrl: 'https://example.org/rt34.mp4',
+        description: 'Live dynamic module content',
+        content: 'Module overview',
+        isPublished: true,
+        isCompleted: false,
+        subtitles: [],
+        markers: [],
+      });
+      vi.spyOn(QuizService, 'getQuiz').mockRejectedValue(new Error('Not found'));
+
+      render(
+        <MemoryRouter initialEntries={['/courses/rt34']}>
+          <AuthContext.Provider value={mockAuth}>
+            <Routes>
+              <Route path="/courses/:id" element={<CourseDetailPage />} />
+              <Route path="/courses/:courseId/learn/:lessonId" element={<LessonLearningPage />} />
+            </Routes>
+          </AuthContext.Provider>
+        </MemoryRouter>
+      );
+
+      const startBtn = await screen.findByRole('button', { name: /Start course/i });
+      fireEvent.click(startBtn);
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Mark complete/i })).toBeInTheDocument();
+        expect(screen.getAllByText('Foundations of RT34').length).toBeGreaterThan(0);
+      });
+    });
+
+    it('displays transcribed video lecture notes in both preview and Lecture Notes tab', async () => {
+      const transcribedContent = [
+        '## Lecture Notes: Event-Driven Architectures',
+        '',
+        'This lecture explains asynchronous messaging queues and idempotent consumers.',
+        '',
+        '### Key Takeaways',
+        '- Decouple producers and consumers via durable queues.',
+        '- Always design idempotent message handlers.',
+        '',
+        '### Video Lecture Transcript',
+        'Welcome everyone to our session on Event-Driven Architectures and resilient message brokers.',
+      ].join('\n');
+
+      vi.spyOn(LessonService, 'getLesson').mockResolvedValue({
+        id: 'ed-mod-1-lesson-1',
+        moduleId: 'ed-mod-1',
+        courseId: 'ed-101',
+        courseTitle: 'Distributed Engineering',
+        moduleTitle: 'Event-Driven Architectures',
+        lessonOrder: 1,
+        title: 'Event-Driven Architectures',
+        durationMinutes: 30,
+        type: 'video',
+        videoUrl: 'https://example.org/ed.mp4',
+        description: 'Async messaging overview',
+        content: transcribedContent,
+        isPublished: true,
+        isCompleted: false,
+        subtitles: [
+          {
+            id: 1,
+            lessonId: 'ed-mod-1-lesson-1',
+            language: 'en',
+            label: 'English [Auto-Transcribed]',
+            vttContent: 'WEBVTT\n\n1\n00:00:00.000 --> 00:00:04.000\nWelcome everyone.',
+            isDefault: true,
+          },
+        ],
+        markers: [],
+      });
+      vi.spyOn(CourseService, 'getCourse').mockResolvedValue({
+        id: 'ed-101',
+        code: 'ED101',
+        slug: 'ed-101',
+        title: 'Distributed Engineering',
+        tagline: 'Messaging',
+        category: 'Engineering',
+        level: 'Intermediate',
+        durationHours: 6,
+        weeklyCommitmentHours: 4,
+        totalModules: 1,
+        rating: 5,
+        reviewCount: 0,
+        enrolledCount: 1,
+        instructor: {
+          name: 'Prof. Mensah',
+          title: 'Architect',
+          organization: 'Media Vanguard',
+          verified: true,
+        },
+        overview: 'Overview',
+        learningOutcomes: [],
+        prerequisites: [],
+        modules: [],
+      });
+      vi.spyOn(ProgressService, 'getCourseProgress').mockResolvedValue({
+        courseId: 'ed-101',
+        totalLessons: 1,
+        completedLessonsCount: 0,
+        progressPercentage: 0,
+        completedLessonIds: [],
+      });
+      vi.spyOn(QuizService, 'getQuiz').mockRejectedValue(new Error('Not found'));
+
+      render(
+        <MemoryRouter initialEntries={['/courses/ed-101/learn/ed-mod-1-lesson-1']}>
+          <AuthContext.Provider value={mockAuth}>
+            <Routes>
+              <Route path="/courses/:courseId/learn/:lessonId" element={<LessonLearningPage />} />
+            </Routes>
+          </AuthContext.Provider>
+        </MemoryRouter>
+      );
+
+      // Preview appears directly under video lecture
+      await waitFor(() => {
+        expect(screen.getByText(/Video Lecture Notes & Transcript/i)).toBeInTheDocument();
+        expect(screen.getByText(/Decouple producers and consumers/i)).toBeInTheDocument();
+      });
+
+      // Switch to Lecture Notes tab and verify full transcribed notes + WebVTT captions render
+      fireEvent.click(screen.getByRole('button', { name: /Lecture Notes/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/Auto-Transcribed Video Lecture Notes/i)).toBeInTheDocument();
+        expect(
+          screen.getByText(/Welcome everyone to our session on Event-Driven Architectures/i)
+        ).toBeInTheDocument();
+        expect(screen.getByText(/Timed WebVTT Captions/i)).toBeInTheDocument();
       });
     });
   });

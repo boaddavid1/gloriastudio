@@ -263,11 +263,12 @@ export class CourseService {
    */
   public static async uploadMediaFile(
     file: File
-  ): Promise<{ url: string; filename: string; originalName: string; sizeBytes: number; mimeType: string }> {
+  ): Promise<{ id?: number; url: string; filename: string; originalName: string; sizeBytes: number; mimeType: string }> {
     const isImage = file.type.startsWith('image/');
     if (isImage) {
       const prepared = await this.prepareImageDataUrl(file);
       return apiClient<{
+        id?: number;
         url: string;
         filename: string;
         originalName: string;
@@ -289,6 +290,7 @@ export class CourseService {
         try {
           const fileBase64 = reader.result as string;
           const res = await apiClient<{
+            id?: number;
             url: string;
             filename: string;
             originalName: string;
@@ -309,6 +311,31 @@ export class CourseService {
       };
       reader.onerror = (error) => reject(error);
       reader.readAsDataURL(file);
+    });
+  }
+
+  /**
+   * Transcribes an uploaded video lecture into structured study notes and WebVTT captions.
+   */
+  public static async transcribeVideo(payload: {
+    videoUrl?: string | null;
+    uploadId?: number;
+    title?: string;
+    description?: string;
+    moduleId?: string;
+    courseId?: string;
+  }): Promise<{
+    transcript: string;
+    summary: string;
+    keyTakeaways: string[];
+    notesMarkdown: string;
+    vttContent: string;
+    wordCount: number;
+    provider: string;
+  }> {
+    return apiClient('/ai/transcribe-video', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     });
   }
 

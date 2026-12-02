@@ -24,11 +24,13 @@ export interface InteractiveVideoPlayerProps {
 
 export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
   videoUrl,
-  subtitles = [],
-  markers = [],
+  subtitles: rawSubtitles,
+  markers: rawMarkers,
   onProgress,
   onEnded,
 }) => {
+  const subtitles = Array.isArray(rawSubtitles) ? rawSubtitles : [];
+  const markers = Array.isArray(rawMarkers) ? rawMarkers : [];
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -179,7 +181,7 @@ export const InteractiveVideoPlayer: React.FC<InteractiveVideoPlayerProps> = ({
 
   // Convert VTT content to blob URL for track element
   const getVttBlobUrl = (content: string) => {
-    const blob = new Blob([content], { type: 'text/vtt' });
+    const blob = new Blob([content || 'WEBVTT\n'], { type: 'text/vtt' });
     return URL.createObjectURL(blob);
   };
 

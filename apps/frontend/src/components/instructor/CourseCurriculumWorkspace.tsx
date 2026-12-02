@@ -57,9 +57,12 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
   const [videoUrl, setVideoUrl] = useState('');
   const [documentUrl, setDocumentUrl] = useState('');
   const [documentName, setDocumentName] = useState('');
+  const [lectureNotes, setLectureNotes] = useState('');
+  const [vttContent, setVttContent] = useState('');
 
-  // Uploading states
+  // Uploading & transcription states
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [isTranscribingVideo, setIsTranscribingVideo] = useState(false);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -77,6 +80,9 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
   const [editModuleHours, setEditModuleHours] = useState(6);
   const [editModuleVideoUrl, setEditModuleVideoUrl] = useState('');
   const [editModuleDocUrl, setEditModuleDocUrl] = useState('');
+  const [editModuleLectureNotes, setEditModuleLectureNotes] = useState('');
+  const [editModuleVttContent, setEditModuleVttContent] = useState('');
+  const [isTranscribingEditVideo, setIsTranscribingEditVideo] = useState(false);
   const [isUpdatingModule, setIsUpdatingModule] = useState(false);
   const [deletingModuleId, setDeletingModuleId] = useState<string | null>(null);
 
@@ -121,6 +127,8 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
     setEditModuleHours(mod.durationHours || 6);
     setEditModuleVideoUrl(mod.videoUrl || '');
     setEditModuleDocUrl(mod.documentUrl || '');
+    setEditModuleLectureNotes(mod.lectureNotes || '');
+    setEditModuleVttContent('');
   };
 
   const handleSaveEditModule = async (e: React.FormEvent, moduleId: string) => {
@@ -137,6 +145,8 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
         durationHours: Number(editModuleHours) || 6,
         videoUrl: editModuleVideoUrl.trim() || null,
         documentUrl: editModuleDocUrl.trim() || null,
+        lectureNotes: editModuleLectureNotes.trim() || undefined,
+        vttContent: editModuleVttContent.trim() || undefined,
       });
       showToast('Module updated successfully!');
       setEditingModuleId(null);
@@ -207,6 +217,51 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
     }
   }, [active, course.id]);
 
+  const transcribeVideoToNotes = async (opts: {
+    videoUrl: string;
+    uploadId?: number;
+    title?: string;
+    description?: string;
+    moduleId?: string;
+    target: 'new' | 'edit';
+  }) => {
+    if (!opts.videoUrl && !opts.uploadId) return;
+    if (opts.target === 'new') {
+      setIsTranscribingVideo(true);
+    } else {
+      setIsTranscribingEditVideo(true);
+    }
+
+    try {
+      const res = await CourseService.transcribeVideo({
+        videoUrl: opts.videoUrl,
+        uploadId: opts.uploadId,
+        title: opts.title || course.title,
+        description: opts.description,
+        moduleId: opts.moduleId,
+        courseId: course.id,
+      });
+      if (res?.notesMarkdown) {
+        if (opts.target === 'new') {
+          setLectureNotes(res.notesMarkdown);
+          setVttContent(res.vttContent || '');
+        } else {
+          setEditModuleLectureNotes(res.notesMarkdown);
+          setEditModuleVttContent(res.vttContent || '');
+        }
+        showToast(`Video transcribed into study notes (${res.wordCount || 0} words)!`);
+      }
+    } catch (err: any) {
+      console.warn('Video transcription warning:', err?.message || err);
+    } finally {
+      if (opts.target === 'new') {
+        setIsTranscribingVideo(false);
+      } else {
+        setIsTranscribingEditVideo(false);
+      }
+    }
+  };
+
   const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -216,11 +271,44 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
     try {
       const res = await CourseService.uploadMediaFile(file);
       setVideoUrl(res.url);
-      showToast(`Video "${file.name}" uploaded successfully!`);
+      showToast(`Video "${file.name}" uploaded! Transcribing lecture into notes...`);
+      await transcribeVideoToNotes({
+        videoUrl: res.url,
+        uploadId: res.id,
+        title: newModuleTitle.trim() || file.name.replace(/\.[^.]+$/, ''),
+        description: newModuleDesc.trim(),
+        target: 'new',
+      });
     } catch (err: any) {
       setUploadError(err?.message || 'Failed to upload video');
     } finally {
       setIsUploadingVideo(false);
+    }
+  };
+
+  const handleEditVideoUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    moduleId: string
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsTranscribingEditVideo(true);
+    try {
+      const res = await CourseService.uploadMediaFile(file);
+      setEditModuleVideoUrl(res.url);
+      showToast(`Video "${file.name}" uploaded! Transcribing lecture into notes...`);
+      await transcribeVideoToNotes({
+        videoUrl: res.url,
+        uploadId: res.id,
+        title: editModuleTitle.trim() || file.name.replace(/\.[^.]+$/, ''),
+        description: editModuleDesc.trim(),
+        moduleId,
+        target: 'edit',
+      });
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to upload video');
+      setIsTranscribingEditVideo(false);
     }
   };
 
@@ -266,6 +354,8 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
         videoUrl: videoUrl.trim() || null,
         documentUrl: documentUrl.trim() || null,
         documentName: documentName.trim() || null,
+        lectureNotes: lectureNotes.trim() || null,
+        vttContent: vttContent.trim() || null,
         isFinalModule,
       });
 
@@ -279,6 +369,8 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
       setVideoUrl('');
       setDocumentUrl('');
       setDocumentName('');
+      setLectureNotes('');
+      setVttContent('');
       setUploadError(null);
 
       let moduleCount: number | undefined;
@@ -480,6 +572,30 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
                   onChange={(e) => setVideoUrl(e.target.value)}
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none"
                 />
+                {videoUrl && (
+                  <button
+                    type="button"
+                    disabled={isTranscribingVideo}
+                    onClick={() =>
+                      transcribeVideoToNotes({
+                        videoUrl,
+                        title: newModuleTitle.trim() || course.title,
+                        description: newModuleDesc.trim(),
+                        target: 'new',
+                      })
+                    }
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    <Sparkles className={`w-3.5 h-3.5 ${isTranscribingVideo ? 'animate-spin' : ''}`} />
+                    <span>
+                      {isTranscribingVideo
+                        ? 'Transcribing Video into Notes...'
+                        : lectureNotes
+                        ? 'Re-transcribe Video to Notes'
+                        : 'Transcribe Video to Notes'}
+                    </span>
+                  </button>
+                )}
               </div>
 
               <div className="p-3.5 bg-white border border-slate-200 rounded-xl space-y-2">
@@ -521,6 +637,34 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
               </div>
             </div>
 
+            {/* Auto-Transcribed Lecture Notes Preview / Editor */}
+            {(isTranscribingVideo || lectureNotes || videoUrl) && (
+              <div className="p-3.5 bg-white border border-indigo-200/80 rounded-xl space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Transcribed Video Lecture Notes (Displayed in Student Notes Tab)</span>
+                  </span>
+                  {isTranscribingVideo && (
+                    <span className="text-[10px] font-mono text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full font-semibold">
+                      Transcribing audio...
+                    </span>
+                  )}
+                </div>
+                <textarea
+                  rows={5}
+                  placeholder={
+                    isTranscribingVideo
+                      ? 'Gemini AI is transcribing the video lecture into structured study notes...'
+                      : 'Auto-transcribed lecture notes will appear here after uploading a video (you can also edit them directly)...'
+                  }
+                  value={lectureNotes}
+                  onChange={(e) => setLectureNotes(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:border-slate-900 focus:outline-none bg-slate-50/50 leading-relaxed font-mono"
+                />
+              </div>
+            )}
+
             {/* Submit Buttons */}
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-blue-100">
               <button
@@ -533,7 +677,7 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
               </button>
               <button
                 type="submit"
-                disabled={isSavingModule || isUploadingVideo || isUploadingDoc}
+                disabled={isSavingModule || isUploadingVideo || isUploadingDoc || isTranscribingVideo}
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-black text-white text-xs font-semibold rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isSavingModule && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
@@ -632,6 +776,12 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-50 text-purple-700 border border-purple-100">
                               <FileText className="w-3 h-3 text-purple-600" />
                               <span>{mod.documentName || 'Word / PDF Handout'}</span>
+                            </span>
+                          )}
+                          {mod.lectureNotes && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
+                              <Sparkles className="w-3 h-3 text-indigo-600" />
+                              <span>Notes Transcribed</span>
                             </span>
                           )}
                         </div>
@@ -751,15 +901,49 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
                         />
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-600 mb-0.5">Video Lecture URL</label>
-                          <input
-                            type="text"
-                            placeholder="https://.../video.mp4"
-                            value={editModuleVideoUrl}
-                            onChange={(e) => setEditModuleVideoUrl(e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none"
-                          />
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-bold text-slate-600">Video Lecture URL or Upload</label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              placeholder="https://.../video.mp4"
+                              value={editModuleVideoUrl}
+                              onChange={(e) => setEditModuleVideoUrl(e.target.value)}
+                              className="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none"
+                            />
+                            <label className="cursor-pointer shrink-0">
+                              <span className="inline-block px-2.5 py-1.5 text-[11px] font-semibold bg-white border border-slate-300 hover:border-slate-500 rounded-lg text-slate-700">
+                                Upload Video
+                              </span>
+                              <input
+                                type="file"
+                                accept="video/mp4,video/webm,video/quicktime"
+                                onChange={(e) => handleEditVideoUpload(e, mod.id)}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                          {editModuleVideoUrl && (
+                            <button
+                              type="button"
+                              disabled={isTranscribingEditVideo}
+                              onClick={() =>
+                                transcribeVideoToNotes({
+                                  videoUrl: editModuleVideoUrl,
+                                  title: editModuleTitle.trim() || mod.title,
+                                  description: editModuleDesc.trim(),
+                                  moduleId: mod.id,
+                                  target: 'edit',
+                                })
+                              }
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+                            >
+                              <Sparkles className={`w-3 h-3 ${isTranscribingEditVideo ? 'animate-spin' : ''}`} />
+                              <span>
+                                {isTranscribingEditVideo ? 'Transcribing Video...' : 'Transcribe Video to Notes'}
+                              </span>
+                            </button>
+                          )}
                         </div>
                         <div>
                           <label className="block text-[11px] font-bold text-slate-600 mb-0.5">Reading / Document URL</label>
@@ -772,6 +956,20 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
                           />
                         </div>
                       </div>
+                      {(editModuleLectureNotes || isTranscribingEditVideo || editModuleVideoUrl) && (
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
+                            Transcribed Lecture Notes (Displayed to Students)
+                          </label>
+                          <textarea
+                            rows={4}
+                            value={editModuleLectureNotes}
+                            onChange={(e) => setEditModuleLectureNotes(e.target.value)}
+                            placeholder="Transcribed video lecture notes..."
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none leading-relaxed font-mono"
+                          />
+                        </div>
+                      )}
                       <div className="flex justify-end gap-2 pt-1">
                         <button
                           type="button"

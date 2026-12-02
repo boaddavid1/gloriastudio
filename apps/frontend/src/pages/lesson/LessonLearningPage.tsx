@@ -23,6 +23,8 @@ import {
   Bookmark,
   Layers,
   Terminal,
+  Copy,
+  Captions,
 } from 'lucide-react';
 import { LessonDetail, QuizDetail } from '@elearning/shared';
 import { LessonService } from '../../services/lessonService';
@@ -43,6 +45,97 @@ import {
   LESSON_4_2_QUIZ,
 } from '../../data/mockLessons';
 
+function renderInlineBold(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) =>
+    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+      <strong key={idx} className="font-bold text-slate-900">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      part
+    )
+  );
+}
+
+function renderStructuredNotes(markdown: string): React.ReactNode {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const blocks: React.ReactNode[] = [];
+  let listItems: string[] = [];
+  let listOrdered = false;
+
+  const flushList = (keyPrefix: string) => {
+    if (listItems.length === 0) return;
+    if (listOrdered) {
+      blocks.push(
+        <ol key={`${keyPrefix}-ol`} className="list-decimal pl-5 space-y-1.5 text-sm text-slate-700 leading-relaxed">
+          {listItems.map((item, idx) => (
+            <li key={idx}>{renderInlineBold(item)}</li>
+          ))}
+        </ol>
+      );
+    } else {
+      blocks.push(
+        <ul key={`${keyPrefix}-ul`} className="list-disc pl-5 space-y-1.5 text-sm text-slate-700 leading-relaxed">
+          {listItems.map((item, idx) => (
+            <li key={idx}>{renderInlineBold(item)}</li>
+          ))}
+        </ul>
+      );
+    }
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, index) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList(`b-${index}`);
+      return;
+    }
+
+    if (line.startsWith('### ')) {
+      flushList(`b-${index}`);
+      blocks.push(
+        <h3 key={`h3-${index}`} className="text-base font-bold text-slate-900 pt-2">
+          {line.slice(4)}
+        </h3>
+      );
+    } else if (line.startsWith('## ')) {
+      flushList(`b-${index}`);
+      blocks.push(
+        <h2 key={`h2-${index}`} className="text-lg font-extrabold text-slate-900 tracking-tight pt-2">
+          {line.slice(3)}
+        </h2>
+      );
+    } else if (line.startsWith('# ')) {
+      flushList(`b-${index}`);
+      blocks.push(
+        <h2 key={`h1-${index}`} className="text-xl font-extrabold text-slate-900 tracking-tight pt-1">
+          {line.slice(2)}
+        </h2>
+      );
+    } else if (/^[-*]\s+/.test(line)) {
+      if (listItems.length > 0 && listOrdered) flushList(`b-${index}`);
+      listOrdered = false;
+      listItems.push(line.replace(/^[-*]\s+/, ''));
+    } else if (/^\d+\.\s+/.test(line)) {
+      if (listItems.length > 0 && !listOrdered) flushList(`b-${index}`);
+      listOrdered = true;
+      listItems.push(line.replace(/^\d+\.\s+/, ''));
+    } else {
+      flushList(`b-${index}`);
+      blocks.push(
+        <p key={`p-${index}`} className="text-sm text-slate-700 leading-relaxed">
+          {renderInlineBold(line)}
+        </p>
+      );
+    }
+  });
+
+  flushList('end');
+  return blocks;
+}
+
 export const LessonLearningPage: React.FC = () => {
   const { courseId: paramCourseId, lessonId: paramLessonId } = useParams<{
     courseId?: string;
@@ -57,22 +150,25 @@ export const LessonLearningPage: React.FC = () => {
     return findLessonContext(targetId);
   }, [paramLessonId]);
 
-  const effectiveCourseId =
-    paramCourseId || resolvedContext?.course?.id || 'cloud-collaboration-systems';
   const effectiveLessonId = paramLessonId || 'les-4-2';
+  const initialCourseId = paramCourseId || resolvedContext?.course?.id || '';
 
+  const [activeCourseId, setActiveCourseId] = useState<string>(initialCourseId);
   const [lesson, setLesson] = useState<LessonDetail | null>(() =>
-    getMockLessonDetail(effectiveLessonId, effectiveCourseId)
+    resolvedContext || effectiveLessonId === 'les-4-2'
+      ? getMockLessonDetail(effectiveLessonId, initialCourseId || 'cloud-collaboration-systems')
+      : null
   );
   const [course, setCourse] = useState<Course | null>(() =>
-    resolvedContext?.course || getCourseById(effectiveCourseId)
+    resolvedContext?.course || (initialCourseId ? getCourseById(initialCourseId) : null)
   );
   const [, setCourseProgress] = useState<CourseProgressResponse | null>(null);
   const [quizDetail, setQuizDetail] = useState<QuizDetail | null>(() =>
     effectiveLessonId === 'les-4-2' ? LESSON_4_2_QUIZ : null
   );
 
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState<boolean>(() => !resolvedContext && effectiveLessonId !== 'les-4-2');
+  const [accessError, setAccessError] = useState<string | null>(null);
   const [isCompleting, setIsCompleting] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeTab, setActiveTab] = useState<'video' | 'notes' | 'lab' | 'quiz'>('video');
@@ -105,62 +201,153 @@ export const LessonLearningPage: React.FC = () => {
   // Load lesson & course context with full error-fallback tolerance
   useEffect(() => {
     let isMounted = true;
+    setAccessError(null);
+    if (!resolvedContext && effectiveLessonId !== 'les-4-2') {
+      setIsLoading(true);
+    }
 
     async function loadData() {
       try {
-        const [lessonRes, courseRes] = await Promise.allSettled([
-          LessonService.getLesson(effectiveCourseId, effectiveLessonId),
-          CourseService.getCourse(effectiveCourseId),
-        ]);
+        let fetchedLesson: LessonDetail | null = null;
+        let lessonError: any = null;
+
+        try {
+          fetchedLesson = initialCourseId
+            ? await LessonService.getLesson(initialCourseId, effectiveLessonId)
+            : await LessonService.getLessonById(effectiveLessonId);
+        } catch (err: any) {
+          lessonError = err;
+        }
 
         if (!isMounted) return;
 
-        if (lessonRes.status === 'fulfilled' && lessonRes.value) {
-          setLesson(lessonRes.value);
-          const code =
-            lessonRes.value.exercise?.initialJs || lessonRes.value.exercise?.initialHtml || '';
-          if (code) setActiveCodeSnippet(code);
-        } else {
-          // Graceful fallback to rich mock lesson
-          const fallbackLesson = getMockLessonDetail(effectiveLessonId, effectiveCourseId);
-          setLesson(fallbackLesson);
-          const code =
-            fallbackLesson.exercise?.initialJs || fallbackLesson.exercise?.initialHtml || '';
-          if (code) setActiveCodeSnippet(code);
+        if (lessonError?.status === 403) {
+          setAccessError(
+            lessonError.message || 'Please enroll in this course to access full lesson materials.'
+          );
+          if (initialCourseId) {
+            try {
+              const restrictedCourse = await CourseService.getCourse(initialCourseId);
+              if (isMounted) setCourse(restrictedCourse);
+            } catch {
+              // ignore
+            }
+          }
+          return;
         }
 
-        if (courseRes.status === 'fulfilled' && courseRes.value) {
-          setCourse(courseRes.value);
+        const resolvedCourseId =
+          fetchedLesson?.courseId || initialCourseId || 'cloud-collaboration-systems';
+        setActiveCourseId(resolvedCourseId);
+
+        let fetchedCourse: Course | null = null;
+        if (resolvedCourseId) {
+          try {
+            fetchedCourse = await CourseService.getCourse(resolvedCourseId);
+          } catch {
+            fetchedCourse = resolvedContext?.course || getCourseById(resolvedCourseId);
+          }
+        }
+
+        if (!isMounted) return;
+
+        if (fetchedCourse) {
+          setCourse(fetchedCourse);
+        }
+
+        if (fetchedLesson) {
+          setLesson(fetchedLesson);
+          const code =
+            fetchedLesson.exercise?.initialJs || fetchedLesson.exercise?.initialHtml || '';
+          if (code) setActiveCodeSnippet(code);
         } else {
-          setCourse(resolvedContext?.course || getCourseById(effectiveCourseId));
+          // Try constructing lesson detail from fetchedCourse modules if available
+          let courseModuleMatch: { mod: any; les: any; mIdx: number; lIdx: number } | null = null;
+          if (fetchedCourse?.modules) {
+            for (let mIdx = 0; mIdx < fetchedCourse.modules.length; mIdx++) {
+              const mod = fetchedCourse.modules[mIdx];
+              const lIdx = mod.lessons?.findIndex((l) => l.id === effectiveLessonId) ?? -1;
+              if (lIdx >= 0 && mod.lessons) {
+                courseModuleMatch = { mod, les: mod.lessons[lIdx], mIdx, lIdx };
+                break;
+              }
+            }
+          }
+
+          if (courseModuleMatch && fetchedCourse) {
+            const { mod, les, mIdx, lIdx } = courseModuleMatch;
+            const constructed: LessonDetail = {
+              id: les.id,
+              moduleId: mod.id || `mod-${mIdx + 1}`,
+              courseId: fetchedCourse.id,
+              courseTitle: fetchedCourse.title,
+              moduleTitle: mod.title,
+              lessonOrder: lIdx + 1,
+              title: les.title,
+              slug: les.id,
+              description: mod.description || fetchedCourse.tagline || '',
+              durationMinutes: les.durationMinutes || 15,
+              type: (les.type as any) || (mod.videoUrl ? 'video' : 'reading'),
+              videoUrl: mod.videoUrl || undefined,
+              documentUrl: mod.documentUrl || undefined,
+              documentName: mod.documentName || undefined,
+              labProject: mod.labProject || undefined,
+              content: mod.description || '',
+              isPublished: true,
+              isCompleted: false,
+              subtitles: [],
+              markers: [],
+            };
+            setLesson(constructed);
+          } else {
+            // Graceful fallback to safe mock lesson (never crashes even if MOCK_COURSES is empty)
+            const fallbackLesson = getMockLessonDetail(effectiveLessonId, resolvedCourseId);
+            setLesson(fallbackLesson);
+            const code =
+              fallbackLesson.exercise?.initialJs || fallbackLesson.exercise?.initialHtml || '';
+            if (code) setActiveCodeSnippet(code);
+          }
         }
 
         // Fetch course progress in non-blocking manner
-        try {
-          const prog = await ProgressService.getCourseProgress(effectiveCourseId);
-          if (isMounted && prog) {
-            setCourseProgress(prog);
-            if (prog.completedLessonIds) {
-              setCompletedLessonMap((prev) => {
-                const updated = { ...prev };
-                prog.completedLessonIds.forEach((id) => (updated[id] = true));
-                return updated;
-              });
+        if (resolvedCourseId) {
+          try {
+            const prog = await ProgressService.getCourseProgress(resolvedCourseId);
+            if (isMounted && prog) {
+              setCourseProgress(prog);
+              if (prog.completedLessonIds) {
+                setCompletedLessonMap((prev) => {
+                  const updated = { ...prev };
+                  prog.completedLessonIds.forEach((id) => (updated[id] = true));
+                  return updated;
+                });
+              }
             }
+          } catch {
+            // Local fallback progress is active
           }
-        } catch {
-          // Local fallback progress is active
         }
 
-        // Load quiz if applicable
+        // Load quiz if applicable (supports quiz id, module id, or lesson id)
         if (effectiveLessonId === 'les-4-2') {
           setQuizDetail(LESSON_4_2_QUIZ);
         } else {
+          const quizLookupKey =
+            fetchedLesson?.quiz?.id || fetchedLesson?.moduleId || effectiveLessonId;
           try {
-            const q = await QuizService.getQuiz(effectiveLessonId);
+            const q = await QuizService.getQuiz(quizLookupKey);
             if (isMounted) setQuizDetail(q);
           } catch {
-            setQuizDetail(null);
+            if (quizLookupKey !== effectiveLessonId) {
+              try {
+                const qFallback = await QuizService.getQuiz(effectiveLessonId);
+                if (isMounted) setQuizDetail(qFallback);
+              } catch {
+                if (isMounted) setQuizDetail(null);
+              }
+            } else if (isMounted) {
+              setQuizDetail(null);
+            }
           }
         }
       } catch (err: any) {
@@ -175,7 +362,7 @@ export const LessonLearningPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [effectiveCourseId, effectiveLessonId, resolvedContext]);
+  }, [initialCourseId, effectiveLessonId, resolvedContext]);
 
   // Handle Mark as Complete
   const handleToggleComplete = async () => {
@@ -192,7 +379,7 @@ export const LessonLearningPage: React.FC = () => {
 
       // Fire server update asynchronously if user is enrolled
       try {
-        await LessonService.markComplete(effectiveCourseId, effectiveLessonId);
+        await LessonService.markComplete(activeCourseId || 'default', effectiveLessonId);
       } catch {
         // Fallback local update
       }
@@ -249,9 +436,9 @@ export const LessonLearningPage: React.FC = () => {
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       setSidebarOpen(false);
     }
-    // Preserve routing convention: if in /courses/... navigate there, else /lesson/...
-    if (paramCourseId) {
-      navigate(`/courses/${paramCourseId}/learn/${targetLessonId}`);
+    const navCourseId = paramCourseId || activeCourseId;
+    if (navCourseId) {
+      navigate(`/courses/${navCourseId}/learn/${targetLessonId}`);
     } else {
       navigate(`/lesson/${targetLessonId}`);
     }
@@ -275,9 +462,38 @@ export const LessonLearningPage: React.FC = () => {
     );
   }
 
-  const courseTitle = course?.title || 'Course';
+  if (accessError) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 font-tight">
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="text-lg font-extrabold text-slate-900">Course Enrollment Required</h1>
+          <p className="text-xs text-slate-600 leading-relaxed">{accessError}</p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <Link
+              to={activeCourseId ? `/courses/${activeCourseId}` : '/courses'}
+              className="px-4 py-2 rounded-full bg-[#0d0d0d] text-[#d4fb52] text-xs font-bold hover:bg-black transition-colors"
+            >
+              {activeCourseId ? 'Go to Course & Enroll' : 'Browse Courses'}
+            </Link>
+            <Link
+              to="/courses"
+              className="px-4 py-2 rounded-full border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
+            >
+              All Courses
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const courseTitle = course?.title || lesson?.courseTitle || 'Course';
   const moduleTitle = lesson?.moduleTitle || 'Module';
   const lessonTitle = lesson?.title || 'Lesson';
+  const resolvedCourseLink = paramCourseId || activeCourseId ? `/courses/${paramCourseId || activeCourseId}` : '/courses';
 
   return (
     <div className="lesson-page min-h-screen bg-[#f8fafc] text-slate-900 selection:bg-[#d4fb52] selection:text-[#0d0d0d] font-tight flex flex-col">
@@ -298,7 +514,7 @@ export const LessonLearningPage: React.FC = () => {
         {/* Left: Brand & Breadcrumb */}
         <div className="flex items-center gap-3 md:gap-4 min-w-0">
           <Link
-            to={paramCourseId ? `/courses/${paramCourseId}` : `/courses`}
+            to={resolvedCourseLink}
             className="flex items-center gap-2 p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
             title="Back to Course Overview"
           >
@@ -321,7 +537,7 @@ export const LessonLearningPage: React.FC = () => {
           <div className="min-w-0 truncate">
             <div className="flex items-center gap-1.5 text-[11px] text-slate-500 truncate">
               <Link
-                to={paramCourseId ? `/courses/${paramCourseId}` : '/courses'}
+                to={resolvedCourseLink}
                 className="hover:text-slate-900 truncate"
               >
                 {courseTitle}
@@ -463,7 +679,7 @@ export const LessonLearningPage: React.FC = () => {
                   }`}
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  <span>Lesson Guide & Matrix</span>
+                  <span>Lecture Notes</span>
                 </button>
 
                 <button
@@ -517,16 +733,16 @@ export const LessonLearningPage: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="mono text-xs font-bold text-slate-500 uppercase">
-                        Module 4 · Lesson 2
+                        {moduleTitle} · Lesson {lesson?.lessonOrder || 1}
                       </span>
                       <span className="text-slate-300">|</span>
                       <span className="inline-flex items-center gap-1 text-xs text-slate-600">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        5 minutes duration
+                        {lesson?.durationMinutes || 5} minutes duration
                       </span>
                       <span className="text-slate-300">|</span>
                       <span className="text-xs text-slate-600">
-                        Instructor: <strong>Dr. K. Asante</strong>
+                        Instructor: <strong>{course?.instructorName || course?.instructor?.name || 'Course Faculty'}</strong>
                       </span>
                     </div>
 
@@ -559,71 +775,162 @@ export const LessonLearningPage: React.FC = () => {
                       'Master Role-Based Access Control (RBAC), permission inheritance, and the principle of least privilege across enterprise cloud workspaces and team directories.'}
                   </p>
 
-                  {/* 3 Core Architecture Takeaways Cards */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-slate-100">
-                    <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2">
-                      <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
-                        <Users className="w-4 h-4" />
+                  {lesson?.documentUrl && (
+                    <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                          <FileText className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 truncate">
+                            {lesson.documentName || 'Module Reading Material'}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            Attached Word / PDF study document for this module
+                          </div>
+                        </div>
                       </div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                        Role Grouping
-                      </h4>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        Assign privileges to roles (Viewer, Editor, Admin) rather than individual user accounts.
-                      </p>
+                      <a
+                        href={lesson.documentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 transition-colors"
+                      >
+                        Open Material
+                      </a>
                     </div>
+                  )}
 
-                    <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2">
-                      <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                        <ShieldCheck className="w-4 h-4" />
+                  {/* Transcribed Lecture Notes Preview when available */}
+                  {lesson?.content && effectiveLessonId !== 'les-4-2' ? (
+                    <div className="mt-2 p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <FileText className="w-4 h-4 text-indigo-600" />
+                          <span className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                            Video Lecture Notes &amp; Transcript
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('notes')}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                        >
+                          <span>Read Full Notes</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                        Least Privilege
-                      </h4>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        Grant the minimum necessary access required for a team member to fulfill their responsibilities.
-                      </p>
-                    </div>
-
-                    <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2">
-                      <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
-                        <Lock className="w-4 h-4" />
+                      <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                        {renderStructuredNotes(lesson.content)}
                       </div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                        Audit Deprovisioning
-                      </h4>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        Promptly revoke credentials when personnel transition roles to prevent latent data exposure.
-                      </p>
                     </div>
-                  </div>
+                  ) : (
+                    <>
+                      {/* 3 Core Architecture Takeaways Cards */}
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-slate-100">
+                        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2">
+                          <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
+                            <Users className="w-4 h-4" />
+                          </div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                            Role Grouping
+                          </h4>
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            Assign privileges to roles (Viewer, Editor, Admin) rather than individual user accounts.
+                          </p>
+                        </div>
 
-                  {/* Role Matrix Preview */}
-                  <div className="pt-2">
-                    <button
-                      onClick={() => setActiveTab('notes')}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600 hover:text-sky-800 transition-colors cursor-pointer"
-                    >
-                      <span>Explore Full Workspace Permissions Matrix & ISO 27001 Guide</span>
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
+                        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2">
+                          <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                            <ShieldCheck className="w-4 h-4" />
+                          </div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                            Least Privilege
+                          </h4>
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            Grant the minimum necessary access required for a team member to fulfill their responsibilities.
+                          </p>
+                        </div>
+
+                        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2">
+                          <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                            <Lock className="w-4 h-4" />
+                          </div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                            Audit Deprovisioning
+                          </h4>
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            Promptly revoke credentials when personnel transition roles to prevent latent data exposure.
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Role Matrix Preview */}
+                      <div className="pt-2">
+                        <button
+                          onClick={() => setActiveTab('notes')}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600 hover:text-sky-800 transition-colors cursor-pointer"
+                        >
+                          <span>Explore Full Workspace Permissions Matrix &amp; ISO 27001 Guide</span>
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             )}
 
-            {/* TAB 2: Comprehensive Lesson Notes & Role Matrix */}
+            {/* TAB 2: Comprehensive Lecture Notes & Transcript */}
             {activeTab === 'notes' && (
               <div className="bg-white border border-slate-200/80 rounded-2xl p-6 md:p-8 space-y-6 shadow-xs">
-                <div>
-                  <span className="mono text-xs font-bold text-slate-500 uppercase">
-                    Comprehensive Curriculum Notes
-                  </span>
-                  <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
-                    Roles, Permissions & Cloud Access Governance
-                  </h2>
+                <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
+                  <div>
+                    <span className="mono text-xs font-bold text-indigo-600 uppercase">
+                      {lesson?.content && effectiveLessonId !== 'les-4-2'
+                        ? 'Auto-Transcribed Video Lecture Notes'
+                        : 'Comprehensive Curriculum Notes'}
+                    </span>
+                    <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
+                      {effectiveLessonId === 'les-4-2'
+                        ? 'Roles, Permissions & Cloud Access Governance'
+                        : lessonTitle}
+                    </h2>
+                  </div>
+
+                  {lesson?.content && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(lesson.content || '');
+                        showToast('Lecture notes copied to clipboard');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy Notes</span>
+                    </button>
+                  )}
                 </div>
 
+                {lesson?.content && effectiveLessonId !== 'les-4-2' ? (
+                  <div className="space-y-4">
+                    {renderStructuredNotes(lesson.content)}
+
+                    {lesson.subtitles && lesson.subtitles.length > 0 && (
+                      <div className="mt-6 pt-5 border-t border-slate-200 space-y-2">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+                          <Captions className="w-4 h-4 text-sky-600" />
+                          <span>Timed WebVTT Captions ({lesson.subtitles[0].label})</span>
+                        </div>
+                        <pre className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600 overflow-x-auto max-h-64 whitespace-pre-wrap">
+                          {lesson.subtitles[0].vttContent}
+                        </pre>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <>
                 {/* Role Matrix Table */}
                 <div className="space-y-3">
                   <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
@@ -721,6 +1028,8 @@ export const LessonLearningPage: React.FC = () => {
                     </p>
                   </div>
                 </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -929,12 +1238,12 @@ export const LessonLearningPage: React.FC = () => {
       )}
       </div>
 
-      {/* Gloria AI Tutor Drawer */}
+      {/* Media Vanguard AI Tutor Drawer */}
       <StudentAiTutorDrawer
         isOpen={isTutorOpen}
         onClose={() => setIsTutorOpen(false)}
         context={{
-          courseId: effectiveCourseId,
+          courseId: activeCourseId || 'cloud-collaboration-systems',
           courseTitle,
           moduleId: lesson?.moduleId || 'mod-4',
           moduleTitle,
@@ -950,7 +1259,7 @@ export const LessonLearningPage: React.FC = () => {
       <LessonAiToolsModal
         isOpen={isAiToolsOpen}
         onClose={() => setIsAiToolsOpen(false)}
-        courseId={effectiveCourseId}
+        courseId={activeCourseId || 'cloud-collaboration-systems'}
         lessonId={effectiveLessonId}
         lessonTitle={lessonTitle}
         lessonContent={lesson?.content || lesson?.description || ''}

@@ -159,6 +159,35 @@ describe('Phase 4: E-Learning, Interactive Video, Code Playground & Progress API
       expect(res.body.data.exercise.title).toBe('Interactive Counter Sandbox');
     });
 
+    it('GET /api/v1/lessons/by-id/:lessonId resolves lesson without courseId in URL', async () => {
+      vi.spyOn(lessonService, 'getLessonDetailsById').mockResolvedValue({
+        id: 'rt34-mod-1-8725-lesson-1',
+        moduleId: 'rt34-mod-1-8725',
+        courseId: 'rt34',
+        courseTitle: 'Realtime Course 34',
+        moduleTitle: 'Module 1',
+        lessonOrder: 1,
+        title: 'Module 1 Lesson',
+        durationMinutes: 20,
+        type: 'video',
+        videoUrl: 'https://cdn.example.org/videos/mod1.mp4',
+        content: 'Module 1 overview',
+        isPublished: true,
+        isCompleted: false,
+        subtitles: [],
+        markers: [],
+      });
+
+      const res = await request(app)
+        .get('/api/v1/lessons/by-id/rt34-mod-1-8725-lesson-1')
+        .set('Authorization', `Bearer ${studentToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.courseId).toBe('rt34');
+      expect(res.body.data.id).toBe('rt34-mod-1-8725-lesson-1');
+    });
+
     it('POST /api/v1/lessons/:courseId/:lessonId/complete marks lesson complete and returns updated progress', async () => {
       vi.spyOn(lessonService, 'markLessonComplete').mockResolvedValue({
         courseId: 'course-swe-101',

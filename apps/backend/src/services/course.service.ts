@@ -9,6 +9,8 @@ import {
 } from '@elearning/shared';
 import { executePrepared, pool } from '../db/pool';
 import { AppError } from '../errors/app-error';
+import { videoTranscriptionService } from './transcription.service';
+import { generateWebVTTFromTranscript } from '../ai/vtt-helper';
 
 export interface CourseDbRow extends RowDataPacket {
   id: string;
@@ -270,7 +272,7 @@ export class CourseService {
     if (moduleIds.length > 0) {
       const placeholders = moduleIds.map(() => '?').join(',');
       const [lessonRows] = await pool.query<LessonDbRow[]>(
-        `SELECT id, module_id, lesson_order, title, slug, duration_minutes, type, description, is_published, video_url 
+        `SELECT id, module_id, lesson_order, title, slug, duration_minutes, type, description, is_published, video_url, content 
          FROM course_lessons 
          WHERE module_id IN (${placeholders}) 
          ORDER BY lesson_order ASC`,
@@ -409,6 +411,8 @@ export class CourseService {
       status: c.status,
       modules: modules.map((m) => {
         const modQuiz = quizzesByModule.get(m.id) || null;
+        const modLessons = lessonsByModule.get(m.id) || [];
+        const firstNote = modLessons.find((l: any) => Boolean(l.content))?.content || null;
         return {
           id: m.id,
           courseId: m.course_id,
@@ -420,10 +424,11 @@ export class CourseService {
           videoUrl: m.video_url || null,
           documentUrl: m.document_url || null,
           documentName: m.document_name || null,
+          lectureNotes: firstNote,
           isFinalModule: Boolean(m.is_final),
           quizId: m.quiz_id || (modQuiz ? modQuiz.id : null),
           quiz: modQuiz,
-          lessons: (lessonsByModule.get(m.id) || []).map((l) => ({
+          lessons: modLessons.map((l) => ({
             id: l.id,
             moduleId: l.module_id,
             lessonOrder: Number(l.lesson_order),
@@ -498,12 +503,33 @@ export class CourseService {
       ]
     );
 
-    // 5. Automatically create a companion lesson for this module
+    // 5. Resolve lecture notes & WebVTT subtitles if video lecture is provided
+    let resolvedLectureNotes: string | null = data.lectureNotes?.trim() || data.transcript?.trim() || null;
+    let resolvedVtt: string | null =
+      data.vttContent?.trim() ||
+      (data.transcript?.trim() ? generateWebVTTFromTranscript(data.transcript.trim()).vttContent : null);
+
+    if (data.videoUrl && !resolvedLectureNotes) {
+      try {
+        const transcribed = await videoTranscriptionService.transcribeVideo({
+          videoUrl: data.videoUrl,
+          title: data.title,
+          description: data.description,
+          courseId,
+        });
+        resolvedLectureNotes = transcribed.notesMarkdown;
+        resolvedVtt = resolvedVtt || transcribed.vttContent;
+      } catch (transErr) {
+        console.warn('[CourseService] Auto-transcription skipped:', (transErr as Error).message);
+      }
+    }
+
+    // 6. Automatically create a companion lesson for this module
     const lessonId = `${moduleId}-lesson-1`;
     await executePrepared(
       `INSERT INTO course_lessons (
-        id, module_id, lesson_order, title, slug, duration_minutes, type, description, video_url, is_published
-      ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, 1)`,
+        id, module_id, lesson_order, title, slug, duration_minutes, type, description, video_url, content, is_published
+      ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 1)`,
       [
         lessonId,
         moduleId,
@@ -513,10 +539,15 @@ export class CourseService {
         data.videoUrl ? 'video' : 'reading',
         data.description.trim(),
         data.videoUrl || null,
+        resolvedLectureNotes,
       ]
     );
 
-    // 6. Update course total_modules count
+    if (resolvedVtt) {
+      await videoTranscriptionService.upsertLessonSubtitles(lessonId, resolvedVtt);
+    }
+
+    // 7. Update course total_modules count
     await executePrepared(
       `UPDATE courses SET total_modules = (SELECT COUNT(id) FROM course_modules WHERE course_id = ?) WHERE id = ?`,
       [courseId, courseId]
@@ -694,6 +725,68 @@ export class CourseService {
       const sql = `UPDATE course_modules SET ${updates.join(', ')} WHERE id = ? AND course_id = ?`;
       params.push(moduleId, courseId);
       await executePrepared(sql, params);
+    }
+
+    // Sync companion lesson fields & transcribed notes
+    const lessonUpdates: string[] = [];
+    const lessonParams: unknown[] = [];
+
+    if (data.title !== undefined) { lessonUpdates.push('title = ?'); lessonParams.push(data.title); }
+    if (data.description !== undefined) { lessonUpdates.push('description = ?'); lessonParams.push(data.description); }
+    if (data.videoUrl !== undefined) {
+      lessonUpdates.push('video_url = ?');
+      lessonParams.push(data.videoUrl || null);
+      lessonUpdates.push('type = ?');
+      lessonParams.push(data.videoUrl ? 'video' : 'reading');
+    }
+
+    let updatedNotes: string | null | undefined =
+      data.lectureNotes !== undefined
+        ? data.lectureNotes || null
+        : data.transcript !== undefined
+        ? data.transcript || null
+        : undefined;
+    let updatedVtt: string | null | undefined =
+      data.vttContent !== undefined
+        ? data.vttContent || null
+        : data.transcript
+        ? generateWebVTTFromTranscript(data.transcript).vttContent
+        : undefined;
+
+    if (data.videoUrl && updatedNotes === undefined) {
+      try {
+        const transcribed = await videoTranscriptionService.transcribeVideo({
+          videoUrl: data.videoUrl,
+          title: data.title || 'Module Video Lecture',
+          description: data.description || '',
+          courseId,
+        });
+        updatedNotes = transcribed.notesMarkdown;
+        updatedVtt = updatedVtt || transcribed.vttContent;
+      } catch {
+        // Non-blocking
+      }
+    }
+
+    if (updatedNotes !== undefined) {
+      lessonUpdates.push('content = ?');
+      lessonParams.push(updatedNotes);
+    }
+
+    if (lessonUpdates.length > 0) {
+      const lessonSql = `UPDATE course_lessons SET ${lessonUpdates.join(', ')} WHERE module_id = ?`;
+      lessonParams.push(moduleId);
+      await executePrepared(lessonSql, lessonParams);
+    }
+
+    if (updatedVtt) {
+      const [lessonRows] = await executePrepared<RowDataPacket[]>(
+        `SELECT id FROM course_lessons WHERE module_id = ? ORDER BY lesson_order ASC LIMIT 1`,
+        [moduleId]
+      );
+      if (lessonRows.length > 0) {
+        await videoTranscriptionService.upsertLessonSubtitles(lessonRows[0].id, updatedVtt);
+      }
     }
 
     return this.getCourseById(courseId, userRole, userId);
