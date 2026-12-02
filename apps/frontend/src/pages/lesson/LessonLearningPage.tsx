@@ -16,7 +16,6 @@ import {
   Sparkles,
   BookOpen,
   ShieldCheck,
-  Users,
   Lock,
   Clock,
   Share2,
@@ -802,7 +801,7 @@ export const LessonLearningPage: React.FC = () => {
                   )}
 
                   {/* Transcribed Lecture Notes Preview when available */}
-                  {lesson?.content && effectiveLessonId !== 'les-4-2' ? (
+                  {lesson?.content && effectiveLessonId !== 'les-4-2' && (
                     <div className="mt-2 p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -824,58 +823,6 @@ export const LessonLearningPage: React.FC = () => {
                         {renderStructuredNotes(lesson.content)}
                       </div>
                     </div>
-                  ) : (
-                    <>
-                      {/* 3 Core Architecture Takeaways Cards */}
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-slate-100">
-                        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2">
-                          <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
-                            <Users className="w-4 h-4" />
-                          </div>
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                            Role Grouping
-                          </h4>
-                          <p className="text-xs text-slate-600 leading-relaxed">
-                            Assign privileges to roles (Viewer, Editor, Admin) rather than individual user accounts.
-                          </p>
-                        </div>
-
-                        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2">
-                          <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                            <ShieldCheck className="w-4 h-4" />
-                          </div>
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                            Least Privilege
-                          </h4>
-                          <p className="text-xs text-slate-600 leading-relaxed">
-                            Grant the minimum necessary access required for a team member to fulfill their responsibilities.
-                          </p>
-                        </div>
-
-                        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2">
-                          <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
-                            <Lock className="w-4 h-4" />
-                          </div>
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                            Audit Deprovisioning
-                          </h4>
-                          <p className="text-xs text-slate-600 leading-relaxed">
-                            Promptly revoke credentials when personnel transition roles to prevent latent data exposure.
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Role Matrix Preview */}
-                      <div className="pt-2">
-                        <button
-                          onClick={() => setActiveTab('notes')}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-600 hover:text-sky-800 transition-colors cursor-pointer"
-                        >
-                          <span>Explore Full Workspace Permissions Matrix &amp; ISO 27001 Guide</span>
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </>
                   )}
                 </div>
               </div>
