@@ -15,12 +15,10 @@ import {
   Award,
   Sparkles,
   BookOpen,
-  ShieldCheck,
   Lock,
   Clock,
   Share2,
   Bookmark,
-  Layers,
   Terminal,
   Copy,
   Captions,
@@ -834,14 +832,12 @@ export const LessonLearningPage: React.FC = () => {
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
                   <div>
                     <span className="mono text-xs font-bold text-indigo-600 uppercase">
-                      {lesson?.content && effectiveLessonId !== 'les-4-2'
+                      {lesson?.content
                         ? 'Auto-Transcribed Video Lecture Notes'
-                        : 'Comprehensive Curriculum Notes'}
+                        : 'Lecture Notes & Reading Material'}
                     </span>
                     <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
-                      {effectiveLessonId === 'les-4-2'
-                        ? 'Roles, Permissions & Cloud Access Governance'
-                        : lessonTitle}
+                      {lessonTitle}
                     </h2>
                   </div>
 
@@ -860,7 +856,7 @@ export const LessonLearningPage: React.FC = () => {
                   )}
                 </div>
 
-                {lesson?.content && effectiveLessonId !== 'les-4-2' ? (
+                {lesson?.content ? (
                   <div className="space-y-4">
                     {renderStructuredNotes(lesson.content)}
 
@@ -877,105 +873,48 @@ export const LessonLearningPage: React.FC = () => {
                     )}
                   </div>
                 ) : (
-                  <>
-                {/* Role Matrix Table */}
-                <div className="space-y-3">
-                  <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-sky-600" />
-                    <span>Cloud Workspace Role Hierarchy Matrix</span>
-                  </h3>
-                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="bg-slate-100/80 text-slate-700 font-semibold border-b border-slate-200">
-                          <th className="p-3">Workspace Role</th>
-                          <th className="p-3">Read / View</th>
-                          <th className="p-3">Create / Edit</th>
-                          <th className="p-3">Manage Members</th>
-                          <th className="p-3">Billing & Deletion</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        <tr className="hover:bg-slate-50/80 transition-colors">
-                          <td className="p-3 font-bold text-slate-900 flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-rose-500" />
-                            <span>Workspace Owner</span>
-                          </td>
-                          <td className="p-3 text-emerald-600 font-bold">✓ Full</td>
-                          <td className="p-3 text-emerald-600 font-bold">✓ Full</td>
-                          <td className="p-3 text-emerald-600 font-bold">✓ Full</td>
-                          <td className="p-3 text-emerald-600 font-bold">✓ Full Authority</td>
-                        </tr>
-                        <tr className="hover:bg-slate-50/80 transition-colors">
-                          <td className="p-3 font-bold text-slate-900 flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-violet-500" />
-                            <span>Workspace Admin</span>
-                          </td>
-                          <td className="p-3 text-emerald-600 font-bold">✓ Full</td>
-                          <td className="p-3 text-emerald-600 font-bold">✓ Full</td>
-                          <td className="p-3 text-emerald-600 font-bold">✓ Allowed</td>
-                          <td className="p-3 text-slate-400 font-medium">✗ Restricted</td>
-                        </tr>
-                        <tr className="hover:bg-slate-50/80 transition-colors bg-sky-50/30">
-                          <td className="p-3 font-bold text-slate-900 flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-sky-500" />
-                            <span>Contributor / Editor</span>
-                          </td>
-                          <td className="p-3 text-emerald-600 font-bold">✓ Full</td>
-                          <td className="p-3 text-emerald-600 font-bold">✓ Allowed</td>
-                          <td className="p-3 text-slate-400 font-medium">✗ Denied</td>
-                          <td className="p-3 text-slate-400 font-medium">✗ Denied</td>
-                        </tr>
-                        <tr className="hover:bg-slate-50/80 transition-colors">
-                          <td className="p-3 font-bold text-slate-900 flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                            <span>Viewer</span>
-                          </td>
-                          <td className="p-3 text-emerald-600 font-bold">✓ Read-Only</td>
-                          <td className="p-3 text-slate-400 font-medium">✗ Denied</td>
-                          <td className="p-3 text-slate-400 font-medium">✗ Denied</td>
-                          <td className="p-3 text-slate-400 font-medium">✗ Denied</td>
-                        </tr>
-                        <tr className="hover:bg-slate-50/80 transition-colors">
-                          <td className="p-3 font-bold text-slate-900 flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-slate-400" />
-                            <span>External Guest</span>
-                          </td>
-                          <td className="p-3 text-sky-700 font-semibold">Single Resource</td>
-                          <td className="p-3 text-slate-400 font-medium">✗ Restricted</td>
-                          <td className="p-3 text-slate-400 font-medium">✗ Denied</td>
-                          <td className="p-3 text-slate-400 font-medium">✗ Denied</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                  <div className="space-y-4">
+                    {lesson?.description ? (
+                      <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                        {lesson.description}
+                      </p>
+                    ) : (
+                      <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
+                        No reading notes or transcript have been added for this lesson yet.
+                      </div>
+                    )}
 
-                {/* Formatted Text Content */}
-                <div className="pt-4 border-t border-slate-200 text-sm text-slate-700 leading-relaxed space-y-4">
-                  <h3 className="text-base font-bold text-slate-900">
-                    Why RBAC Matters for Distributed Engineering Teams
-                  </h3>
-                  <p>
-                    In collaborative cloud environments, data leakage and accidental deletion
-                    frequently occur not from external attackers, but from over-privileged internal
-                    accounts. By assigning rights strictly to verified roles rather than directly to
-                    individuals, organizations avoid "privilege creep"—the gradual accumulation of
-                    unnecessary access rights as engineers transition across different teams.
-                  </p>
+                    {lesson?.documentUrl && (
+                      <div className="p-4 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <FileText className="w-4 h-4 text-purple-700 shrink-0" />
+                          <span className="text-xs font-semibold text-purple-950 truncate">
+                            {lesson.documentName || 'Course Reading Material (PDF / Document)'}
+                          </span>
+                        </div>
+                        <a
+                          href={lesson.documentUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shrink-0"
+                        >
+                          Open Document ↗
+                        </a>
+                      </div>
+                    )}
 
-                  <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-1">
-                    <span className="text-xs font-bold uppercase text-amber-800 flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-amber-700" />
-                      Security Compliance Standard
-                    </span>
-                    <p className="text-xs text-amber-900 leading-relaxed">
-                      ISO 27001 and SOC 2 require continuous quarterly access reviews. All dormant
-                      accounts inactive for more than 90 days must be automatically de-provisioned.
-                    </p>
+                    {lesson?.subtitles && lesson.subtitles.length > 0 && (
+                      <div className="mt-4 pt-4 border-t border-slate-200 space-y-2">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+                          <Captions className="w-4 h-4 text-sky-600" />
+                          <span>Timed WebVTT Captions ({lesson.subtitles[0].label})</span>
+                        </div>
+                        <pre className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600 overflow-x-auto max-h-64 whitespace-pre-wrap">
+                          {lesson.subtitles[0].vttContent}
+                        </pre>
+                      </div>
+                    )}
                   </div>
-                </div>
-                  </>
                 )}
               </div>
             )}
