@@ -33,7 +33,7 @@ interface CourseCurriculumModalProps {
     title: string;
     category?: string;
   };
-  onModulesUpdated?: () => void;
+  onModulesUpdated?: (moduleCount?: number) => void;
 }
 
 export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
@@ -44,7 +44,9 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
 }) => {
   const [modules, setModules] = useState<CourseModuleDetail[]>([]);
   const [isLoadingModules, setIsLoadingModules] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isAddingModule, setIsAddingModule] = useState(false);
+  const [isSavingModule, setIsSavingModule] = useState(false);
 
   // New module form state
   const [newModuleTitle, setNewModuleTitle] = useState('');
@@ -131,7 +133,7 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
     }
     setIsUpdatingModule(true);
     try {
-      await CourseService.updateModule(course.id, moduleId, {
+      const updated = await CourseService.updateModule(course.id, moduleId, {
         title: editModuleTitle.trim(),
         description: editModuleDesc.trim(),
         durationHours: Number(editModuleHours) || 6,
@@ -140,8 +142,8 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
       });
       showToast('Module updated successfully!');
       setEditingModuleId(null);
-      await loadCourseModules();
-      if (onModulesUpdated) onModulesUpdated();
+      const count = await loadCourseModules();
+      if (onModulesUpdated) onModulesUpdated(updated?.modules?.length ?? count);
     } catch (err: any) {
       showToast(err?.message || 'Failed to update module.');
     } finally {
@@ -157,8 +159,8 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
     try {
       await CourseService.deleteModule(course.id, moduleId);
       showToast(`Module "${moduleTitle}" deleted.`);
-      await loadCourseModules();
-      if (onModulesUpdated) onModulesUpdated();
+      const count = await loadCourseModules();
+      if (onModulesUpdated) onModulesUpdated(count);
     } catch (err: any) {
       showToast(err?.message || 'Failed to delete module.');
     } finally {
@@ -166,12 +168,16 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
     }
   };
 
-  const loadCourseModules = async () => {
+  const loadCourseModules = async (): Promise<number | undefined> => {
     setIsLoadingModules(true);
+    setLoadError(null);
     try {
       const freshCourse = await CourseService.getCourse(course.id);
-      if (freshCourse && freshCourse.modules) {
+      if (freshCourse && Array.isArray(freshCourse.modules)) {
         setModules(freshCourse.modules as any);
+        if (freshCourse.modules.length === 0) {
+          setIsAddingModule(true);
+        }
         // Pre-populate any existing quizzes
         const quizMap: Record<string, any> = {};
         for (const m of freshCourse.modules) {
@@ -180,9 +186,14 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
           }
         }
         setGeneratedQuizzes((prev) => ({ ...prev, ...quizMap }));
+        return freshCourse.modules.length;
       }
-    } catch {
-      // Offline fallback handling
+      setModules([]);
+      setIsAddingModule(true);
+      return 0;
+    } catch (err: any) {
+      setLoadError(err?.message || 'Unable to load course modules.');
+      return undefined;
     } finally {
       setIsLoadingModules(false);
     }
@@ -190,6 +201,11 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
 
   useEffect(() => {
     if (isOpen && course.id) {
+      setModules([]);
+      setEditingModuleId(null);
+      setIsAddingModule(false);
+      setUploadError(null);
+      setLoadError(null);
       loadCourseModules();
     }
   }, [isOpen, course.id]);
@@ -231,15 +247,23 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
 
   const handleCreateModule = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newModuleTitle.trim() || !newModuleDesc.trim()) {
-      setUploadError('Please provide module title and description.');
+    const trimmedTitle = newModuleTitle.trim();
+    const trimmedDesc = newModuleDesc.trim();
+    if (trimmedTitle.length < 2) {
+      setUploadError('Module title must be at least 2 characters.');
+      return;
+    }
+    if (trimmedDesc.length < 5) {
+      setUploadError('Module overview must be at least 5 characters.');
       return;
     }
 
+    setIsSavingModule(true);
+    setUploadError(null);
     try {
-      await CourseService.addModule(course.id, {
-        title: newModuleTitle.trim(),
-        description: newModuleDesc.trim(),
+      const updatedCourse = await CourseService.addModule(course.id, {
+        title: trimmedTitle,
+        description: trimmedDesc,
         durationHours: Number(newModuleHours) || 6,
         labProject: newModuleLab.trim() || undefined,
         videoUrl: videoUrl.trim() || null,
@@ -248,7 +272,7 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
         isFinalModule,
       });
 
-      showToast(`Module "${newModuleTitle}" added to syllabus!`);
+      showToast(`Module "${trimmedTitle}" added to syllabus!`);
       setIsAddingModule(false);
       // Reset form
       setNewModuleTitle('');
@@ -261,10 +285,18 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
       setDocumentName('');
       setUploadError(null);
 
-      await loadCourseModules();
-      if (onModulesUpdated) onModulesUpdated();
+      let moduleCount: number | undefined;
+      if (updatedCourse && Array.isArray(updatedCourse.modules)) {
+        setModules(updatedCourse.modules as any);
+        moduleCount = updatedCourse.modules.length;
+      } else {
+        moduleCount = await loadCourseModules();
+      }
+      if (onModulesUpdated) onModulesUpdated(moduleCount);
     } catch (err: any) {
       setUploadError(err?.message || 'Failed to save module.');
+    } finally {
+      setIsSavingModule(false);
     }
   };
 
@@ -506,6 +538,13 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
                       />
                     </label>
                   </div>
+                  <input
+                    type="text"
+                    placeholder="Or paste document URL (e.g. https://.../notes.pdf)"
+                    value={documentUrl}
+                    onChange={(e) => setDocumentUrl(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none"
+                  />
                   {documentName && (
                     <div className="text-[11px] font-mono text-purple-700 bg-purple-50 px-2 py-1 rounded truncate">
                       Attached: {documentName}
@@ -518,17 +557,19 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-blue-100">
                 <button
                   type="button"
+                  disabled={isSavingModule}
                   onClick={() => setIsAddingModule(false)}
-                  className="px-3.5 py-2 text-xs font-medium text-slate-600 hover:text-slate-800"
+                  className="px-3.5 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={isUploadingVideo || isUploadingDoc}
-                  className="px-4 py-2 bg-slate-900 hover:bg-black text-white text-xs font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
+                  disabled={isSavingModule || isUploadingVideo || isUploadingDoc}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-black text-white text-xs font-semibold rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  Save Module to Course
+                  {isSavingModule && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSavingModule ? 'Saving Module...' : 'Save Module to Course'}</span>
                 </button>
               </div>
             </form>
@@ -543,16 +584,38 @@ export const CourseCurriculumModal: React.FC<CourseCurriculumModalProps> = ({
               </span>
             </div>
 
-            {isLoadingModules ? (
+            {loadError ? (
+              <div className="p-6 text-center bg-rose-50 rounded-2xl border border-rose-200 text-xs text-rose-800 space-y-2">
+                <AlertCircle className="w-6 h-6 text-rose-600 mx-auto" />
+                <p className="font-semibold">{loadError}</p>
+                <button
+                  type="button"
+                  onClick={() => loadCourseModules()}
+                  className="px-3.5 py-1.5 bg-white border border-rose-200 rounded-lg font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                >
+                  Retry Loading Modules
+                </button>
+              </div>
+            ) : isLoadingModules ? (
               <div className="p-8 text-center text-xs text-slate-500 space-y-2">
                 <div className="w-6 h-6 border-2 border-slate-300 border-t-slate-800 rounded-full animate-spin mx-auto" />
                 <p>Loading course modules...</p>
               </div>
             ) : modules.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-500">
-                <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+              <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-500 space-y-2">
+                <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-1" />
                 <p className="font-semibold text-slate-700">No syllabus modules added yet.</p>
-                <p className="mt-1">Click "Add Module" above to add lectures, videos, and AI quizzes.</p>
+                <p>Add lectures, reading materials, and AI quizzes using the form above.</p>
+                {!isAddingModule && (
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingModule(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 mt-1 bg-slate-900 hover:bg-black text-white text-xs font-semibold rounded-xl cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add First Module</span>
+                  </button>
+                )}
               </div>
             ) : (
               modules.map((mod, idx) => {

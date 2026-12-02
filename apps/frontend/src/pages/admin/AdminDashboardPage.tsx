@@ -41,6 +41,7 @@ import { NotificationDropdown } from '../../components/notifications/Notificatio
 import { Modal } from '../../components/ui/Modal';
 import { analyticsService } from '../../services/analyticsService';
 import { SuperAdminSystemStatus } from '../../components/admin/SuperAdminSystemStatus';
+import { CourseCurriculumModal } from '../../components/instructor/CourseCurriculumModal';
 import {
   AdminApiService,
   AdminStats,
@@ -179,6 +180,12 @@ export const AdminDashboardPage: React.FC = () => {
 
   const [createCourseModal, setCreateCourseModal] = useState(false);
   const [editingAdminCourseId, setEditingAdminCourseId] = useState<string | null>(null);
+  const [curriculumModalCourse, setCurriculumModalCourse] = useState<{
+    id: string;
+    code: string;
+    title: string;
+    category?: string;
+  } | null>(null);
   const [isAdminUploadingImage, setIsAdminUploadingImage] = useState(false);
   const [isCreatingCourse, setIsCreatingCourse] = useState(false);
   const [courseCreateError, setCourseCreateError] = useState<string | null>(null);
@@ -491,8 +498,14 @@ export const AdminDashboardPage: React.FC = () => {
         };
         setCoursesList((prev) => [normalizedCreated, ...prev]);
         showToast(
-          `Course "${normalizedCreated.title}" successfully ${normalizedCreated.status === 'published' ? 'published' : 'saved as draft'}`
+          `Course "${normalizedCreated.title}" created! Add syllabus modules below.`
         );
+        setCurriculumModalCourse({
+          id: normalizedCreated.id,
+          code: normalizedCreated.code,
+          title: normalizedCreated.title,
+          category: normalizedCreated.category,
+        });
       }
 
       setCreateCourseModal(false);
@@ -1981,6 +1994,22 @@ export const AdminDashboardPage: React.FC = () => {
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
+                                onClick={() =>
+                                  setCurriculumModalCourse({
+                                    id: c.id,
+                                    code: c.code,
+                                    title: c.title,
+                                    category: c.category,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 text-[10px] bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-md font-semibold cursor-pointer"
+                                title="Add or manage syllabus modules, videos, documents & quizzes"
+                              >
+                                <Layers className="w-3 h-3" />
+                                <span>Modules</span>
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => openEditCourseModal(c)}
                                 className="inline-flex items-center gap-1 text-[10px] bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-md font-semibold cursor-pointer"
                                 title="Edit course details and banner image"
@@ -2892,24 +2921,48 @@ export const AdminDashboardPage: React.FC = () => {
               )}
             </div>
 
-            <div className="pt-3 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setCreateCourseModal(false);
-                  setCourseCreateError(null);
-                }}
-                className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isCreatingCourse || isAdminUploadingImage}
-                className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm cursor-pointer disabled:opacity-50"
-              >
-                {isCreatingCourse ? 'Saving Course...' : 'Save Course'}
-              </button>
+            <div className="pt-3 flex items-center justify-between gap-2">
+              <div>
+                {editingAdminCourseId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetId = editingAdminCourseId;
+                      setCreateCourseModal(false);
+                      setCourseCreateError(null);
+                      setCurriculumModalCourse({
+                        id: targetId,
+                        code: newCourseData.code || 'CRS',
+                        title: newCourseData.title || 'Course',
+                        category: newCourseData.category,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-full font-semibold cursor-pointer"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Manage Modules</span>
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateCourseModal(false);
+                    setCourseCreateError(null);
+                  }}
+                  className="px-4 py-2 border border-slate-200 rounded-full font-semibold text-slate-600 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreatingCourse || isAdminUploadingImage}
+                  className="px-5 py-2 bg-slate-900 text-studio-lime rounded-full font-bold shadow-sm cursor-pointer disabled:opacity-50"
+                >
+                  {isCreatingCourse ? 'Saving Course...' : 'Save Course'}
+                </button>
+              </div>
             </div>
           </form>
         </Modal>
@@ -3449,6 +3502,30 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Course Syllabus & Modules Authoring Modal */}
+      {curriculumModalCourse && (
+        <CourseCurriculumModal
+          isOpen={Boolean(curriculumModalCourse)}
+          onClose={() => setCurriculumModalCourse(null)}
+          course={curriculumModalCourse}
+          onModulesUpdated={(moduleCount) => {
+            if (typeof moduleCount === 'number') {
+              setCoursesList((prev) =>
+                prev.map((c) =>
+                  c.id === curriculumModalCourse.id ? { ...c, totalModules: moduleCount } : c
+                )
+              );
+            }
+            AdminApiService.getCourses({ limit: 50 })
+              .then((res) => {
+                const updated = Array.isArray(res) ? res : res?.courses || [];
+                if (updated.length > 0) setCoursesList(updated);
+              })
+              .catch(() => {});
+          }}
+        />
       )}
     </div>
   );
