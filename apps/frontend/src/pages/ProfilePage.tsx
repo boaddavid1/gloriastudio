@@ -141,14 +141,9 @@ export const ProfilePage: React.FC = () => {
           }
 
           if (coursesRes.status === 'fulfilled' && coursesRes.value && coursesRes.value.courses) {
-            const list = coursesRes.value.courses.filter((c: any) => {
-              const matchesId = user?.id && (c.instructorId === user.id || c.instructor_id === user.id);
-              const matchesName =
-                user?.fullName &&
-                ((c.instructor?.name && c.instructor.name.toLowerCase() === user.fullName.toLowerCase()) ||
-                  (c.instructorName && c.instructorName.toLowerCase() === user.fullName.toLowerCase()));
-              return matchesId || matchesName;
-            });
+            const list = coursesRes.value.courses.filter(
+              (c: any) => Boolean(user?.id) && (c.instructorId === user.id || c.instructor_id === user.id)
+            );
             for (const c of list) {
               if (!map.has(c.id)) {
                 map.set(c.id, {

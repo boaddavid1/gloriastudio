@@ -96,13 +96,32 @@ export class CourseService {
     const conditions: string[] = [];
     const params: (string | number)[] = [];
 
-    // Fetch all active courses added by instructors across the platform (draft & published).
-    // If a specific status is provided in filter (e.g. 'published' or 'draft'), apply that filter.
-    if (filter.status && (filter.status as string) !== 'all') {
-      conditions.push('status = ?');
-      params.push(filter.status);
+    // Role-based course visibility:
+    // - Instructors strictly see ONLY courses they own (instructor_id = userId)
+    // - Super Admins and Admins see all non-archived courses (draft & published)
+    // - Students and unauthenticated visitors see published courses only
+    if (userRole === UserRole.INSTRUCTOR) {
+      if (userId) {
+        conditions.push('instructor_id = ?');
+        params.push(userId);
+      } else {
+        conditions.push('1 = 0');
+      }
+      if (filter.status && (filter.status as string) !== 'all') {
+        conditions.push('status = ?');
+        params.push(filter.status);
+      } else {
+        conditions.push("status != 'archived'");
+      }
+    } else if (userRole === UserRole.ADMIN || userRole === UserRole.SUPER_ADMIN) {
+      if (filter.status && (filter.status as string) !== 'all') {
+        conditions.push('status = ?');
+        params.push(filter.status);
+      } else {
+        conditions.push("status != 'archived'");
+      }
     } else {
-      conditions.push("status != 'archived'");
+      conditions.push("status = 'published'");
     }
 
     // Filter by category
@@ -213,10 +232,27 @@ export class CourseService {
 
     const c = courses[0];
 
-    // Privacy verification: If archived, restrict to administrators
+    // Privacy & ownership verification:
+    // - Instructors cannot view courses authored by other instructors
+    if (userRole === UserRole.INSTRUCTOR && c.instructor_id !== userId) {
+      throw AppError.forbidden('You are only authorized to view and manage your own courses.');
+    }
+
+    // - If archived, restrict to administrators
     if (c.status === 'archived') {
       if (userRole !== UserRole.ADMIN && userRole !== UserRole.SUPER_ADMIN) {
         throw AppError.notFound(`Course '${courseIdentifier}' has been archived.`);
+      }
+    }
+
+    // - If draft, restrict to course owner or administrators
+    if (c.status === 'draft') {
+      const canViewDraft =
+        userRole === UserRole.ADMIN ||
+        userRole === UserRole.SUPER_ADMIN ||
+        (userRole === UserRole.INSTRUCTOR && c.instructor_id === userId);
+      if (!canViewDraft) {
+        throw AppError.notFound(`Course '${courseIdentifier}' is not currently published.`);
       }
     }
 
@@ -329,7 +365,10 @@ export class CourseService {
     }
 
     // Filter unpublished lessons for students & visitors
-    const isOwnerOrAdmin = userRole === UserRole.ADMIN || (userRole === UserRole.INSTRUCTOR && c.instructor_id === userId);
+    const isOwnerOrAdmin =
+      userRole === UserRole.ADMIN ||
+      userRole === UserRole.SUPER_ADMIN ||
+      (userRole === UserRole.INSTRUCTOR && c.instructor_id === userId);
     const visibleLessons = isOwnerOrAdmin ? lessons : lessons.filter((l) => Boolean(l.is_published));
 
     const lessonsByModule = new Map<string, typeof lessons>();

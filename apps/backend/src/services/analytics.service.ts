@@ -191,13 +191,13 @@ export class AnalyticsService {
    * STRICT SECURITY: Instructors can ONLY view statistics for courses they author!
    */
   public async getInstructorAnalytics(instructorId: number): Promise<InstructorAnalytics> {
-    // 1. Fetch courses authored by this instructor (by instructor_id or instructor_name)
+    // 1. Fetch courses authored strictly by this instructor
     const [courses] = await executePrepared<RowDataPacket[]>(
       `SELECT id, code, title, slug, status, enrolled_count, category, level, total_modules, duration_hours, created_at, updated_at
        FROM courses
-       WHERE instructor_id = ? OR LOWER(instructor_name) = (SELECT LOWER(full_name) FROM users WHERE id = ?)
+       WHERE instructor_id = ?
        ORDER BY created_at DESC`,
-      [instructorId, instructorId]
+      [instructorId]
     );
 
     const coursesOwnedCount = courses.length;

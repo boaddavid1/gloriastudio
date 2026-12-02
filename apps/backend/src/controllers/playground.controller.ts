@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { executePrepared, pool } from '../db/pool';
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
-import { SaveExerciseSubmissionSchema } from '@elearning/shared';
+import { SaveExerciseSubmissionSchema, UserRole } from '@elearning/shared';
 import { AppError } from '../errors/app-error';
 import { notificationService } from '../services/notification.service';
 
@@ -142,11 +142,22 @@ export class PlaygroundController {
         conditions.push('es.grade IS NOT NULL');
       }
 
+      if (req.user.role === UserRole.INSTRUCTOR) {
+        conditions.push('c.instructor_id = ?');
+        queryParams.push(req.user.id);
+      }
+
       const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+      const courseScopeJoins = `
+         JOIN code_exercises ce ON es.exercise_id = ce.id
+         LEFT JOIN course_lessons cl ON ce.lesson_id = cl.id
+         LEFT JOIN course_modules cm ON cl.module_id = cm.id
+         LEFT JOIN courses c ON cm.course_id = c.id
+      `;
 
       // Count total
       const [countRows] = await pool.query<RowDataPacket[]>(
-        `SELECT COUNT(*) as total FROM exercise_submissions es ${whereClause}`,
+        `SELECT COUNT(*) as total FROM exercise_submissions es ${courseScopeJoins} ${whereClause}`,
         queryParams
       );
       const total = Number(countRows[0]?.total || 0);
@@ -161,7 +172,7 @@ export class PlaygroundController {
                 es.status, es.grade, es.feedback, es.created_at as createdAt, es.graded_at as gradedAt
          FROM exercise_submissions es
          JOIN users u ON es.user_id = u.id
-         JOIN code_exercises ce ON es.exercise_id = ce.id
+         ${courseScopeJoins}
          ${whereClause}
          ORDER BY es.id DESC
          LIMIT ? OFFSET ?`,
@@ -205,11 +216,14 @@ export class PlaygroundController {
         throw AppError.badRequest('Grade must be an integer between 0 and 100');
       }
 
-      // Check submission existence
+      // Check submission existence and ownership
       const [existing] = await pool.query<RowDataPacket[]>(
-        `SELECT es.id, es.user_id, ce.title, ce.lesson_id
+        `SELECT es.id, es.user_id, ce.title, ce.lesson_id, c.instructor_id
          FROM exercise_submissions es
          JOIN code_exercises ce ON es.exercise_id = ce.id
+         LEFT JOIN course_lessons cl ON ce.lesson_id = cl.id
+         LEFT JOIN course_modules cm ON cl.module_id = cm.id
+         LEFT JOIN courses c ON cm.course_id = c.id
          WHERE es.id = ?`,
         [submissionId]
       );
@@ -219,6 +233,9 @@ export class PlaygroundController {
       }
 
       const sub = existing[0];
+      if (req.user.role === UserRole.INSTRUCTOR && sub.instructor_id !== req.user.id) {
+        throw AppError.forbidden('You are only authorized to grade submissions for your own courses.');
+      }
 
       // Update record
       await pool.execute(

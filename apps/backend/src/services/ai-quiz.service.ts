@@ -2,7 +2,7 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { executePrepared } from '../db/pool';
 import { AppError } from '../errors/app-error';
 import { AiProviderFactory } from '../ai/provider.factory';
-import { QuizDetail, QuizQuestion, QuizOption } from '@elearning/shared';
+import { QuizDetail, QuizQuestion, QuizOption, UserRole } from '@elearning/shared';
 
 interface GeneratedOption {
   optionText: string;
@@ -38,17 +38,27 @@ export class AiQuizService {
       isFinalModule?: boolean;
       questionCount?: number;
       instructorId?: number;
+      userRole?: UserRole;
     }
   ): Promise<QuizDetail> {
     // 1. Fetch course details
     const [courseRows] = await executePrepared<RowDataPacket[]>(
-      `SELECT id, code, title, category, level, overview, learning_outcomes FROM courses WHERE id = ? LIMIT 1`,
+      `SELECT id, code, title, category, level, overview, learning_outcomes, instructor_id FROM courses WHERE id = ? LIMIT 1`,
       [courseId]
     );
     if (courseRows.length === 0) {
       throw AppError.notFound(`Course '${courseId}' not found`);
     }
     const course = courseRows[0];
+
+    if (
+      options?.userRole !== UserRole.ADMIN &&
+      options?.userRole !== UserRole.SUPER_ADMIN &&
+      options?.instructorId &&
+      course.instructor_id !== options.instructorId
+    ) {
+      throw AppError.forbidden('You are only authorized to generate assessments for your own courses.');
+    }
 
     // 2. Fetch module details
     const [moduleRows] = await executePrepared<RowDataPacket[]>(

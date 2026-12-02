@@ -141,6 +141,7 @@ export class CourseController {
         isFinalModule: validated.isFinalModule,
         questionCount: validated.questionCount,
         instructorId: req.user.id,
+        userRole: req.user.role,
       });
 
       res.status(201).json({

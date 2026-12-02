@@ -9,6 +9,7 @@ import { StudentAiTutorDrawer } from '../components/ai/StudentAiTutorDrawer';
 import { StudioSkeleton, StudioBarLoader } from '../components/ui/StudioLoaders';
 import { PublicCourseExplorer } from '../components/courses/PublicCourseExplorer';
 import { NotificationDropdown } from '../components/notifications/NotificationDropdown';
+import { UserRole } from '@elearning/shared';
 import { MainNavbar } from '../components/layout/MainNavbar';
 import { MainFooter } from '../components/layout/MainFooter';
 import { MobileBottomNav } from '../components/layout/MobileBottomNav';
@@ -32,7 +33,8 @@ export const CoursesPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<'All' | CourseCategory>('All');
   const [selectedLevel, setSelectedLevel] = useState<'All' | CourseLevel>('All');
   const [categoryList, setCategoryList] = useState<string[]>(CATEGORIES);
-  const [courses, setCourses] = useState<Course[]>(() => queryCourses({}));
+  const isInstructorUser = isAuthenticated && user?.role === UserRole.INSTRUCTOR;
+  const [courses, setCourses] = useState<Course[]>(() => (isInstructorUser ? [] : queryCourses({})));
   const [enrolledOnly, setEnrolledOnly] = useState(false);
   const [sortBy, setSortBy] = useState<'pop' | 'new' | 'short' | 'rate'>('pop');
   const [isLoading, setIsLoading] = useState(false);
@@ -68,7 +70,17 @@ export const CoursesPage: React.FC = () => {
     })
       .then((res) => {
         if (isMounted) {
-          setCourses(res.courses);
+          if (isInstructorUser && res.source === 'fallback_fixture') {
+            setCourses([]);
+          } else if (isInstructorUser && user?.id) {
+            setCourses(
+              res.courses.filter(
+                (c: any) => c.instructorId === undefined || c.instructorId === user.id || c.instructor_id === user.id
+              )
+            );
+          } else {
+            setCourses(res.courses);
+          }
         }
       })
       .catch((err) => {

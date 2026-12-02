@@ -302,14 +302,9 @@ export const InstructorDashboardPage: React.FC = () => {
       // Merge with live course catalog for any courses created by this instructor
       if (allCoursesRes.status === 'fulfilled' && allCoursesRes.value && allCoursesRes.value.courses) {
         const platformCourses = allCoursesRes.value.courses;
-        const myCourses = platformCourses.filter((c: any) => {
-          const matchesId = user?.id && (c.instructorId === user.id || c.instructor_id === user.id);
-          const matchesName =
-            user?.fullName &&
-            ((c.instructor?.name && c.instructor.name.toLowerCase() === user.fullName.toLowerCase()) ||
-              (c.instructorName && c.instructorName.toLowerCase() === user.fullName.toLowerCase()));
-          return matchesId || matchesName;
-        });
+        const myCourses = platformCourses.filter(
+          (c: any) => Boolean(user?.id) && (c.instructorId === user.id || c.instructor_id === user.id)
+        );
 
         for (const c of myCourses) {
           const existing = combinedCoursesMap.get(c.id);
