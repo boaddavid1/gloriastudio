@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Users,
@@ -16,10 +16,8 @@ import {
   Trash2,
   CheckCircle2,
   ChevronDown,
-  LogOut,
   ExternalLink,
   ChevronRight,
-  Menu,
   X,
   User,
   GraduationCap,
@@ -30,17 +28,16 @@ import {
   ArrowRight,
   Upload,
   Image as ImageIcon,
-  Activity,
   Pencil,
 } from 'lucide-react';
 import { CourseService } from '../../services/courseService';
 import { useAuth } from '../../context/AuthContext';
 import { UserRole, AdminAnalytics } from '@elearning/shared';
 import type { AccountStatus } from '@elearning/shared';
-import { NotificationDropdown } from '../../components/notifications/NotificationDropdown';
 import { Modal } from '../../components/ui/Modal';
 import { analyticsService } from '../../services/analyticsService';
 import { SuperAdminSystemStatus } from '../../components/admin/SuperAdminSystemStatus';
+import { AdminPortalShell, AdminTab } from '../../components/admin/AdminPortalShell';
 import {
   AdminApiService,
   AdminStats,
@@ -52,23 +49,8 @@ import {
   AdminAuditLogItem,
 } from '../../services/adminService';
 
-type AdminTab =
-  | 'overview'
-  | 'users'
-  | 'courses'
-  | 'lessons'
-  | 'coding-labs'
-  | 'assessments'
-  | 'enrollments'
-  | 'analytics'
-  | 'announcements'
-  | 'certificates'
-  | 'audit-logs'
-  | 'settings'
-  | 'system-status';
-
 export const AdminDashboardPage: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN || user?.email === 'dwamena@admin.com';
@@ -112,15 +94,10 @@ export const AdminDashboardPage: React.FC = () => {
       setActiveTabState(t);
     }
   }, [searchParams, isSuperAdmin]);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [dateRange, setDateRange] = useState<'7d' | '30d' | '90d' | 'all'>('30d');
   const [isLoading, setIsLoading] = useState(false);
   const [isUsingFallbackData, setIsUsingFallbackData] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  // User Profile Dropdown
-  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-  const profileMenuRef = useRef<HTMLDivElement>(null);
 
   // Global Quick Actions Modal
   const [isQuickActionModalOpen, setIsQuickActionModalOpen] = useState(false);
@@ -228,17 +205,6 @@ export const AdminDashboardPage: React.FC = () => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3200);
   };
-
-  // Close profile dropdown on outside click
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
-        setIsProfileMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   // Quick Actions modal keyboard listener & scroll lock
   useEffect(() => {
@@ -848,476 +814,59 @@ export const AdminDashboardPage: React.FC = () => {
     );
   }, [quickActionSearch]);
 
-  // Admin user initials
-  const adminName = user?.fullName || 'Super Admin';
-  const adminInitials = adminName
-    .split(' ')
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
-
   return (
-    <div
-      className="dash-app font-tight bg-[#f8fafc] text-slate-900 min-h-screen flex selection:bg-studio-lime selection:text-studio-ink"
-      aria-busy={isLoading}
-    >
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 animate-bounce">
-          <CheckCircle2 className="w-4 h-4 text-studio-lime" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
-      {/* Mobile Drawer Backdrop */}
-      {mobileNavOpen && (
-        <div
-          className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 md:hidden"
-          onClick={() => setMobileNavOpen(false)}
-        />
-      )}
-
-      {/* Left Navigation Sidebar */}
-      <nav
-        className={`dash-nav flex flex-col justify-between transition-transform duration-200 ease-in-out md:translate-x-0 md:sticky md:top-3 md:h-[calc(100vh-24px)] overflow-y-auto ${
-          mobileNavOpen ? 'translate-x-0 z-50 fixed inset-y-0 left-0 w-64 bg-white shadow-2xl' : '-translate-x-full'
-        }`}
-        aria-label="Super Admin Portal Navigation"
-      >
-        <div className="space-y-4">
-          {/* Logo & Portal Identity */}
-          <div className="flex items-center justify-between">
-            <Link to="/" className="dash-logo flex items-center gap-2">
-              <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
-                <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
-              </svg>
-              <span className="font-extrabold tracking-tight">MEDIA VANGUARD</span>
-            </Link>
-            <button
-              type="button"
-              className="md:hidden text-slate-400 hover:text-slate-700"
-              onClick={() => setMobileNavOpen(false)}
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="dash-role mono bg-slate-900 text-studio-lime px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider uppercase">
-              {isSuperAdmin ? 'Super Admin Portal' : 'Admin Portal'}
-            </span>
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" title="System Live" />
-          </div>
-
-          {/* Navigation Links */}
-          <div className="space-y-1 pt-2">
-            <button
-              type="button"
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                activeTab === 'overview' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-              onClick={() => {
-                setActiveTab('overview');
-                setMobileNavOpen(false);
-              }}
-            >
-              <BarChart3 className="w-4 h-4 text-studio-lime" />
-              <span>Overview &amp; Metrics</span>
-            </button>
-
-            <button
-              type="button"
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                activeTab === 'users' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-              onClick={() => {
-                setActiveTab('users');
-                setMobileNavOpen(false);
-              }}
-            >
-              <Users className="w-4 h-4 text-sky-400" />
-              <span>User Governance</span>
-              <span className="ml-auto text-[10px] bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded-full font-mono">
-                {usersList.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                activeTab === 'courses' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-              onClick={() => {
-                setActiveTab('courses');
-                setMobileNavOpen(false);
-              }}
-            >
-              <BookOpen className="w-4 h-4 text-amber-400" />
-              <span>Course Catalog</span>
-              <span className="ml-auto text-[10px] bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded-full font-mono">
-                {coursesList.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                activeTab === 'lessons' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-              onClick={() => {
-                setActiveTab('lessons');
-                setMobileNavOpen(false);
-              }}
-            >
-              <Layers className="w-4 h-4 text-indigo-400" />
-              <span>Curriculum &amp; Media</span>
-            </button>
-
-            <button
-              type="button"
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                activeTab === 'coding-labs' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-              onClick={() => {
-                setActiveTab('coding-labs');
-                setMobileNavOpen(false);
-              }}
-            >
-              <Code2 className="w-4 h-4 text-emerald-400" />
-              <span>Interactive Code Labs</span>
-            </button>
-
-            <button
-              type="button"
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                activeTab === 'assessments' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-              onClick={() => {
-                setActiveTab('assessments');
-                setMobileNavOpen(false);
-              }}
-            >
-              <FileText className="w-4 h-4 text-rose-400" />
-              <span>Assessments &amp; Grading</span>
-              <span className="ml-auto text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded-full font-mono font-bold">
-                {stats?.metrics.pendingSubmissions ?? 0}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                activeTab === 'enrollments' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-              onClick={() => {
-                setActiveTab('enrollments');
-                setMobileNavOpen(false);
-              }}
-            >
-              <GraduationCap className="w-4 h-4 text-cyan-400" />
-              <span>Enrollments</span>
-            </button>
-
-            <button
-              type="button"
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                activeTab === 'analytics' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-              onClick={() => {
-                setActiveTab('analytics');
-                setMobileNavOpen(false);
-              }}
-            >
-              <BarChart3 className="w-4 h-4 text-purple-400" />
-              <span>Learning Analytics</span>
-            </button>
-
-            <button
-              type="button"
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                activeTab === 'announcements' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-              onClick={() => {
-                setActiveTab('announcements');
-                setMobileNavOpen(false);
-              }}
-            >
-              <Megaphone className="w-4 h-4 text-orange-400" />
-              <span>Announcements</span>
-            </button>
-
-            <button
-              type="button"
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                activeTab === 'certificates' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-              onClick={() => {
-                setActiveTab('certificates');
-                setMobileNavOpen(false);
-              }}
-            >
-              <Award className="w-4 h-4 text-yellow-400" />
-              <span>Verified Honors</span>
-            </button>
-
-            {isSuperAdmin && (
-              <>
-                <div className="pt-2 pb-1 border-t border-slate-200">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 px-3">
-                    Super Admin Controls
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                    activeTab === 'system-status' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                  onClick={() => {
-                    setActiveTab('system-status');
-                    setMobileNavOpen(false);
-                  }}
-                >
-                  <Activity className="w-4 h-4 text-emerald-400" />
-                  <span>System Status &amp; Telemetry</span>
-                  <span className="ml-auto w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                </button>
-
-                <button
-                  type="button"
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                    activeTab === 'audit-logs' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                  onClick={() => {
-                    setActiveTab('audit-logs');
-                    setMobileNavOpen(false);
-                  }}
-                >
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  <span>Security Audit Logs</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                    activeTab === 'settings' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                  onClick={() => {
-                    setActiveTab('settings');
-                    setMobileNavOpen(false);
-                  }}
-                >
-                  <Sliders className="w-4 h-4 text-slate-400" />
-                  <span>Platform Settings</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Portal Scope & System Telemetry */}
-        <div className="pt-4 border-t border-slate-200 space-y-1">
-          <div className="flex items-center gap-2 px-3 py-1.5 text-xs text-slate-500 font-mono">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[11px] font-medium text-slate-600">{isSuperAdmin ? 'Super Admin Scope' : 'Admin Scope'}</span>
-          </div>
-        </div>
-
-        {/* Bottom Nav User Pill */}
-        <div className="dash-user mt-2">
-          <div
-            className="dash-av"
-            style={{ background: '#0d0d0d', color: '#d4fb52' }}
-            aria-hidden="true"
+    <AdminPortalShell
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      isLoading={isLoading}
+      toastMessage={toastMessage}
+      usersCount={usersList.length}
+      coursesCount={coursesList.length}
+      pendingSubmissionsCount={stats?.metrics.pendingSubmissions ?? 0}
+      searchValue={
+        activeTab === 'courses'
+          ? courseSearch
+          : activeTab === 'users'
+          ? userSearch
+          : quickActionSearch
+      }
+      onSearchChange={(val) => {
+        setUserSearch(val);
+        setCourseSearch(val);
+        setEnrollmentSearch(val);
+        setQuickActionSearch(val);
+      }}
+      onOpenQuickActions={() => setIsQuickActionModalOpen(true)}
+      headerRightExtra={
+        activeTab === 'overview' ? (
+          <select
+            aria-label="Filter overview by date range"
+            value={dateRange}
+            onChange={(e) => setDateRange(e.target.value as any)}
+            className="hidden lg:inline-block text-xs bg-slate-100 border-0 rounded-full px-3 py-1.5 font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-slate-900"
           >
-            {adminInitials}
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <b style={{ fontWeight: 600 }} className="truncate block">
-              {adminName}
-            </b>
-            <small style={{ color: 'var(--mute)' }}>
-              {isSuperAdmin ? 'Root Infrastructure Authority' : 'Platform Administrator'}
-            </small>
-          </div>
-        </div>
-      </nav>
-
-      {/* Main Content Area */}
-      <main className="dash-main flex-1 flex flex-col min-w-0 overflow-y-auto">
-        {/* Top Bar with Search & Notifications (Matching Profile Page Navbar Style) */}
-        <div className="dash-bar mx-4 sm:mx-6 mt-3">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <button
-              type="button"
-              className="md:hidden text-slate-600 hover:text-slate-900 p-1.5 rounded-lg hover:bg-slate-100 shrink-0 cursor-pointer"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="Open navigation menu"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-
-            <input
-              className="dash-search"
-              type="search"
-              placeholder={
-                isSuperAdmin
-                  ? 'Search admin telemetry, audit trails, system policies...'
-                  : 'Search platform records, users, courses...'
-              }
-              aria-label="Search admin portal"
-              value={
-                activeTab === 'courses'
-                  ? courseSearch
-                  : activeTab === 'users'
-                  ? userSearch
-                  : quickActionSearch
-              }
-              onChange={(e) => {
-                const val = e.target.value;
-                setUserSearch(val);
-                setCourseSearch(val);
-                setEnrollmentSearch(val);
-                setQuickActionSearch(val);
-              }}
-            />
-          </div>
-
-          <div className="dash-me relative flex items-center gap-2" ref={profileMenuRef}>
-            {/* Date Range Selector */}
-            {activeTab === 'overview' && (
-              <select
-                aria-label="Filter overview by date range"
-                value={dateRange}
-                onChange={(e) => setDateRange(e.target.value as any)}
-                className="hidden lg:inline-block text-xs bg-slate-100 border-0 rounded-full px-3 py-1.5 font-medium text-slate-700 cursor-pointer focus:ring-2 focus:ring-slate-900"
-              >
-                <option value="7d">Last 7 Days</option>
-                <option value="30d">Last 30 Days</option>
-                <option value="90d">Last 90 Days</option>
-                <option value="all">All Time</option>
-              </select>
-            )}
-
-            {/* Quick Action Button */}
-            <button
-              type="button"
-              onClick={() => setIsQuickActionModalOpen(true)}
-              className="bg-studio-lime text-studio-ink text-xs font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 hover:opacity-95 cursor-pointer shadow-xs shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Quick Action</span>
-            </button>
-
-            {/* In-app Notification Dropdown */}
-            <NotificationDropdown />
-
-            {/* User Profile Pill */}
-            <button
-              type="button"
-              className="flex items-center gap-3 text-left p-1 rounded-xl hover:bg-slate-100/80 transition-colors cursor-pointer group"
-              onClick={() => setIsProfileMenuOpen((prev) => !prev)}
-              aria-expanded={isProfileMenuOpen}
-              aria-haspopup="true"
-              aria-label="Open admin profile menu"
-            >
-              <div style={{ textAlign: 'right', lineHeight: 1.2 }}>
-                <div className="flex items-center justify-end gap-1">
-                  <b
-                    style={{ fontWeight: 600 }}
-                    className="group-hover:text-studio-blue transition-colors truncate max-w-[140px]"
-                  >
-                    {adminName}
-                  </b>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
-                      isProfileMenuOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </div>
-                <small style={{ color: 'var(--mute)' }}>
-                  {isSuperAdmin ? 'Root Administrator' : 'Platform Administrator'}
-                </small>
-              </div>
-              <div
-                className="dash-av"
-                aria-hidden="true"
-                style={{ background: '#0d0d0d', color: '#d4fb52' }}
-              >
-                {adminInitials}
-              </div>
-            </button>
-
-            {/* Dropdown Menu */}
-            {isProfileMenuOpen && (
-              <div className="absolute right-0 top-full mt-2 w-64 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                <div className="px-4 py-2.5 border-b border-slate-100">
-                  <p className="text-xs font-bold text-slate-900 truncate">{adminName}</p>
-                  <p className="text-[11px] text-slate-500 font-mono truncate">{user?.email}</p>
-                  <span className="inline-block mt-1 text-[10px] font-mono px-2 py-0.5 rounded bg-studio-lime/25 text-studio-ink font-bold border border-studio-lime/50">
-                    {isSuperAdmin ? 'SUPER ADMIN' : 'PLATFORM ADMIN'}
-                  </span>
-                </div>
-
-                <div className="py-1.5">
-                  <Link
-                    to="/profile"
-                    onClick={() => setIsProfileMenuOpen(false)}
-                    className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 text-left transition-colors font-medium cursor-pointer"
-                  >
-                    <User className="w-3.5 h-3.5 text-slate-500" />
-                    <span>My Profile &amp; Honor</span>
-                  </Link>
-
-                  {isSuperAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('settings');
-                        setIsProfileMenuOpen(false);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 text-left transition-colors font-medium cursor-pointer"
-                    >
-                      <Settings className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Platform Settings</span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setIsProfileMenuOpen(false);
-                      await logout();
-                      navigate('/login');
-                    }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 text-left transition-colors font-medium border-t border-slate-100 mt-1 cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5 text-rose-500" />
-                    <span>Sign Out</span>
-                  </button>
-                </div>
-              </div>
-            )}
+            <option value="7d">Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+            <option value="90d">Last 90 Days</option>
+            <option value="all">All Time</option>
+          </select>
+        ) : undefined
+      }
+    >
+      {isUsingFallbackData && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-3"
+        >
+          <div>
+            <strong className="font-bold">Database connection unavailable:</strong> Live course data could not be loaded from MySQL. Ensure{' '}
+            <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_HOST</code>,{' '}
+            <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_USER</code>,{' '}
+            <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_PASSWORD</code>, and{' '}
+            <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_NAME</code> are configured in Vercel Environment Variables and redeploy.
           </div>
         </div>
-
-        {/* Sub-view Content Switcher */}
-        <div className="p-4 sm:p-6 space-y-6 flex-1">
-          {isUsingFallbackData && (
-            <div
-              role="alert"
-              className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-3"
-            >
-              <div>
-                <strong className="font-bold">Database connection unavailable:</strong> Live course data could not be loaded from MySQL. Ensure{' '}
-                <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_HOST</code>,{' '}
-                <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_USER</code>,{' '}
-                <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_PASSWORD</code>, and{' '}
-                <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">DB_NAME</code> are configured in Vercel Environment Variables and redeploy.
-              </div>
-            </div>
-          )}
+      )}
           {/* TAB 1: OVERVIEW & METRICS */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
@@ -2594,8 +2143,6 @@ export const AdminDashboardPage: React.FC = () => {
           {activeTab === 'system-status' && isSuperAdmin && (
             <SuperAdminSystemStatus />
           )}
-        </div>
-      </main>
 
       {/* MODAL: ADD / EDIT USER */}
       {createUserModal && (
@@ -3484,6 +3031,6 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+    </AdminPortalShell>
   );
 };
