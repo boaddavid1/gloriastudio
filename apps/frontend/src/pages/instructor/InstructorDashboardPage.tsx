@@ -182,11 +182,87 @@ export const InstructorDashboardPage: React.FC = () => {
     status: 'published' as 'draft' | 'published',
   });
 
+  const openCreateCourseModal = () => {
+    setEditingCourseId(null);
+    setCourseFormError(null);
+    setNewCourse({
+      code: '',
+      title: '',
+      tagline: '',
+      thumbnailUrl: '',
+      category: 'Software Engineering',
+      level: 'Beginner',
+      durationHours: 24,
+      weeklyCommitmentHours: 4,
+      overview: '',
+      learningOutcomes: [
+        'Understand key architectural concepts and industry standards',
+        'Build end-to-end hands-on course exercises',
+      ],
+      status: 'published',
+    });
+    setCreateCourseModal(true);
+  };
+
+  const openEditInstructorCourse = async (
+    courseId: string,
+    fallback: {
+      code: string;
+      title: string;
+      category?: string;
+      level?: string;
+      thumbnailUrl?: string;
+      status: 'draft' | 'published';
+    }
+  ) => {
+    setEditingCourseId(courseId);
+    setCourseFormError(null);
+    setNewCourse({
+      code: fallback.code,
+      title: fallback.title,
+      tagline: `${fallback.title} — syllabus track`,
+      thumbnailUrl: fallback.thumbnailUrl || '',
+      category: fallback.category || 'Software Engineering',
+      level: (fallback.level as 'Beginner' | 'Intermediate' | 'Advanced') || 'Beginner',
+      durationHours: 24,
+      weeklyCommitmentHours: 4,
+      overview: `Comprehensive study syllabus and practical assignments for ${fallback.title}.`,
+      learningOutcomes: ['Understand key architectural concepts', 'Complete end-to-end practical assignments'],
+      status: fallback.status,
+    });
+    setCreateCourseModal(true);
+
+    try {
+      const full = await CourseService.getCourse(courseId);
+      if (full) {
+        setNewCourse((prev) => ({
+          ...prev,
+          code: full.code || prev.code,
+          title: full.title || prev.title,
+          tagline: full.tagline || prev.tagline,
+          thumbnailUrl: full.thumbnailUrl || prev.thumbnailUrl,
+          category: full.category || prev.category,
+          level: (full.level as 'Beginner' | 'Intermediate' | 'Advanced') || prev.level,
+          durationHours: Number(full.durationHours) || prev.durationHours,
+          weeklyCommitmentHours: Number((full as any).weeklyCommitmentHours) || prev.weeklyCommitmentHours,
+          overview: full.overview || prev.overview,
+          learningOutcomes:
+            Array.isArray(full.learningOutcomes) && full.learningOutcomes.length > 0
+              ? full.learningOutcomes
+              : prev.learningOutcomes,
+          status: ((full as any).status === 'draft' ? 'draft' : 'published'),
+        }));
+      }
+    } catch {
+      // Retain pre-filled metadata if full detail fetch fails
+    }
+  };
+
   const loadInstructorData = async (isMounted = true) => {
     try {
       const [analyticsRes, allCoursesRes] = await Promise.allSettled([
         analyticsService.getInstructorAnalytics(),
-        CourseService.getCourses(),
+        CourseService.getCourses({ limit: 100 }),
       ]);
 
       if (!isMounted) return;
@@ -450,37 +526,41 @@ export const InstructorDashboardPage: React.FC = () => {
         });
       }
 
-      const newDraftItem = {
-        id: savedCourseId,
-        code: trimmedCode,
-        title: trimmedTitle,
-        category: newCourse.category,
-        level: newCourse.level,
-        lastEdited: 'Just now',
-        modulesCount: 0,
-        status: newCourse.status === 'published' ? 'Published' : 'Draft',
-        thumbnailUrl: newCourse.thumbnailUrl.trim() || undefined,
-      };
+      if (!editingCourseId) {
+        const newDraftItem = {
+          id: savedCourseId,
+          code: trimmedCode,
+          title: trimmedTitle,
+          category: newCourse.category,
+          level: newCourse.level,
+          lastEdited: 'Just now',
+          modulesCount: 0,
+          status: newCourse.status === 'published' ? 'Published' : 'Draft',
+          thumbnailUrl: newCourse.thumbnailUrl.trim() || undefined,
+        };
 
-      if (newCourse.status === 'published') {
-        setClassesData((prev) => [
-          {
-            id: savedCourseId,
-            name: trimmedTitle,
-            code: trimmedCode,
-            count: 0,
-            averageScore: 0,
-            icon: '⚡',
-            color: 'linear-gradient(135deg, #1e293b, #0f172a)',
-            nextSession: 'Active Now',
-            thumbnailUrl: newCourse.thumbnailUrl.trim() || undefined,
-          },
-          ...prev,
-        ]);
-        setActiveCurriculumTab('published');
+        if (newCourse.status === 'published') {
+          setClassesData((prev) => [
+            {
+              id: savedCourseId,
+              name: trimmedTitle,
+              code: trimmedCode,
+              count: 0,
+              averageScore: 0,
+              icon: '⚡',
+              color: 'linear-gradient(135deg, #1e293b, #0f172a)',
+              nextSession: 'Active Now',
+              thumbnailUrl: newCourse.thumbnailUrl.trim() || undefined,
+            },
+            ...prev,
+          ]);
+          setActiveCurriculumTab('published');
+        } else {
+          setDraftCourses((prev) => [newDraftItem, ...prev]);
+          setActiveCurriculumTab('drafts');
+        }
       } else {
-        setDraftCourses((prev) => [newDraftItem, ...prev]);
-        setActiveCurriculumTab('drafts');
+        setActiveCurriculumTab(newCourse.status === 'published' ? 'published' : 'drafts');
       }
 
       // Reset form
@@ -612,9 +692,17 @@ export const InstructorDashboardPage: React.FC = () => {
       {/* Real Production Course Authoring Modal */}
       <Modal
         isOpen={createCourseModal}
-        onClose={() => setCreateCourseModal(false)}
-        title="Author New Course"
-        description="Publish a live syllabus or draft curriculum for your students."
+        onClose={() => {
+          setCreateCourseModal(false);
+          setEditingCourseId(null);
+          setCourseFormError(null);
+        }}
+        title={editingCourseId ? 'Edit Course Details' : 'Author New Course'}
+        description={
+          editingCourseId
+            ? 'Update course metadata, visibility status, or banner image.'
+            : 'Publish a live syllabus or draft curriculum for your students, then add modules.'
+        }
         maxWidth="xl"
       >
         <form onSubmit={handleCreateCourse} className="space-y-4 text-xs font-tight">
@@ -642,10 +730,13 @@ export const InstructorDashboardPage: React.FC = () => {
               <input
                 type="text"
                 required
+                disabled={Boolean(editingCourseId)}
                 placeholder="e.g. CS 204"
                 value={newCourse.code}
                 onChange={(e) => setNewCourse({ ...newCourse, code: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:border-slate-900 focus:outline-none shadow-xs font-mono uppercase"
+                className={`w-full px-3 py-2 border border-slate-200 rounded-xl focus:border-slate-900 focus:outline-none shadow-xs font-mono uppercase ${
+                  editingCourseId ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''
+                }`}
               />
             </div>
             <div className="sm:col-span-2">
@@ -815,20 +906,49 @@ export const InstructorDashboardPage: React.FC = () => {
             </Link>
 
             <div className="flex items-center gap-2">
+              {editingCourseId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetId = editingCourseId;
+                    setCreateCourseModal(false);
+                    setEditingCourseId(null);
+                    setCurriculumModalCourse({
+                      id: targetId,
+                      code: newCourse.code,
+                      title: newCourse.title,
+                      category: newCourse.category,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-xl font-semibold transition cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Manage Modules</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setCreateCourseModal(false)}
+                onClick={() => {
+                  setCreateCourseModal(false);
+                  setEditingCourseId(null);
+                }}
                 className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl font-semibold transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                disabled={isSubmittingCourse}
+                disabled={isSubmittingCourse || isUploadingImage}
                 className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-studio-lime px-5 py-2 rounded-xl font-bold transition shadow-sm cursor-pointer disabled:opacity-50"
               >
                 {isSubmittingCourse && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                <span>{isSubmittingCourse ? 'Saving Course...' : 'Create Course'}</span>
+                <span>
+                  {isSubmittingCourse
+                    ? 'Saving Course...'
+                    : editingCourseId
+                    ? 'Save Changes'
+                    : 'Create Course & Add Modules'}
+                </span>
               </button>
             </div>
           </div>
@@ -1053,7 +1173,7 @@ export const InstructorDashboardPage: React.FC = () => {
                   <button
                     type="button"
                     className="dash-btn"
-                    onClick={() => setActiveView('classes')}
+                    onClick={openCreateCourseModal}
                   >
                     Create Course <i>+</i>
                   </button>
@@ -1094,7 +1214,15 @@ export const InstructorDashboardPage: React.FC = () => {
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">Oversee published curricula and review in-progress course drafts.</p>
                 </div>
-                <div className="dash-tabs mb-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={openCreateCourseModal}
+                    className="px-3.5 py-1.5 bg-studio-ink hover:bg-black text-studio-lime rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition"
+                  >
+                    <span>+ Author Course</span>
+                  </button>
+                  <div className="dash-tabs mb-0">
                   <button
                     type="button"
                     role="button"
@@ -1103,14 +1231,15 @@ export const InstructorDashboardPage: React.FC = () => {
                   >
                     Published Catalog ({classesData.length})
                   </button>
-                  <button
-                    type="button"
-                    role="button"
-                    aria-pressed={activeCurriculumTab === 'drafts'}
-                    onClick={() => setActiveCurriculumTab('drafts')}
-                  >
-                    Draft Curricula ({draftCourses.length})
-                  </button>
+                    <button
+                      type="button"
+                      role="button"
+                      aria-pressed={activeCurriculumTab === 'drafts'}
+                      onClick={() => setActiveCurriculumTab('drafts')}
+                    >
+                      Draft Curricula ({draftCourses.length})
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1220,23 +1349,16 @@ export const InstructorDashboardPage: React.FC = () => {
                           <button
                             type="button"
                             className="dash-mini"
-                            onClick={() => {
-                              setEditingCourseId(draft.id);
-                              setNewCourse({
+                            onClick={() =>
+                              openEditInstructorCourse(draft.id, {
                                 code: draft.code,
                                 title: draft.title,
-                                tagline: `Course module for ${draft.title}`,
-                                thumbnailUrl: draft.thumbnailUrl || '',
-                                category: draft.category || 'Software Engineering',
-                                level: (draft.level as any) || 'Beginner',
-                                durationHours: 24,
-                                weeklyCommitmentHours: 4,
-                                overview: `Comprehensive study syllabus and practical assignments for ${draft.title}.`,
-                                learningOutcomes: ['Understand key architectural concepts', 'Complete end-to-end practical assignments'],
+                                category: draft.category,
+                                level: draft.level,
+                                thumbnailUrl: draft.thumbnailUrl,
                                 status: 'draft',
-                              });
-                              setCreateCourseModal(true);
-                            }}
+                              })
+                            }
                           >
                             Edit
                           </button>
@@ -1404,7 +1526,7 @@ export const InstructorDashboardPage: React.FC = () => {
               <button
                 type="button"
                 className="dash-btn mt-0"
-                onClick={() => setCreateCourseModal(true)}
+                onClick={openCreateCourseModal}
               >
                 Author New Course <i>+</i>
               </button>
@@ -1495,8 +1617,25 @@ export const InstructorDashboardPage: React.FC = () => {
                   <section className="dash-panel">
                     <div className="dash-hd">
                       <h2>{selectedClass.name}</h2>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="dash-tag">{selectedClass.code}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openEditInstructorCourse((selectedClass as any).id || selectedClass.code.toLowerCase(), {
+                              code: selectedClass.code,
+                              title: selectedClass.name,
+                              category: (selectedClass as any).category,
+                              level: (selectedClass as any).level,
+                              thumbnailUrl: (selectedClass as any).thumbnailUrl,
+                              status: 'published',
+                            })
+                          }
+                          className="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer transition"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit Details</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() =>
@@ -1580,7 +1719,7 @@ export const InstructorDashboardPage: React.FC = () => {
                   <button
                     type="button"
                     className="mt-4 inline-flex items-center gap-2 bg-studio-ink text-white text-xs font-semibold px-4 py-2.5 rounded-xl hover:opacity-90 transition-opacity"
-                    onClick={() => setCreateCourseModal(true)}
+                    onClick={openCreateCourseModal}
                   >
                     <span>Create Course</span>
                     <span>+</span>
@@ -1631,23 +1770,16 @@ export const InstructorDashboardPage: React.FC = () => {
                         <button
                           type="button"
                           className="dash-mini"
-                          onClick={() => {
-                            setEditingCourseId(draft.id);
-                            setNewCourse({
+                          onClick={() =>
+                            openEditInstructorCourse(draft.id, {
                               code: draft.code,
                               title: draft.title,
-                              tagline: `Course module for ${draft.title}`,
-                              thumbnailUrl: draft.thumbnailUrl || '',
-                              category: draft.category || 'Software Engineering',
-                              level: (draft.level as any) || 'Beginner',
-                              durationHours: 24,
-                              weeklyCommitmentHours: 4,
-                              overview: `Comprehensive study syllabus and practical assignments for ${draft.title}.`,
-                              learningOutcomes: ['Understand key architectural concepts', 'Complete end-to-end practical assignments'],
+                              category: draft.category,
+                              level: draft.level,
+                              thumbnailUrl: draft.thumbnailUrl,
                               status: 'draft',
-                            });
-                            setCreateCourseModal(true);
-                          }}
+                            })
+                          }
                         >
                           <Edit3 className="w-3 h-3 inline mr-1 text-slate-500" />
                           <span>Edit Details</span>
@@ -1679,7 +1811,7 @@ export const InstructorDashboardPage: React.FC = () => {
                   <button
                     type="button"
                     className="mt-4 inline-flex items-center gap-2 bg-studio-ink text-white text-xs font-semibold px-4 py-2.5 rounded-xl hover:opacity-90 transition-opacity"
-                    onClick={() => setCreateCourseModal(true)}
+                    onClick={openCreateCourseModal}
                   >
                     <span>Create Course</span>
                     <span>+</span>
@@ -1899,9 +2031,7 @@ export const InstructorDashboardPage: React.FC = () => {
           onClose={() => setCurriculumModalCourse(null)}
           course={curriculumModalCourse}
           onModulesUpdated={() => {
-            analyticsService.getInstructorAnalytics().then((d) => {
-              if (d) setRealAnalytics(d);
-            }).catch(() => {});
+            loadInstructorData();
           }}
         />
       )}
