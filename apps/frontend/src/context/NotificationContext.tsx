@@ -202,6 +202,10 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               if (typeof payload.data?.unreadCount === 'number') {
                 setUnreadCount(payload.data.unreadCount);
               }
+            } else if (payload.type === 'progress:updated') {
+              if (typeof window !== 'undefined' && payload.data) {
+                window.dispatchEvent(new CustomEvent('gloria:course-progress', { detail: payload.data }));
+              }
             }
           } catch {
             // ignore non-json messages

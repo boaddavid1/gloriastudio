@@ -1,7 +1,10 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useContext, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Course } from '../types/course';
 import { CourseService } from '../services/courseService';
+import { ProgressService } from '../services/progressService';
+import { LessonService } from '../services/lessonService';
+import { AuthContext } from '../context/AuthContext';
 import { getCourseById as getMockCourseById } from '../data/mockCourses';
 import { StudentAiTutorDrawer } from '../components/ai/StudentAiTutorDrawer';
 import { CourseTutorMessageDrawer } from '../components/tutor/CourseTutorMessageDrawer';
@@ -19,12 +22,17 @@ interface LessonItem {
 export const CourseDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const auth = useContext(AuthContext);
+  const isAuthenticated = Boolean(auth?.isAuthenticated);
 
   const [course, setCourse] = useState<Course | null>(() => (id ? getMockCourseById(id) : null));
   const [isLoadingCourse, setIsLoadingCourse] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<'cu' | 'ab' | 'as'>('cu');
+  const [activeTab, setActiveTab] = useState<'cu' | 'ab'>('cu');
   const [isTutorOpen, setIsTutorOpen] = useState(false);
   const [isTutorMessageOpen, setIsTutorMessageOpen] = useState(false);
+  const [isEnrolled, setIsEnrolled] = useState<boolean>(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [togglingLessonId, setTogglingLessonId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -34,49 +42,47 @@ export const CourseDetailPage: React.FC = () => {
     3: true,
   });
 
-  // Track completion per lesson id dynamically based on course progress
-  const [completedLessons, setCompletedLessons] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
-    if (course && course.modules && course.modules.length > 0) {
-      const all: string[] = [];
-      course.modules.forEach((m) => m.lessons.forEach((l) => all.push(l.id)));
-      const countToComplete = Math.floor(all.length * ((course.progress ?? 50) / 100));
-      all.slice(0, countToComplete).forEach((lesId) => {
-        initial[lesId] = true;
-      });
-      return initial;
-    }
-    return {
-      'les-1-1': true,
-      'les-1-2': true,
-      'les-1-3': true,
-      'les-2-1': true,
-      'les-2-2': true,
-      'les-2-3': true,
-      'les-3-1': true,
-      'les-3-2': true,
-      'les-4-1': true,
-    };
-  });
+  // Track authentic real-time completion per lesson id from backend progress
+  const [completedLessons, setCompletedLessons] = useState<Record<string, boolean>>({});
+
+  const applyCompletedIds = useCallback((lessonIds: string[] = []) => {
+    const nextMap: Record<string, boolean> = {};
+    lessonIds.forEach((lesId) => {
+      if (lesId) nextMap[lesId] = true;
+    });
+    setCompletedLessons(nextMap);
+    setLastSyncedAt(new Date());
+  }, []);
+
+  const syncRealTimeProgress = useCallback(
+    async (targetCourseId: string, mountedCheck?: () => boolean) => {
+      if (!isAuthenticated || !targetCourseId) return;
+      try {
+        const prog = await ProgressService.getCourseProgress(targetCourseId);
+        if (mountedCheck && !mountedCheck()) return;
+        setIsEnrolled(true);
+        applyCompletedIds(prog.completedLessonIds || []);
+      } catch (err: any) {
+        if (mountedCheck && !mountedCheck()) return;
+        if (err?.status === 404 || err?.status === 403) {
+          setIsEnrolled(false);
+        }
+      }
+    },
+    [isAuthenticated, applyCompletedIds]
+  );
 
   useEffect(() => {
     let isMounted = true;
+    const isStillMounted = () => isMounted;
+
     if (id) {
+      setIsLoadingCourse(true);
       CourseService.getCourseById(id)
-        .then((data) => {
-          if (isMounted && data) {
-            setCourse(data);
-            if (data.modules && data.modules.length > 0) {
-              const all: string[] = [];
-              data.modules.forEach((m) => m.lessons.forEach((l) => all.push(l.id)));
-              const countToComplete = Math.floor(all.length * ((data.progress ?? 50) / 100));
-              const nextMap: Record<string, boolean> = {};
-              all.slice(0, countToComplete).forEach((lesId) => {
-                nextMap[lesId] = true;
-              });
-              setCompletedLessons(nextMap);
-            }
-          }
+        .then(async (data) => {
+          if (!isMounted || !data) return;
+          setCourse(data);
+          await syncRealTimeProgress(data.id || id, isStillMounted);
         })
         .finally(() => {
           if (isMounted) setIsLoadingCourse(false);
@@ -87,7 +93,78 @@ export const CourseDetailPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [id]);
+  }, [id, syncRealTimeProgress]);
+
+  // Listen to real-time progress events (WebSocket, same-tab completion, cross-tab BroadcastChannel, focus/visibility, & live polling)
+  useEffect(() => {
+    const targetId = course?.id || id;
+    if (!targetId) return;
+
+    const handleProgressPayload = (payload: any) => {
+      if (!payload) return;
+      const matchesCourse =
+        !payload.courseId ||
+        payload.courseId === targetId ||
+        payload.courseId === course?.id ||
+        payload.courseId === course?.slug ||
+        payload.courseId === id;
+      if (!matchesCourse) return;
+
+      if (Array.isArray(payload.completedLessonIds)) {
+        setIsEnrolled(true);
+        applyCompletedIds(payload.completedLessonIds);
+      } else if (payload.lessonId && typeof payload.isCompleted === 'boolean') {
+        setIsEnrolled(true);
+        setCompletedLessons((prev) => ({
+          ...prev,
+          [payload.lessonId]: payload.isCompleted,
+        }));
+        setLastSyncedAt(new Date());
+      }
+    };
+
+    const onWindowProgress = (event: Event) => {
+      const custom = event as CustomEvent;
+      handleProgressPayload(custom.detail);
+    };
+
+    window.addEventListener('gloria:course-progress', onWindowProgress);
+
+    let channel: BroadcastChannel | null = null;
+    try {
+      if ('BroadcastChannel' in window) {
+        channel = new BroadcastChannel('gloria_course_progress');
+        channel.onmessage = (msg) => handleProgressPayload(msg.data);
+      }
+    } catch {
+      // BroadcastChannel optional
+    }
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState !== 'hidden' && isAuthenticated) {
+        syncRealTimeProgress(targetId);
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    const pollInterval =
+      isAuthenticated && isEnrolled
+        ? window.setInterval(() => {
+            if (document.visibilityState === 'visible') {
+              syncRealTimeProgress(targetId);
+            }
+          }, 15000)
+        : null;
+
+    return () => {
+      window.removeEventListener('gloria:course-progress', onWindowProgress);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      if (channel) channel.close();
+      if (pollInterval) window.clearInterval(pollInterval);
+    };
+  }, [course?.id, course?.slug, id, isAuthenticated, isEnrolled, applyCompletedIds, syncRealTimeProgress]);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -111,7 +188,7 @@ export const CourseDetailPage: React.FC = () => {
   const allLessons: LessonItem[] = useMemo(() => {
     const list: LessonItem[] = [];
     modulesList.forEach((m, mIdx) => {
-      m.lessons.forEach((l) => {
+      (m.lessons || []).forEach((l) => {
         list.push({
           id: l.id,
           title: l.title,
@@ -146,6 +223,12 @@ export const CourseDetailPage: React.FC = () => {
       .reduce((acc, l) => acc + l.durationMinutes, 0);
   }, [allLessons]);
 
+  const completedMinutes = useMemo(() => {
+    return allLessons
+      .filter((l) => l.completed)
+      .reduce((acc, l) => acc + l.durationMinutes, 0);
+  }, [allLessons]);
+
   const formatMinutes = (m: number) => {
     return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${('0' + (m % 60)).slice(-2)}m`;
   };
@@ -173,30 +256,89 @@ export const CourseDetailPage: React.FC = () => {
     }));
   };
 
-  const toggleLesson = (e: React.MouseEvent, lesson: LessonItem) => {
+  const toggleLesson = async (e: React.MouseEvent, lesson: LessonItem) => {
     e.stopPropagation();
+    const targetCourseId = course?.id || id;
+    if (!targetCourseId) return;
+
+    if (!isAuthenticated) {
+      showToast('Please sign in to save your real-time course progress.');
+      navigate('/login');
+      return;
+    }
+
+    if (togglingLessonId === lesson.id) return;
+
+    const nextDone = !lesson.completed;
+    const prevSnapshot = { ...completedLessons };
     setCompletedLessons((prev) => ({
       ...prev,
-      [lesson.id]: !prev[lesson.id],
+      [lesson.id]: nextDone,
     }));
-    showToast(
-      !lesson.completed
-        ? `Marked "${lesson.title}" as completed`
-        : `Marked "${lesson.title}" as incomplete`
-    );
+    setTogglingLessonId(lesson.id);
+
+    try {
+      if (!isEnrolled) {
+        await CourseService.enroll(targetCourseId);
+        setIsEnrolled(true);
+      }
+      const prog = await LessonService.markComplete(targetCourseId, lesson.id, nextDone);
+      if (Array.isArray(prog?.completedLessonIds)) {
+        applyCompletedIds(prog.completedLessonIds);
+      } else {
+        setLastSyncedAt(new Date());
+      }
+      showToast(
+        nextDone
+          ? `Completed "${lesson.title}"`
+          : `Marked "${lesson.title}" as incomplete`
+      );
+    } catch (err: any) {
+      setCompletedLessons(prevSnapshot);
+      showToast(err?.message || 'Unable to sync lesson progress right now.');
+    } finally {
+      setTogglingLessonId(null);
+    }
   };
 
-  const handleOpenLesson = (lesson: LessonItem) => {
+  const handleOpenLesson = async (lesson: LessonItem) => {
     showToast(`Opening "${lesson.title}" in sandbox workspace`);
-    navigate(`/lesson/${lesson.id}`);
+    const targetCourseId = course?.id || id;
+    if (isAuthenticated && !isEnrolled && targetCourseId) {
+      try {
+        await CourseService.enroll(targetCourseId);
+        setIsEnrolled(true);
+      } catch {
+        // Proceed to workspace; role guard or enrollment handled there
+      }
+    }
+    if (targetCourseId) {
+      navigate(`/courses/${targetCourseId}/learn/${lesson.id}`);
+    } else {
+      navigate(`/lesson/${lesson.id}`);
+    }
   };
 
-  const handleResume = () => {
-    if (nextLesson) {
-      showToast(`Resuming "${nextLesson.title}"`);
-      navigate(`/lesson/${nextLesson.id}`);
+  const handleResume = async () => {
+    const targetLesson = nextLesson || allLessons[0] || null;
+    if (targetLesson) {
+      const targetCourseId = course?.id || id;
+      if (isAuthenticated && !isEnrolled && targetCourseId) {
+        try {
+          await CourseService.enroll(targetCourseId);
+          setIsEnrolled(true);
+        } catch {
+          // Non-blocking
+        }
+      }
+      showToast(nextLesson ? `Resuming "${targetLesson.title}"` : `Opening "${targetLesson.title}"`);
+      if (targetCourseId) {
+        navigate(`/courses/${targetCourseId}/learn/${targetLesson.id}`);
+      } else {
+        navigate(`/lesson/${targetLesson.id}`);
+      }
     } else {
-      showToast('Course complete! Congratulations on finishing all modules.');
+      showToast('No lessons have been added to this course yet.');
     }
   };
 
@@ -275,9 +417,23 @@ export const CourseDetailPage: React.FC = () => {
 
             {/* Right Continue Learning Card */}
             <div className="course-cont">
-              <small>Continue learning</small>
+              <div className="flex items-center justify-between gap-2">
+                <small>Continue learning</small>
+                {isAuthenticated && (
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>
+                      {lastSyncedAt
+                        ? `Live · ${lastSyncedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                        : 'Live tracking'}
+                    </span>
+                  </span>
+                )}
+              </div>
               <h3 id="nxt">
-                {nextLesson
+                {allLessons.length === 0
+                  ? 'Curriculum coming soon'
+                  : nextLesson
                   ? `Module ${nextLesson.moduleIndex + 1} · ${nextLesson.title}`
                   : 'Course complete'}
               </h3>
@@ -289,7 +445,13 @@ export const CourseDetailPage: React.FC = () => {
                 <span id="ht">{formatMinutes(minutesLeft)} left</span>
               </div>
               <button className="course-btn" id="go" onClick={handleResume}>
-                <span>{progressPercent === 0 ? 'Start course' : 'Resume lesson'}</span>
+                <span>
+                  {allLessons.length > 0 && completedCount === allLessons.length
+                    ? 'Review course'
+                    : progressPercent === 0
+                    ? 'Start course'
+                    : 'Resume lesson'}
+                </span>
                 <i>↗</i>
               </button>
             </div>
@@ -308,12 +470,14 @@ export const CourseDetailPage: React.FC = () => {
               </big>
             </div>
             <div className="course-s b">
-              <span>Time spent</span>
-              <big>{course.durationHours ? `${course.durationHours}h` : '9.5h'}</big>
+              <span>Time completed</span>
+              <big>{formatMinutes(completedMinutes)}</big>
             </div>
             <div className="course-s d">
-              <span>Next deadline</span>
-              <big style={{ fontSize: '22px', lineHeight: 1.2 }}>Fri 13 Nov</big>
+              <span>Remaining time</span>
+              <big style={{ fontSize: '24px', lineHeight: 1.2 }}>
+                {allLessons.length > 0 && minutesLeft === 0 ? 'Done' : formatMinutes(minutesLeft)}
+              </big>
             </div>
           </section>
 
@@ -338,14 +502,6 @@ export const CourseDetailPage: React.FC = () => {
                 >
                   About
                 </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'as'}
-                  onClick={() => setActiveTab('as')}
-                >
-                  Assessment
-                </button>
               </div>
 
               {/* Tab 1: Curriculum */}
@@ -363,7 +519,7 @@ export const CourseDetailPage: React.FC = () => {
                   {/* Modules Accordion List */}
                   <div id="ml" className="space-y-2.5">
                     {modulesList.map((m, mIdx) => {
-                      const lessonsInMod = m.lessons.map((l) => ({
+                      const lessonsInMod = (m.lessons || []).map((l) => ({
                         ...l,
                         completed: !!completedLessons[l.id],
                       }));
@@ -414,6 +570,7 @@ export const CourseDetailPage: React.FC = () => {
                                   >
                                     <button
                                       type="button"
+                                      disabled={togglingLessonId === les.id}
                                       className={`course-dot ${isDone ? 'ok' : ''}`}
                                       onClick={(e) =>
                                         toggleLesson(e, {
@@ -480,47 +637,9 @@ export const CourseDetailPage: React.FC = () => {
                   </ul>
                 </section>
               )}
-
-              {/* Tab 3: Assessment */}
-              {activeTab === 'as' && (
-                <section className="course-panel" id="as">
-                  <h2>Assessment</h2>
-                  <table className="course-tbl">
-                    <thead>
-                      <tr>
-                        <th>Item</th>
-                        <th>Weight</th>
-                        <th>Due</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>Module quizzes</td>
-                        <td>20%</td>
-                        <td>End of each module</td>
-                      </tr>
-                      <tr>
-                        <td>Cloud project proposal</td>
-                        <td>20%</td>
-                        <td>Fri 13 Nov</td>
-                      </tr>
-                      <tr>
-                        <td>Midterm exam</td>
-                        <td>20%</td>
-                        <td>Exam week</td>
-                      </tr>
-                      <tr>
-                        <td>Final project</td>
-                        <td>40%</td>
-                        <td>Week 14</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </section>
-              )}
             </div>
 
-            {/* Right Column: Tutor & Deadlines Stack */}
+            {/* Right Column: Tutor */}
             <aside className="course-stack">
               {/* Tutor Section */}
               <section className="course-panel">
@@ -552,34 +671,6 @@ export const CourseDetailPage: React.FC = () => {
                   <span>Ask Tutor/ Message</span>
                   <i>↗</i>
                 </button>
-              </section>
-
-              {/* Coming Up Section */}
-              <section className="course-panel w">
-                <div className="course-hd">
-                  <h2>Coming up</h2>
-                </div>
-                <div className="course-dl">
-                  <span className="course-tag k">Fri 13</span>
-                  <div className="b">
-                    <b style={{ fontWeight: 500 }}>Cloud project proposal</b>
-                    <small>Assignment · 20% weight</small>
-                  </div>
-                </div>
-                <div className="course-dl">
-                  <span className="course-tag">Mon 9</span>
-                  <div className="b">
-                    <b style={{ fontWeight: 500 }}>Live online class</b>
-                    <small>15:00 · {course.code || 'BITN 434'}</small>
-                  </div>
-                </div>
-                <div className="course-dl">
-                  <span className="course-tag">Thu 12</span>
-                  <div className="b">
-                    <b style={{ fontWeight: 500 }}>Interactive lab clinic</b>
-                    <small>10:00 · {course.code || 'BITN 434'}</small>
-                  </div>
-                </div>
               </section>
             </aside>
           </div>

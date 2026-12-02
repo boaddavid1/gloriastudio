@@ -2,6 +2,7 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { UserRole, LessonDetail } from '@elearning/shared';
 import { executePrepared, pool } from '../db/pool';
 import { AppError } from '../errors/app-error';
+import { realtimeServer } from '../realtime/socket.server';
 
 export interface LessonExtendedRow extends RowDataPacket {
   id: string;
@@ -19,6 +20,9 @@ export interface LessonExtendedRow extends RowDataPacket {
   type: 'video' | 'reading' | 'lab' | 'quiz';
   description?: string;
   video_url?: string;
+  document_url?: string;
+  document_name?: string;
+  lab_project?: string;
   content?: string;
   is_published: number | boolean;
 }
@@ -34,23 +38,53 @@ export class LessonService {
     userId?: number | null,
     userRole?: UserRole | null
   ): Promise<LessonDetail> {
+    return this.fetchLessonDetails(courseId, lessonId, userId, userRole);
+  }
+
+  /**
+   * Resolves a lesson by ID or slug without requiring courseId in the URL.
+   */
+  public async getLessonDetailsById(
+    lessonId: string,
+    userId?: number | null,
+    userRole?: UserRole | null
+  ): Promise<LessonDetail> {
+    return this.fetchLessonDetails(null, lessonId, userId, userRole);
+  }
+
+  private async fetchLessonDetails(
+    courseId: string | null,
+    lessonId: string,
+    userId?: number | null,
+    userRole?: UserRole | null
+  ): Promise<LessonDetail> {
+    const whereClause = courseId
+      ? '(c.id = ? OR c.slug = ?) AND (l.id = ? OR l.slug = ?)'
+      : '(l.id = ? OR l.slug = ?)';
+    const queryParams = courseId ? [courseId, courseId, lessonId, lessonId] : [lessonId, lessonId];
+
     const sql = `
       SELECT 
         l.id, l.module_id, l.lesson_order, l.title, l.slug, l.duration_minutes, l.type,
-        l.description, l.video_url, l.content, l.is_published,
+        l.description, COALESCE(l.video_url, m.video_url) AS video_url, l.content, l.is_published,
         m.title AS module_title, m.module_order, m.course_id,
+        m.document_url, m.document_name, m.lab_project,
         c.title AS course_title, c.status AS course_status, c.instructor_id
       FROM course_lessons l
       JOIN course_modules m ON l.module_id = m.id
       JOIN courses c ON m.course_id = c.id
-      WHERE (c.id = ? OR c.slug = ?) AND (l.id = ? OR l.slug = ?)
+      WHERE ${whereClause}
       LIMIT 1
     `;
 
-    const [rows] = await executePrepared<LessonExtendedRow[]>(sql, [courseId, courseId, lessonId, lessonId]);
+    const [rows] = await executePrepared<LessonExtendedRow[]>(sql, queryParams);
 
     if (rows.length === 0) {
-      throw AppError.notFound(`Lesson '${lessonId}' was not found in course '${courseId}'`);
+      throw AppError.notFound(
+        courseId
+          ? `Lesson '${lessonId}' was not found in course '${courseId}'`
+          : `Lesson '${lessonId}' was not found`
+      );
     }
 
     const lesson = rows[0];
@@ -58,6 +92,7 @@ export class LessonService {
     // Draft privacy verification
     const isOwnerOrAdmin =
       userRole === UserRole.ADMIN ||
+      userRole === UserRole.SUPER_ADMIN ||
       (userRole === UserRole.INSTRUCTOR && lesson.instructor_id === userId);
 
     if (lesson.course_status === 'draft' && !isOwnerOrAdmin) {
@@ -144,11 +179,11 @@ export class LessonService {
       };
     }
 
-    // Fetch quiz if present
+    // Fetch quiz if present (lesson-level or module-level)
     let quiz: any = undefined;
     const [quizRows] = await executePrepared<RowDataPacket[]>(
-      'SELECT id, lesson_id AS lessonId, title, instructions, passing_score AS passingScore FROM quizzes WHERE lesson_id = ? LIMIT 1',
-      [lesson.id]
+      'SELECT id, lesson_id AS lessonId, title, instructions, passing_score AS passingScore FROM quizzes WHERE lesson_id = ? OR module_id = ? LIMIT 1',
+      [lesson.id, lesson.module_id]
     );
     if (quizRows.length > 0) {
       const q = quizRows[0];
@@ -179,6 +214,9 @@ export class LessonService {
       durationMinutes: Number(lesson.duration_minutes),
       type: lesson.type,
       videoUrl: lesson.video_url || undefined,
+      documentUrl: lesson.document_url || undefined,
+      documentName: lesson.document_name || undefined,
+      labProject: lesson.lab_project || undefined,
       content: lesson.content || '',
       isPublished: Boolean(lesson.is_published),
       isCompleted,
@@ -192,9 +230,10 @@ export class LessonService {
   }
 
   /**
-   * Records lesson completion in the database and recalculates course progress.
+   * Records or toggles lesson completion in the database, recalculates course progress,
+   * and pushes real-time updates to the student's active WebSocket sessions.
    */
-  public async markLessonComplete(courseId: string, lessonId: string, userId: number) {
+  public async markLessonComplete(courseId: string, lessonId: string, userId: number, completed = true) {
     // 1. Verify user is enrolled
     const [enrollment] = await executePrepared<RowDataPacket[]>(
       'SELECT id FROM enrollments WHERE user_id = ? AND (course_id = ? OR course_id IN (SELECT id FROM courses WHERE slug = ?)) LIMIT 1',
@@ -220,14 +259,24 @@ export class LessonService {
 
     const canonicalLessonId = lessonRow[0].id;
     const canonicalCourseId = lessonRow[0].course_id;
+    const isCompletedFlag = Boolean(completed);
 
     // 3. Upsert completion record
-    await executePrepared<ResultSetHeader>(
-      `INSERT INTO lesson_progress (user_id, course_id, lesson_id, is_completed, completed_at)
-       VALUES (?, ?, ?, TRUE, CURRENT_TIMESTAMP)
-       ON DUPLICATE KEY UPDATE is_completed = TRUE, completed_at = CURRENT_TIMESTAMP`,
-      [userId, canonicalCourseId, canonicalLessonId]
-    );
+    if (isCompletedFlag) {
+      await executePrepared<ResultSetHeader>(
+        `INSERT INTO lesson_progress (user_id, course_id, lesson_id, is_completed, completed_at)
+         VALUES (?, ?, ?, TRUE, CURRENT_TIMESTAMP)
+         ON DUPLICATE KEY UPDATE is_completed = TRUE, completed_at = CURRENT_TIMESTAMP`,
+        [userId, canonicalCourseId, canonicalLessonId]
+      );
+    } else {
+      await executePrepared<ResultSetHeader>(
+        `INSERT INTO lesson_progress (user_id, course_id, lesson_id, is_completed, completed_at)
+         VALUES (?, ?, ?, FALSE, NULL)
+         ON DUPLICATE KEY UPDATE is_completed = FALSE, completed_at = NULL`,
+        [userId, canonicalCourseId, canonicalLessonId]
+      );
+    }
 
     // 4. Calculate total published lessons vs completed published lessons
     const [totalRows] = await executePrepared<RowDataPacket[]>(
@@ -255,8 +304,8 @@ export class LessonService {
     await executePrepared<ResultSetHeader>(
       `UPDATE enrollments 
        SET progress_percentage = ?, 
-           status = IF(? = 1, 'completed', status),
-           completed_at = IF(? = 1 AND completed_at IS NULL, CURRENT_TIMESTAMP, completed_at),
+           status = IF(? = 1, 'completed', IF(status = 'completed', 'active', status)),
+           completed_at = IF(? = 1, COALESCE(completed_at, CURRENT_TIMESTAMP), NULL),
            last_accessed_at = CURRENT_TIMESTAMP
        WHERE user_id = ? AND course_id = ?`,
       [progressPercentage, isFinished ? 1 : 0, isFinished ? 1 : 0, userId, canonicalCourseId]
@@ -268,15 +317,24 @@ export class LessonService {
       [userId, canonicalCourseId]
     );
 
-    return {
+    const progressPayload = {
       courseId: canonicalCourseId,
       lessonId: canonicalLessonId,
-      isCompleted: true,
+      isCompleted: isCompletedFlag,
       totalLessons,
+      completedCount,
       completedLessonsCount: completedCount,
       progressPercentage,
       completedLessonIds: completedList.map((r) => r.lesson_id),
     };
+
+    try {
+      realtimeServer.sendToUser(userId, 'progress:updated', progressPayload);
+    } catch {
+      // Non-blocking in serverless mode
+    }
+
+    return progressPayload;
   }
 }
 
