@@ -1041,7 +1041,7 @@ export const ProfilePage: React.FC = () => {
                                 View Live &rarr;
                               </Link>
                               <Link
-                                to="/instructor/dashboard?view=classes"
+                                to={`/instructor/courses/${course.id}/modules`}
                                 className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
                               >
                                 Edit Modules

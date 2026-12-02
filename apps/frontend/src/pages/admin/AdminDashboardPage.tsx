@@ -41,7 +41,6 @@ import { NotificationDropdown } from '../../components/notifications/Notificatio
 import { Modal } from '../../components/ui/Modal';
 import { analyticsService } from '../../services/analyticsService';
 import { SuperAdminSystemStatus } from '../../components/admin/SuperAdminSystemStatus';
-import { CourseCurriculumModal } from '../../components/instructor/CourseCurriculumModal';
 import {
   AdminApiService,
   AdminStats,
@@ -180,12 +179,6 @@ export const AdminDashboardPage: React.FC = () => {
 
   const [createCourseModal, setCreateCourseModal] = useState(false);
   const [editingAdminCourseId, setEditingAdminCourseId] = useState<string | null>(null);
-  const [curriculumModalCourse, setCurriculumModalCourse] = useState<{
-    id: string;
-    code: string;
-    title: string;
-    category?: string;
-  } | null>(null);
   const [isAdminUploadingImage, setIsAdminUploadingImage] = useState(false);
   const [isCreatingCourse, setIsCreatingCourse] = useState(false);
   const [courseCreateError, setCourseCreateError] = useState<string | null>(null);
@@ -498,14 +491,13 @@ export const AdminDashboardPage: React.FC = () => {
         };
         setCoursesList((prev) => [normalizedCreated, ...prev]);
         showToast(
-          `Course "${normalizedCreated.title}" created! Add syllabus modules below.`
+          `Course "${normalizedCreated.title}" created! Opening modules studio...`
         );
-        setCurriculumModalCourse({
-          id: normalizedCreated.id,
-          code: normalizedCreated.code,
-          title: normalizedCreated.title,
-          category: normalizedCreated.category,
-        });
+        setCreateCourseModal(false);
+        setEditingAdminCourseId(null);
+        setCourseCreateError(null);
+        navigate(`/admin/courses/${normalizedCreated.id}/modules`);
+        return;
       }
 
       setCreateCourseModal(false);
@@ -1994,16 +1986,9 @@ export const AdminDashboardPage: React.FC = () => {
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setCurriculumModalCourse({
-                                    id: c.id,
-                                    code: c.code,
-                                    title: c.title,
-                                    category: c.category,
-                                  })
-                                }
+                                onClick={() => navigate(`/admin/courses/${c.id}/modules`)}
                                 className="inline-flex items-center gap-1 text-[10px] bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-md font-semibold cursor-pointer"
-                                title="Add or manage syllabus modules, videos, documents & quizzes"
+                                title="Open modules page for this course"
                               >
                                 <Layers className="w-3 h-3" />
                                 <span>Modules</span>
@@ -2929,13 +2914,9 @@ export const AdminDashboardPage: React.FC = () => {
                     onClick={() => {
                       const targetId = editingAdminCourseId;
                       setCreateCourseModal(false);
+                      setEditingAdminCourseId(null);
                       setCourseCreateError(null);
-                      setCurriculumModalCourse({
-                        id: targetId,
-                        code: newCourseData.code || 'CRS',
-                        title: newCourseData.title || 'Course',
-                        category: newCourseData.category,
-                      });
+                      navigate(`/admin/courses/${targetId}/modules`);
                     }}
                     className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-full font-semibold cursor-pointer"
                   >
@@ -3502,30 +3483,6 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Course Syllabus & Modules Authoring Modal */}
-      {curriculumModalCourse && (
-        <CourseCurriculumModal
-          isOpen={Boolean(curriculumModalCourse)}
-          onClose={() => setCurriculumModalCourse(null)}
-          course={curriculumModalCourse}
-          onModulesUpdated={(moduleCount) => {
-            if (typeof moduleCount === 'number') {
-              setCoursesList((prev) =>
-                prev.map((c) =>
-                  c.id === curriculumModalCourse.id ? { ...c, totalModules: moduleCount } : c
-                )
-              );
-            }
-            AdminApiService.getCourses({ limit: 50 })
-              .then((res) => {
-                const updated = Array.isArray(res) ? res : res?.courses || [];
-                if (updated.length > 0) setCoursesList(updated);
-              })
-              .catch(() => {});
-          }}
-        />
       )}
     </div>
   );

@@ -19,7 +19,6 @@ import {
 import { CourseService } from '../../services/courseService';
 import { useAuth } from '../../context/AuthContext';
 import { Modal } from '../../components/ui/Modal';
-import { CourseCurriculumModal } from '../../components/instructor/CourseCurriculumModal';
 import { MediaLibrarySection } from '../../components/instructor/MediaLibrarySection';
 import { NotificationDropdown } from '../../components/notifications/NotificationDropdown';
 import { analyticsService } from '../../services/analyticsService';
@@ -83,12 +82,6 @@ export const InstructorDashboardPage: React.FC = () => {
   const [studentSearch, setStudentSearch] = useState('');
   const [gradingFilter, setGradingFilter] = useState<'pending' | 'done'>('pending');
   const [createCourseModal, setCreateCourseModal] = useState(false);
-  const [curriculumModalCourse, setCurriculumModalCourse] = useState<{
-    id: string;
-    code: string;
-    title: string;
-    category?: string;
-  } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Real Database-Backed Instructor Analytics
@@ -515,15 +508,12 @@ export const InstructorDashboardPage: React.FC = () => {
         const created = await CourseService.createCourse(payload);
         savedCourseId = created?.id || savedCourseId;
         triggerToast(
-          `Course "${trimmedTitle}" created! You can now add syllabus modules, videos, documents, and Gemini quizzes.`
+          `Course "${trimmedTitle}" created! Opening syllabus modules page...`
         );
         setCreateCourseModal(false);
-        setCurriculumModalCourse({
-          id: savedCourseId,
-          code: trimmedCode,
-          title: trimmedTitle,
-          category: newCourse.category,
-        });
+        setEditingCourseId(null);
+        navigate(`/instructor/courses/${savedCourseId}/modules`);
+        return;
       }
 
       if (!editingCourseId) {
@@ -913,12 +903,7 @@ export const InstructorDashboardPage: React.FC = () => {
                     const targetId = editingCourseId;
                     setCreateCourseModal(false);
                     setEditingCourseId(null);
-                    setCurriculumModalCourse({
-                      id: targetId,
-                      code: newCourse.code,
-                      title: newCourse.title,
-                      category: newCourse.category,
-                    });
+                    navigate(`/instructor/courses/${targetId}/modules`);
                   }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-xl font-semibold transition cursor-pointer"
                 >
@@ -1282,14 +1267,7 @@ export const InstructorDashboardPage: React.FC = () => {
                         >
                           <span
                             className="text-studio-blue font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-                            onClick={() =>
-                              setCurriculumModalCourse({
-                                id: c.id,
-                                code: c.code,
-                                title: c.name,
-                                category: (c as any).category,
-                              })
-                            }
+                            onClick={() => navigate(`/instructor/courses/${c.id}/modules`)}
                           >
                             <BookOpen className="w-3 h-3 text-studio-blue" />
                             <span>Modules &amp; AI Quizzes</span>
@@ -1334,14 +1312,7 @@ export const InstructorDashboardPage: React.FC = () => {
                           <button
                             type="button"
                             className="dash-mini bg-slate-900 text-white hover:bg-black font-semibold flex items-center gap-1 cursor-pointer"
-                            onClick={() =>
-                              setCurriculumModalCourse({
-                                id: draft.id,
-                                code: draft.code,
-                                title: draft.title,
-                                category: draft.category,
-                              })
-                            }
+                            onClick={() => navigate(`/instructor/courses/${draft.id}/modules`)}
                           >
                             <BookOpen className="w-3 h-3 text-studio-lime" />
                             <span>Modules &amp; Quizzes</span>
@@ -1589,14 +1560,7 @@ export const InstructorDashboardPage: React.FC = () => {
                         >
                           <span
                             className="text-studio-blue font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-                            onClick={() =>
-                              setCurriculumModalCourse({
-                                id: c.id,
-                                code: c.code,
-                                title: c.name,
-                                category: (c as any).category,
-                              })
-                            }
+                            onClick={() => navigate(`/instructor/courses/${c.id}/modules`)}
                           >
                             <BookOpen className="w-3 h-3 text-studio-blue" />
                             <span>Modules &amp; AI Quizzes</span>
@@ -1639,11 +1603,9 @@ export const InstructorDashboardPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            setCurriculumModalCourse({
-                              id: (selectedClass as any).id || selectedClass.code.toLowerCase(),
-                              code: selectedClass.code,
-                              title: selectedClass.name,
-                            })
+                            navigate(
+                              `/instructor/courses/${(selectedClass as any).id || selectedClass.code.toLowerCase()}/modules`
+                            )
                           }
                           className="px-3 py-1 bg-studio-ink text-white rounded-xl text-xs font-semibold hover:bg-black flex items-center gap-1.5 shadow-xs cursor-pointer"
                         >
@@ -1747,14 +1709,7 @@ export const InstructorDashboardPage: React.FC = () => {
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() =>
-                            setCurriculumModalCourse({
-                              id: draft.id,
-                              code: draft.code,
-                              title: draft.title,
-                              category: draft.category,
-                            })
-                          }
+                          onClick={() => navigate(`/instructor/courses/${draft.id}/modules`)}
                           className="dash-mini inline-flex items-center gap-1.5 font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 cursor-pointer"
                         >
                           <BookOpen className="w-3 h-3 text-blue-600" />
@@ -2023,18 +1978,6 @@ export const InstructorDashboardPage: React.FC = () => {
           </div>
         )}
       </main>
-
-      {/* Course Curriculum, Video/Document Upload & Gemini AI Quiz Modal */}
-      {curriculumModalCourse && (
-        <CourseCurriculumModal
-          isOpen={Boolean(curriculumModalCourse)}
-          onClose={() => setCurriculumModalCourse(null)}
-          course={curriculumModalCourse}
-          onModulesUpdated={() => {
-            loadInstructorData();
-          }}
-        />
-      )}
 
       {/* Toast Alert Feedback */}
       {toastMessage && (

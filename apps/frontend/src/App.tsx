@@ -7,6 +7,7 @@ import { PublicLayout } from './components/layout/PublicLayout';
 import { HomePage } from './pages/HomePage';
 import { CoursesPage } from './pages/CoursesPage';
 import { CourseDetailPage } from './pages/CourseDetailPage';
+import { CourseModulesPage } from './pages/CourseModulesPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
@@ -207,6 +208,22 @@ export const App: React.FC = () => {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/admin/courses/:courseId/modules"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.SUPER_ADMIN]}>
+                <CourseModulesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/courses/:courseId/modules"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.INSTRUCTOR, UserRole.ADMIN, UserRole.SUPER_ADMIN]}>
+                <CourseModulesPage />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Learning Workspace Routes (Accessible to active learners and faculty) */}
           <Route
@@ -240,6 +257,14 @@ export const App: React.FC = () => {
             element={
               <ProtectedRoute allowedRoles={[UserRole.INSTRUCTOR]}>
                 <InstructorDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/instructor/courses/:courseId/modules"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.INSTRUCTOR, UserRole.ADMIN, UserRole.SUPER_ADMIN]}>
+                <CourseModulesPage />
               </ProtectedRoute>
             }
           />
