@@ -156,12 +156,7 @@ export class QuizService {
         questionText: q.question_text,
         questionType: q.question_type,
         displayOrder: q.display_order,
-        options: (optionsByQuestion.get(q.id) || []).map((o) => ({
-          id: o.id,
-          questionId: o.question_id,
-          optionText: o.option_text,
-          displayOrder: o.display_order,
-        })),
+        options: optionsByQuestion.get(q.id) || [],
         // Explanation only exposed if student already attempted
         explanation: latestAttempt ? q.explanation || undefined : undefined,
       })),

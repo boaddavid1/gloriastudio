@@ -23,7 +23,8 @@ import {
   Copy,
   Captions,
 } from 'lucide-react';
-import { LessonDetail, QuizDetail } from '@elearning/shared';
+import { LessonDetail, QuizDetail, UserRole } from '@elearning/shared';
+import { useAuth } from '../../context/AuthContext';
 import { LessonService } from '../../services/lessonService';
 import { CourseService } from '../../services/courseService';
 import { QuizService } from '../../services/quizService';
@@ -139,6 +140,7 @@ export const LessonLearningPage: React.FC = () => {
     lessonId?: string;
   }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
 
@@ -370,14 +372,18 @@ export const LessonLearningPage: React.FC = () => {
     };
   }, [initialCourseId, effectiveLessonId, resolvedContext]);
 
-  // Default tab once the lesson payload resolves: Video if lecture video exists, else Material/Notes
+  // Default tab once the lesson payload resolves: honor ?tab= query param, else Video if lecture video exists, else Material/Notes
   useEffect(() => {
     if (!lesson) return;
     if (initializedTabForLessonRef.current !== lesson.id) {
       initializedTabForLessonRef.current = lesson.id;
-      setActiveTab(lesson.videoUrl && lesson.videoUrl.trim().length > 0 ? 'video' : 'notes');
+      if (requestedTab === 'quiz' || requestedTab === 'notes' || requestedTab === 'lab' || requestedTab === 'video') {
+        setActiveTab(requestedTab);
+      } else {
+        setActiveTab(lesson.videoUrl && lesson.videoUrl.trim().length > 0 ? 'video' : 'notes');
+      }
     }
-  }, [lesson]);
+  }, [lesson, requestedTab]);
 
   // Sync active tab when query param changes (e.g., ?tab=quiz)
   useEffect(() => {
@@ -476,6 +482,21 @@ export const LessonLearningPage: React.FC = () => {
 
   const isCurrentCompleted = !!completedLessonMap[effectiveLessonId];
 
+  const getCertificatesTargetUrl = (overrideCourseId?: string) => {
+    const cid = overrideCourseId || paramCourseId || activeCourseId || course?.id || '';
+    return cid
+      ? `/student/dashboard?view=certificates&courseId=${encodeURIComponent(cid)}&claim=1`
+      : '/student/dashboard?view=certificates';
+  };
+
+  const handleGoToCertificates = (overrideCourseId?: string) => {
+    if (user && user.role !== UserRole.STUDENT) {
+      showToast('Quiz passed! Switch to a student account to claim a course certificate.');
+      return;
+    }
+    navigate(getCertificatesTargetUrl(overrideCourseId));
+  };
+
   const handleNavigateLesson = (targetLessonId: string, targetModuleIndex?: number) => {
     const resolvedTargetModIndex =
       typeof targetModuleIndex === 'number'
@@ -512,7 +533,7 @@ export const LessonLearningPage: React.FC = () => {
             <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
-            <span className="font-extrabold tracking-tight text-slate-900">MEDIA VANGUARD</span>
+            <span className="font-extrabold tracking-tight text-slate-900">VANGUARD STUDIO</span>
           </div>
           <p className="mono text-xs text-slate-500">Initializing Interactive Lesson Workspace...</p>
           <StudioBarLoader color="blue" />
@@ -604,7 +625,7 @@ export const LessonLearningPage: React.FC = () => {
             <svg width="20" height="16" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
-            <span className="font-extrabold tracking-tight text-sm hidden md:inline">MEDIA VANGUARD</span>
+            <span className="font-extrabold tracking-tight text-sm hidden md:inline">VANGUARD STUDIO</span>
           </Link>
 
           <div className="h-4 w-px bg-slate-200 hidden md:block" />
@@ -689,11 +710,11 @@ export const LessonLearningPage: React.FC = () => {
             <span>AI Tools</span>
           </button>
 
-          {/* Ask Media Vanguard AI Tutor Pill */}
+          {/* Ask Vanguard Studio AI Tutor Pill */}
           <button
             onClick={() => setIsTutorOpen(true)}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#d4fb52] hover:bg-[#c2ea00] text-[#0d0d0d] shadow-xs transition-all cursor-pointer min-h-[36px]"
-            title="Ask Media Vanguard AI Tutor questions regarding this lesson"
+            title="Ask Vanguard Studio AI Tutor questions regarding this lesson"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#0d0d0d]" />
             <span>Vanguard AI</span>
@@ -1092,6 +1113,12 @@ export const LessonLearningPage: React.FC = () => {
                   {quizDetail ? (
                     <LessonQuizPanel
                       quiz={quizDetail}
+                      onProceedToCertificate={
+                        !nextLesson || isCourseFullyCompleted
+                          ? () => handleGoToCertificates()
+                          : undefined
+                      }
+                      certificateCtaLabel="Achieve Your Certificate →"
                       onPassed={async () => {
                         setLocalPassedQuizIds((prev) => ({
                           ...prev,
@@ -1102,11 +1129,19 @@ export const LessonLearningPage: React.FC = () => {
                           [effectiveLessonId]: true,
                         }));
 
-                        const resolvedId = paramCourseId || activeCourseId;
+                        const resolvedId = paramCourseId || activeCourseId || course?.id || '';
+                        let updatedCourseCompleted = false;
+
                         if (resolvedId) {
+                          if (!completedLessonMap[effectiveLessonId]) {
+                            await LessonService.markComplete(resolvedId, effectiveLessonId, true).catch(
+                              () => {}
+                            );
+                          }
                           try {
                             const updatedProg = await ProgressService.getCourseProgress(resolvedId);
                             setCourseProgress(updatedProg);
+                            updatedCourseCompleted = Boolean(updatedProg?.courseCompleted);
                             window.dispatchEvent(
                               new CustomEvent('gloria:course-progress', { detail: updatedProg })
                             );
@@ -1132,11 +1167,17 @@ export const LessonLearningPage: React.FC = () => {
                           }
                         }
 
-                        showToast(
-                          !nextLesson
-                            ? 'Compulsory Final Quiz passed! Course progress updated.'
-                            : 'Compulsory Module Quiz passed! Next module unlocked.'
-                        );
+                        const shouldMoveToCertificates = !nextLesson || updatedCourseCompleted;
+                        if (shouldMoveToCertificates) {
+                          if (!user || user.role === UserRole.STUDENT) {
+                            showToast('Quiz passed! Moving you to your certificate portal...');
+                            navigate(getCertificatesTargetUrl(resolvedId));
+                          } else {
+                            showToast('Final quiz passed! Course progress updated.');
+                          }
+                        } else {
+                          showToast('Compulsory Module Quiz passed! Next module unlocked.');
+                        }
                       }}
                     />
                   ) : (
@@ -1201,10 +1242,14 @@ export const LessonLearningPage: React.FC = () => {
                   <span>Take Compulsory Final Quiz</span>
                 </button>
               ) : isCourseFullyCompleted ? (
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-600 bg-emerald-50 px-4 py-2 rounded-full border border-emerald-200">
-                  <Award className="w-4 h-4" />
-                  <span>Course &amp; Compulsory Quizzes Completed!</span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handleGoToCertificates()}
+                  className="flex items-center gap-2 text-xs font-bold text-[#d4fb52] bg-[#0d0d0d] hover:bg-black px-5 py-2.5 rounded-full shadow-md transition-all cursor-pointer"
+                >
+                  <Award className="w-4 h-4 text-[#d4fb52]" />
+                  <span>Achieve Your Certificate →</span>
+                </button>
               ) : (
                 <Link
                   to={resolvedCourseLink}
@@ -1325,7 +1370,7 @@ export const LessonLearningPage: React.FC = () => {
       )}
       </div>
 
-      {/* Media Vanguard AI Tutor Drawer */}
+      {/* Vanguard Studio AI Tutor Drawer */}
       <StudentAiTutorDrawer
         isOpen={isTutorOpen}
         onClose={() => setIsTutorOpen(false)}

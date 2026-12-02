@@ -1,5 +1,5 @@
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
-import { executePrepared } from '../db/pool';
+import { executePrepared, pool } from '../db/pool';
 import { AppError } from '../errors/app-error';
 import { AiProviderFactory } from '../ai/provider.factory';
 import { QuizDetail, QuizQuestion, QuizOption, UserRole } from '@elearning/shared';
@@ -77,7 +77,7 @@ export class AiQuizService {
     const targetCount = isFinal ? 20 : Math.min(10, Math.max(5, options?.questionCount || 8));
 
     // 3. Prepare AI Prompt
-    const systemPrompt = `You are an elite academic curriculum designer and pedagogical assessment expert for the Media Vanguard E-Learning platform.
+    const systemPrompt = `You are an elite academic curriculum designer and pedagogical assessment expert for the Vanguard Studio E-Learning platform.
 Your task is to generate rigorous, technically authentic multiple-choice quiz questions to evaluate student comprehension.
 Every question must have exactly 4 choices with exactly 1 correct answer.
 Provide a clear, educational explanation for each question explaining why the correct answer is right.`;
@@ -203,59 +203,111 @@ Return strictly a valid JSON object matching this schema:
       quizId = insertRes.insertId;
     }
 
-    // Update module with quiz_id
-    await executePrepared(`UPDATE course_modules SET quiz_id = ? WHERE id = ?`, [quizId, moduleId]);
-
-    // Insert questions and options
+    // Batch insert questions and options (4 queries total instead of 100+ sequential round-trips)
     const savedQuestions: QuizQuestion[] = [];
 
-    for (let qIdx = 0; qIdx < payload.questions.length; qIdx++) {
-      const q = payload.questions[qIdx];
-      const qOrder = qIdx + 1;
+    if (payload.questions.length > 0) {
+      const qPlaceholders = payload.questions.map(() => '(?, ?, ?, ?, ?)').join(', ');
+      const qParams = payload.questions.flatMap((q, qIdx) => [
+        quizId,
+        q.questionText,
+        q.questionType || 'single_choice',
+        qIdx + 1,
+        q.explanation || '',
+      ]);
 
-      const [qRes] = await executePrepared<ResultSetHeader>(
+      await pool.query<ResultSetHeader>(
         `INSERT INTO quiz_questions (quiz_id, question_text, question_type, display_order, explanation)
-         VALUES (?, ?, ?, ?, ?)`,
-        [quizId, q.questionText, q.questionType || 'single_choice', qOrder, q.explanation || '']
+         VALUES ${qPlaceholders}`,
+        qParams
       );
 
-      const questionId = qRes.insertId;
-      const savedOptions: QuizOption[] = [];
+      const [insertedQuestions] = await executePrepared<RowDataPacket[]>(
+        `SELECT id, question_text, question_type, display_order, explanation
+         FROM quiz_questions
+         WHERE quiz_id = ?
+         ORDER BY display_order ASC`,
+        [quizId]
+      );
 
-      // Ensure at least one option is marked correct
-      const hasCorrect = q.options.some((o) => o.isCorrect);
-      if (!hasCorrect && q.options.length > 0) {
-        q.options[0].isCorrect = true;
+      const questionIdByOrder = new Map<number, number>();
+      for (const row of insertedQuestions) {
+        questionIdByOrder.set(Number(row.display_order), Number(row.id));
       }
 
-      for (let oIdx = 0; oIdx < q.options.length; oIdx++) {
-        const opt = q.options[oIdx];
-        const optOrder = oIdx + 1;
+      const optPlaceholders: string[] = [];
+      const optParams: unknown[] = [];
+      const questionIds: number[] = [];
 
-        const [oRes] = await executePrepared<ResultSetHeader>(
+      for (let qIdx = 0; qIdx < payload.questions.length; qIdx++) {
+        const q = payload.questions[qIdx];
+        const qOrder = qIdx + 1;
+        const questionId = questionIdByOrder.get(qOrder);
+        if (!questionId) continue;
+
+        questionIds.push(questionId);
+        const hasCorrect = q.options.some((o) => o.isCorrect);
+        if (!hasCorrect && q.options.length > 0) {
+          q.options[0].isCorrect = true;
+        }
+
+        for (let oIdx = 0; oIdx < q.options.length; oIdx++) {
+          const opt = q.options[oIdx];
+          optPlaceholders.push('(?, ?, ?, ?)');
+          optParams.push(questionId, opt.optionText, opt.isCorrect ? 1 : 0, oIdx + 1);
+        }
+      }
+
+      const optionsByQuestion = new Map<number, QuizOption[]>();
+      if (optPlaceholders.length > 0 && questionIds.length > 0) {
+        await pool.query<ResultSetHeader>(
           `INSERT INTO quiz_options (question_id, option_text, is_correct, display_order)
-           VALUES (?, ?, ?, ?)`,
-          [questionId, opt.optionText, opt.isCorrect ? 1 : 0, optOrder]
+           VALUES ${optPlaceholders.join(', ')}`,
+          optParams
         );
 
-        savedOptions.push({
-          id: oRes.insertId,
-          questionId,
-          optionText: opt.optionText,
-          displayOrder: optOrder,
-        });
+        const idPlaceholders = questionIds.map(() => '?').join(', ');
+        const [insertedOpts] = await pool.query<RowDataPacket[]>(
+          `SELECT id, question_id, option_text, display_order
+           FROM quiz_options
+           WHERE question_id IN (${idPlaceholders})
+           ORDER BY display_order ASC`,
+          questionIds
+        );
+
+        for (const optRow of insertedOpts) {
+          const qId = Number(optRow.question_id);
+          const list = optionsByQuestion.get(qId) || [];
+          list.push({
+            id: Number(optRow.id),
+            questionId: qId,
+            optionText: optRow.option_text,
+            displayOrder: Number(optRow.display_order),
+          });
+          optionsByQuestion.set(qId, list);
+        }
       }
 
-      savedQuestions.push({
-        id: questionId,
-        quizId,
-        questionText: q.questionText,
-        questionType: (q.questionType as any) || 'single_choice',
-        displayOrder: qOrder,
-        explanation: q.explanation,
-        options: savedOptions,
-      });
+      for (let qIdx = 0; qIdx < payload.questions.length; qIdx++) {
+        const q = payload.questions[qIdx];
+        const qOrder = qIdx + 1;
+        const questionId = questionIdByOrder.get(qOrder);
+        if (!questionId) continue;
+
+        savedQuestions.push({
+          id: questionId,
+          quizId,
+          questionText: q.questionText,
+          questionType: (q.questionType as any) || 'single_choice',
+          displayOrder: qOrder,
+          explanation: q.explanation,
+          options: optionsByQuestion.get(questionId) || [],
+        });
+      }
     }
+
+    // Link module to quiz only after questions and options are persisted
+    await executePrepared(`UPDATE course_modules SET quiz_id = ? WHERE id = ?`, [quizId, moduleId]);
 
     return {
       id: quizId,

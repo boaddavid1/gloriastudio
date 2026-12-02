@@ -196,7 +196,7 @@ export class CourseService {
       instructor: {
         name: r.instructor_name || 'Faculty Instructor',
         title: r.instructor_title || 'Course Instructor',
-        organization: r.instructor_org || 'Media Vanguard',
+        organization: r.instructor_org || 'Vanguard Studio',
         bio: r.instructor_bio,
         verified: true,
       },
@@ -569,15 +569,20 @@ export class CourseService {
     );
 
     // 8. Provision a compulsory module/course assessment quiz automatically so every module has one
-    try {
-      await aiQuizService.generateModuleQuiz(courseId, moduleId, {
-        isFinalModule: Boolean(data.isFinalModule),
-        questionCount: data.isFinalModule ? 20 : 8,
-        instructorId,
-        userRole: userRole ?? undefined,
-      });
-    } catch (quizErr) {
-      console.warn('[CourseService] Auto-provisioning module quiz skipped:', (quizErr as Error).message);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await aiQuizService.generateModuleQuiz(courseId, moduleId, {
+          isFinalModule: Boolean(data.isFinalModule),
+          questionCount: data.isFinalModule ? 20 : 8,
+          instructorId,
+          userRole: userRole ?? undefined,
+        });
+        break;
+      } catch (quizErr) {
+        if (attempt === 1) {
+          console.warn('[CourseService] Auto-provisioning module quiz skipped:', (quizErr as Error).message);
+        }
+      }
     }
 
     return this.getCourseById(courseId, userRole, instructorId);
@@ -623,7 +628,7 @@ export class CourseService {
       data.weeklyCommitmentHours,
       instructorInfo.name,
       instructorInfo.title || 'Course Instructor',
-      instructorInfo.org || 'Media Vanguard',
+      instructorInfo.org || 'Vanguard Studio',
       instructorInfo.bio || null,
       instructorInfo.id,
       data.overview,
