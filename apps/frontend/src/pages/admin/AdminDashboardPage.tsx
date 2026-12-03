@@ -646,7 +646,7 @@ export const AdminDashboardPage: React.FC = () => {
       const blobUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = blobUrl;
-      link.setAttribute('download', `mediavanguard-${type}-${Date.now()}.csv`);
+      link.setAttribute('download', `vanguardstudio-${type}-${Date.now()}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -2067,7 +2067,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <label className="block font-bold text-slate-700 mb-1">Platform Brand Name</label>
                   <input
                     type="text"
-                    value={platformSettings.platformName || 'Media Vanguard Academic Platform'}
+                    value={platformSettings.platformName || 'Vanguard Studio Academic Platform'}
                     onChange={(e) => setPlatformSettings({ ...platformSettings, platformName: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-medium"
                   />
@@ -2177,7 +2177,7 @@ export const AdminDashboardPage: React.FC = () => {
               <input
                 type="email"
                 required
-                placeholder="name@mediavanguard.org"
+                placeholder="name@vanguardstudio.org"
                 value={newUserData.email}
                 onChange={(e) => setNewUserData({ ...newUserData, email: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl"
@@ -2874,7 +2874,7 @@ export const AdminDashboardPage: React.FC = () => {
         </Modal>
       )}
 
-      {/* MODAL: QUICK ACTIONS (MEDIA VANGUARD COMMAND PALETTE) */}
+      {/* MODAL: QUICK ACTIONS (VANGUARD STUDIO COMMAND PALETTE) */}
       {isQuickActionModalOpen && (
         <div
           role="dialog"

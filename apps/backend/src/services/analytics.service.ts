@@ -135,7 +135,7 @@ export class AnalyticsService {
       } else if (a.activity_type === 'cert_earned') {
         description = `Earned Verified Certificate for ${a.course_title || 'Course'}`;
       } else if (a.activity_type === 'login') {
-        description = 'Authenticated to Media Vanguard Workspace';
+        description = 'Authenticated to Vanguard Studio Workspace';
       }
 
       return {

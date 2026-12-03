@@ -87,7 +87,12 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
   const [deletingModuleId, setDeletingModuleId] = useState<string | null>(null);
 
   const handleOpenQuizPreview = async (quiz: any) => {
-    if (quiz.questions && quiz.questions.length > 0) {
+    const hasCompleteQuestions =
+      Array.isArray(quiz.questions) &&
+      quiz.questions.length > 0 &&
+      quiz.questions.every((q: any) => Array.isArray(q.options) && q.options.length > 0);
+
+    if (hasCompleteQuestions) {
       setPreviewQuiz(quiz);
       return;
     }
@@ -1031,7 +1036,7 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
       {previewQuiz && (
         <div
           className={`${
-            mode === 'modal' ? 'absolute inset-0 z-60' : 'fixed inset-0 z-50'
+            mode === 'modal' ? 'absolute inset-0 z-50' : 'fixed inset-0 z-50'
           } bg-white/95 backdrop-blur-xs flex flex-col p-6 animate-in fade-in`}
         >
           <div className="flex items-center justify-between pb-3 border-b border-slate-200 max-w-4xl w-full mx-auto">
@@ -1057,31 +1062,43 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
                 <p className="text-xs text-slate-400">Retrieving verified rubric from the academic database.</p>
               </div>
             ) : previewQuiz.questions && previewQuiz.questions.length > 0 ? (
-              previewQuiz.questions.map((q: any, i: number) => (
+              previewQuiz.questions.map((q: any, i: number) => {
+                const cleanQuestionText = String(q.questionText || q.question_text || '')
+                  .replace(/^\[Final Exam Q\d+\]\s*(?:Regarding\s+.+?\s+principles:\s*)?/i, '')
+                  .replace(/^\[Module Question \d+\]\s*/i, '');
+                const optionsList = Array.isArray(q.options) ? q.options : [];
+
+                return (
                 <div key={q.id || i} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
                   <div className="flex items-start gap-2">
                     <span className="text-xs font-mono font-bold text-slate-500">Q{i + 1}.</span>
-                    <p className="text-xs font-semibold text-slate-900 flex-1">{q.questionText}</p>
+                    <p className="text-xs font-semibold text-slate-900 flex-1">{cleanQuestionText}</p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                    {q.options?.map((opt: any, oIdx: number) => (
-                      <div
-                        key={opt.id || oIdx}
-                        className={`p-2 rounded-lg text-xs font-medium border ${
-                          opt.isCorrect
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950 font-bold'
-                            : 'bg-white border-slate-200 text-slate-700'
-                        }`}
-                      >
-                        <span className="font-mono text-[11px] mr-1.5 text-slate-400">
-                          {String.fromCharCode(65 + oIdx)}.
-                        </span>
-                        <span>{opt.optionText}</span>
-                        {opt.isCorrect && <span className="ml-1 text-emerald-600">✓ Correct Answer</span>}
-                      </div>
-                    ))}
-                  </div>
+                  {optionsList.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                      {optionsList.map((opt: any, oIdx: number) => (
+                        <div
+                          key={opt.id || oIdx}
+                          className={`p-2 rounded-lg text-xs font-medium border ${
+                            opt.isCorrect
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-950 font-bold'
+                              : 'bg-white border-slate-200 text-slate-700'
+                          }`}
+                        >
+                          <span className="font-mono text-[11px] mr-1.5 text-slate-400">
+                            {String.fromCharCode(65 + oIdx)}.
+                          </span>
+                          <span>{opt.optionText || opt.option_text || opt.text}</span>
+                          {opt.isCorrect && <span className="ml-1 text-emerald-600">✓ Correct Answer</span>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                      No answer choices found for this question. Regenerate the quiz to populate alternative answers.
+                    </p>
+                  )}
 
                   {q.explanation && (
                     <div className="text-[11px] text-slate-600 bg-white p-2.5 rounded-lg border border-slate-100 flex items-start gap-1.5 mt-2">
@@ -1090,7 +1107,8 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
                     </div>
                   )}
                 </div>
-              ))
+                );
+              })
             ) : (
               <div className="flex flex-col items-center justify-center py-20 text-center text-slate-400 space-y-3">
                 <HelpCircle className="w-10 h-10 text-slate-300 mx-auto" />

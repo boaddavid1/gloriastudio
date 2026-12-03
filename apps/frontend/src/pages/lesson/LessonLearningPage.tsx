@@ -1112,6 +1112,7 @@ export const LessonLearningPage: React.FC = () => {
                 <div className="bg-white border border-slate-200/80 rounded-2xl p-6 md:p-8 shadow-xs">
                   {quizDetail ? (
                     <LessonQuizPanel
+                      key={quizDetail.id}
                       quiz={quizDetail}
                       onProceedToCertificate={
                         !nextLesson || isCourseFullyCompleted

@@ -373,7 +373,7 @@ export function getMockLessonDetail(lessonId: string, customCourseId?: string): 
   };
 
   const courseId = customCourseId || course?.id || 'course-workspace';
-  const courseTitle = course?.title || 'Media Vanguard Course Workspace';
+  const courseTitle = course?.title || 'Vanguard Studio Course Workspace';
 
   // Calculate prev and next lessons in current course syllabus
   let prevId: string | undefined = undefined;

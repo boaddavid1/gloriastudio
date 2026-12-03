@@ -105,7 +105,7 @@ describe('Course Endpoints (/api/v1/courses)', () => {
         instructor: {
           name: 'Instructor User',
           title: 'Author',
-          organization: 'Media Vanguard',
+          organization: 'Vanguard Studio',
           bio: null,
           verified: true,
         },

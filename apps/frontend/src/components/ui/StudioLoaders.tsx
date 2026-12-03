@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 
 /**
  * ============================================================================
- * FULL-SCREEN STUDIO SCREEN LOADER (Aeline Learn / Media Vanguard Loader)
+ * FULL-SCREEN STUDIO SCREEN LOADER (Aeline Learn / Vanguard Studio Loader)
  * ============================================================================
  */
 export interface StudioScreenLoaderProps {
@@ -26,7 +26,7 @@ const DEFAULT_MESSAGES = [
 
 export const StudioScreenLoader: React.FC<StudioScreenLoaderProps> = ({
   isOpen = true,
-  title = 'Media Vanguard',
+  title = 'Vanguard Studio',
   subtitle = 'Getting your classroom ready',
   messages = DEFAULT_MESSAGES,
   durationMs = 2800,

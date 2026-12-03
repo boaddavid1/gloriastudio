@@ -36,7 +36,7 @@ describe('Certificate Endpoints (/api/v1/certificates)', () => {
           courseTitle: 'Full-Stack Systems & Resilient Web Engineering',
           studentName: 'Jane Doe',
           instructorName: 'Kofi Mensah',
-          issuingOrganization: 'Media Vanguard Academy',
+          issuingOrganization: 'Vanguard Studio Academy',
           issuedAt: '2026-11-12T10:00:00Z',
           criteriaMet: {
             completedLessons: 12,
@@ -112,7 +112,7 @@ describe('Certificate Endpoints (/api/v1/certificates)', () => {
         studentName: 'Jane Doe',
         courseTitle: 'Full-Stack Systems & Resilient Web Engineering',
         instructorName: 'Kofi Mensah',
-        issuingOrganization: 'Media Vanguard Academy',
+        issuingOrganization: 'Vanguard Studio Academy',
         issuedAt: '2026-11-12T12:00:00Z',
         criteriaMet: {
           completedLessons: 10,
@@ -146,7 +146,7 @@ describe('Certificate Endpoints (/api/v1/certificates)', () => {
           studentName: 'Jane Doe',
           courseTitle: 'Introduction to Modern Web Development',
           instructorName: 'Amina Bello',
-          issuingOrganization: 'Media Vanguard Academy',
+          issuingOrganization: 'Vanguard Studio Academy',
           issuedAt: '2026-11-10T14:00:00Z',
           criteriaMet: {
             completedLessons: 8,

@@ -162,7 +162,7 @@ export const CoursesPage: React.FC = () => {
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
               <span className="font-semibold text-white">Student Dashboard Synced:</span>
               <span className="text-slate-300">
-                Curriculum catalog linked to your active coursework ({user?.fullName || 'Learner'})
+                Course catalog linked to your active coursework ({user?.fullName || 'Learner'})
               </span>
             </div>
             <div className="flex items-center gap-3">
@@ -201,7 +201,7 @@ export const CoursesPage: React.FC = () => {
             <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
-            <span>MEDIA VANGUARD</span>
+            <span>VANGUARD STUDIO</span>
           </Link>
           <span className="dash-role mono">Student Portal</span>
 
@@ -212,14 +212,6 @@ export const CoursesPage: React.FC = () => {
             <span>▦</span>
             <span>Dashboard</span>
           </Link>
-          <button
-            type="button"
-            data-v="courses"
-            aria-current="page"
-          >
-            <span>◫</span>
-            <span>Curriculum</span>
-          </button>
           <Link
             to="/student/dashboard?view=courses"
             className="dash-nav-link"
@@ -260,7 +252,7 @@ export const CoursesPage: React.FC = () => {
             >
               <span className="flex items-center gap-2">
                 <Sparkles className="w-3.5 h-3.5 text-violet-600" />
-                <span className="font-medium">Media Vanguard AI Tutor</span>
+                <span className="font-medium">Vanguard Studio AI Tutor</span>
               </span>
               <span className="text-[10px] font-mono text-violet-600 font-semibold bg-violet-100 px-1.5 py-0.5 rounded">
                 Active
@@ -270,8 +262,8 @@ export const CoursesPage: React.FC = () => {
 
           {/* Platform Hub Notice */}
           <div className="dash-up lime">
-            <b>Curriculum Hub</b>
-            Explore programmes, review learning objectives, and track your syllabus progress.
+            <b>Course Hub</b>
+            Explore programmes, review learning objectives, and track your course progress.
           </div>
         </nav>
 
@@ -281,7 +273,7 @@ export const CoursesPage: React.FC = () => {
           <div className="cat-bar flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="mono text-xs font-semibold px-2.5 py-1 rounded bg-studio-lime/25 text-studio-ink border border-studio-lime/40">
-                Active Curriculum
+                Course Catalog
               </span>
               <Link
                 to="/student/dashboard"

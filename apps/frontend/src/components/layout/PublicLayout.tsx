@@ -68,9 +68,9 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
               </div>
               <div>
                 <span className="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center space-x-1.5">
-                  <span>MEDIA</span>
+                  <span>VANGUARD</span>
                   <span className="text-electric-400 font-medium text-xs px-2 py-0.5 rounded bg-surface-800 border border-surface-700">
-                    VANGUARD
+                    STUDIO
                   </span>
                 </span>
                 <span className="text-[11px] text-slate-400 hidden sm:block tracking-wide">
@@ -320,7 +320,7 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
                 <div className="p-1.5 rounded-lg bg-electric-600/10 border border-electric-500/20 text-electric-400">
                   <BookOpen className="w-4 h-4" />
                 </div>
-                <span className="font-bold text-white text-base">MEDIA VANGUARD</span>
+                <span className="font-bold text-white text-base">VANGUARD STUDIO</span>
               </div>
               <p className="text-slate-400 leading-relaxed text-xs">
                 A purpose-built education and media technology studio equipping developers, researchers, and creators with practical engineering competencies across Africa.
@@ -372,7 +372,7 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
           </div>
 
           <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-slate-500 text-[11px] gap-3">
-            <p>&copy; {new Date().getFullYear()} Media Vanguard E-Learning &amp; Media Studio. All rights reserved.</p>
+            <p>&copy; {new Date().getFullYear()} Vanguard Studio E-Learning &amp; Media Studio. All rights reserved.</p>
             <div className="flex space-x-4">
               <span className="hover:text-slate-400 cursor-pointer">Privacy Charter</span>
               <span>&bull;</span>

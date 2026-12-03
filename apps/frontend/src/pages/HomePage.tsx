@@ -381,7 +381,7 @@ export const HomePage: React.FC = () => {
         {/* Bento 1: Large Gradient Card with Interactive Kata Terminal */}
         <div className="studio-card studio-k1">
           <div className="top">
-            <strong>MEDIA VANGUARD LABS</strong>
+            <strong>VANGUARD STUDIO LABS</strong>
             <span className="chip text-xs font-mono font-bold">PROD</span>
           </div>
 

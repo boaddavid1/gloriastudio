@@ -32,7 +32,7 @@ const RoleBasedDashboardRedirect: React.FC = () => {
   if (isLoading) {
     return (
       <StudioScreenLoader
-        title="Media Vanguard"
+        title="Vanguard Studio"
         subtitle="Resolving your studio workspace..."
         messages={[
           'Resolving workspace credentials',
@@ -73,7 +73,7 @@ class AppErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('Media Vanguard UI error boundary caught:', error, info);
+    console.error('Vanguard Studio UI error boundary caught:', error, info);
   }
 
   render() {
@@ -338,6 +338,14 @@ export const App: React.FC = () => {
             path="/profile"
             element={
               <ProtectedRoute allowedRoles={[UserRole.STUDENT, UserRole.INSTRUCTOR, UserRole.ADMIN, UserRole.SUPER_ADMIN]}>
+                <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/profile"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.STUDENT]}>
                 <ProfilePage />
               </ProtectedRoute>
             }

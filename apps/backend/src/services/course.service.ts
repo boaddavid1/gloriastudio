@@ -321,30 +321,35 @@ export class CourseService {
 
           const optionsByQuestion = new Map<number, any[]>();
           for (const opt of optionRows) {
-            const list = optionsByQuestion.get(opt.question_id) || [];
+            const qId = Number(opt.question_id);
+            const list = optionsByQuestion.get(qId) || [];
             list.push({
-              id: opt.id,
-              questionId: opt.question_id,
+              id: Number(opt.id),
+              questionId: qId,
               optionText: opt.option_text,
               isCorrect: Boolean(opt.is_correct),
-              displayOrder: opt.display_order,
+              displayOrder: Number(opt.display_order),
             });
-            optionsByQuestion.set(opt.question_id, list);
+            optionsByQuestion.set(qId, list);
           }
 
           const questionsByQuiz = new Map<number, any[]>();
           for (const q of questionRows) {
-            const list = questionsByQuiz.get(q.quiz_id) || [];
+            const quizKey = Number(q.quiz_id);
+            const qKey = Number(q.id);
+            const list = questionsByQuiz.get(quizKey) || [];
             list.push({
-              id: q.id,
-              quizId: q.quiz_id,
-              questionText: q.question_text,
+              id: qKey,
+              quizId: quizKey,
+              questionText: String(q.question_text || '')
+                .replace(/^\[Final Exam Q\d+\]\s*(?:Regarding\s+.+?\s+principles:\s*)?/i, '')
+                .replace(/^\[Module Question \d+\]\s*/i, ''),
               questionType: q.question_type,
-              displayOrder: q.display_order,
+              displayOrder: Number(q.display_order),
               explanation: q.explanation,
-              options: optionsByQuestion.get(q.id) || [],
+              options: optionsByQuestion.get(qKey) || [],
             });
-            questionsByQuiz.set(q.quiz_id, list);
+            questionsByQuiz.set(quizKey, list);
           }
 
           for (const qr of quizRows) {

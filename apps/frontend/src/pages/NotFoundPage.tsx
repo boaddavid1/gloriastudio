@@ -18,7 +18,7 @@ export const NotFoundPage: React.FC = () => {
           Page Not Located
         </h1>
         <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-          The requested route does not exist in the Media Vanguard navigation index. Please check the URL or return to the main catalogue.
+          The requested route does not exist in the Vanguard Studio navigation index. Please check the URL or return to the main catalogue.
         </p>
       </div>
 

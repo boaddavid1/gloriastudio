@@ -1,11 +1,19 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { BrowserRouter } from 'react-router-dom';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from '../context/AuthContext';
 import { StudentDashboardPage } from '../pages/student/StudentDashboardPage';
 import { InstructorDashboardPage } from '../pages/instructor/InstructorDashboardPage';
+import { certificateService } from '../services/certificateService';
+import { EnrollmentService } from '../services/enrollmentService';
+import { analyticsService } from '../services/analyticsService';
+import { CourseService } from '../services/courseService';
 
 describe('Dashboards', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
   describe('StudentDashboardPage', () => {
     it('renders learner greeting, progress indicators, and active course', () => {
       render(
@@ -35,8 +43,61 @@ describe('Dashboards', () => {
       const aiTutorBtn = screen.getAllByRole('button', { name: /AI Tutor/i })[0];
       fireEvent.click(aiTutorBtn);
 
-      expect(screen.getByRole('heading', { name: /Media Vanguard AI Tutor/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Vanguard Studio AI Tutor/i })).toBeInTheDocument();
       expect(screen.getByLabelText(/Close AI Tutor panel/i)).toBeInTheDocument();
+    });
+
+    it('auto-claims and displays certificate modal when navigated with ?view=certificates&courseId=...&claim=1', async () => {
+      vi.spyOn(EnrollmentService, 'getMyEnrollments').mockResolvedValue([
+        {
+          id: 1,
+          userId: 1,
+          courseId: 'cert-101',
+          courseTitle: 'AI Systems Mastery',
+          courseCode: 'CERT101',
+          instructorName: 'Dr. Owusu',
+          status: 'completed',
+          progressPercent: 100,
+          enrolledAt: new Date().toISOString(),
+        } as any,
+      ]);
+      vi.spyOn(CourseService, 'getCourses').mockResolvedValue({ courses: [], total: 0 });
+      vi.spyOn(analyticsService, 'getStudentAnalytics').mockResolvedValue({
+        totalStudyHours: 12,
+        currentStreak: 3,
+        lessonsCompleted: 4,
+        overallAccuracy: 95,
+        averageQuizScore: 95,
+        passedQuizzesCount: 1,
+        weeklyHours: [],
+      } as any);
+      vi.spyOn(certificateService, 'getMyCertificates').mockResolvedValue([]);
+      const claimSpy = vi.spyOn(certificateService, 'claimCertificate').mockResolvedValue({
+        id: 'cert-rec-1',
+        userId: 1,
+        studentName: 'Amara Okafor',
+        courseId: 'cert-101',
+        courseTitle: 'AI Systems Mastery',
+        certificateCode: 'CERT-VANGUARD-2026',
+        instructorName: 'Dr. Owusu',
+        issuingOrganization: 'Media Vanguard Studio',
+        issuedAt: '2026-12-02T00:00:00.000Z',
+        completionPercentage: 100,
+      } as any);
+
+      render(
+        <MemoryRouter initialEntries={['/student/dashboard?view=certificates&courseId=cert-101&claim=1']}>
+          <AuthProvider>
+            <StudentDashboardPage />
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(claimSpy).toHaveBeenCalledWith('cert-101');
+        expect(screen.getByRole('button', { name: /Print or save as PDF/i })).toBeInTheDocument();
+        expect(screen.getAllByText(/CERT-VANGUARD-2026/i).length).toBeGreaterThan(0);
+      });
     });
   });
 

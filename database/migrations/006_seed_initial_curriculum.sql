@@ -74,7 +74,7 @@ INSERT IGNORE INTO courses (
   940,
   'Nnedi Okonkwo',
   'Creative Director & Documentary Filmmaker',
-  'Pan-African Media Vanguard',
+  'Pan-African Vanguard Studio',
   'Award-winning narrative creator whose investigative cultural shorts have screened internationally.',
   'Transform raw footage into gripping educational and cultural media. Discover how to record broadcast-clarity audio in noisy environments, compose narrative video arcs, and export optimized HLS/DASH media streams tailored for mobile-first consumption across the continent.',
   '["Master field audio capture, noise gating, and dialogue equalization using open tools","Structure engaging short-form and long-form visual narratives with rhythmic pacing","Encode multi-bitrate video streams supporting adaptive mobile networks without buffering","Design interactive decision-tree branching videos using HTML5 video and media events"]',

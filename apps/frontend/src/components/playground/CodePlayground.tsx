@@ -20,7 +20,7 @@ export const CodePlayground: React.FC<CodePlaygroundProps> = ({
 }) => {
   const initialHtml = exercise?.initialHtml || defaultHtml || '<!-- Welcome to African Web Studio -->\n<div class="banner">\n  <h1>Hello, African Tech Innovators!</h1>\n  <p>Start editing this HTML, CSS, and JS to build your live web interface.</p>\n  <button id="cta-btn">Click Me</button>\n</div>';
   const initialCss = exercise?.initialCss || defaultCss || '/* Styles */\nbody {\n  font-family: system-ui, sans-serif;\n  background: #f1f5f9;\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  height: 100vh;\n  margin: 0;\n}\n.banner {\n  background: #ffffff;\n  padding: 32px;\n  border-radius: 12px;\n  box-shadow: 0 4px 6px rgba(0,0,0,0.05);\n  text-align: center;\n}\nh1 {\n  color: #1e293b;\n  font-size: 20px;\n}\nbutton {\n  background: #2563eb;\n  color: #fff;\n  border: none;\n  padding: 10px 20px;\n  border-radius: 6px;\n  cursor: pointer;\n  font-weight: 600;\n}';
-  const initialJs = exercise?.initialJs || defaultJs || '// Script\nconst btn = document.getElementById("cta-btn");\nif (btn) {\n  btn.addEventListener("click", () => {\n    alert("Welcome to Media Vanguard Sandbox!");\n    console.log("Interactive button clicked at " + new Date().toLocaleTimeString());\n  });\n}';
+  const initialJs = exercise?.initialJs || defaultJs || '// Script\nconst btn = document.getElementById("cta-btn");\nif (btn) {\n  btn.addEventListener("click", () => {\n    alert("Welcome to Vanguard Studio Sandbox!");\n    console.log("Interactive button clicked at " + new Date().toLocaleTimeString());\n  });\n}';
 
   const [activeTab, setActiveTab] = useState<'html' | 'css' | 'js' | 'preview'>('html');
   const [htmlCode, setHtmlCode] = useState(initialHtml);

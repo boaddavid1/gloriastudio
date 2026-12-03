@@ -88,18 +88,19 @@ export class QuizService {
 
     const optionsByQuestion = new Map<number, any[]>();
     for (const opt of options) {
-      const list = optionsByQuestion.get(opt.question_id) || [];
+      const qId = Number(opt.question_id);
+      const list = optionsByQuestion.get(qId) || [];
       const item: any = {
-        id: opt.id,
-        questionId: opt.question_id,
+        id: Number(opt.id),
+        questionId: qId,
         optionText: opt.option_text,
-        displayOrder: opt.display_order,
+        displayOrder: Number(opt.display_order),
       };
       if (canSeeAnswers && opt.is_correct !== undefined) {
         item.isCorrect = Boolean(opt.is_correct);
       }
       list.push(item);
-      optionsByQuestion.set(opt.question_id, list);
+      optionsByQuestion.set(qId, list);
     }
 
     // Check latest attempt for this user if authenticated
@@ -151,12 +152,14 @@ export class QuizService {
       passingScore: quiz.passing_score,
       totalQuestions: questions.length,
       questions: questions.map((q) => ({
-        id: q.id,
-        quizId: q.quiz_id,
-        questionText: q.question_text,
+        id: Number(q.id),
+        quizId: Number(q.quiz_id),
+        questionText: String(q.question_text || '')
+          .replace(/^\[Final Exam Q\d+\]\s*(?:Regarding\s+.+?\s+principles:\s*)?/i, '')
+          .replace(/^\[Module Question \d+\]\s*/i, ''),
         questionType: q.question_type,
-        displayOrder: q.display_order,
-        options: optionsByQuestion.get(q.id) || [],
+        displayOrder: Number(q.display_order),
+        options: optionsByQuestion.get(Number(q.id)) || [],
         // Explanation only exposed if student already attempted
         explanation: latestAttempt ? q.explanation || undefined : undefined,
       })),

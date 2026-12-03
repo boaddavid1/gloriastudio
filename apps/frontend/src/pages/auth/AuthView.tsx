@@ -108,8 +108,8 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
           <svg width="22" height="18" viewBox="0 0 22 18" fill="#fff" aria-hidden="true">
             <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
           </svg>
-          <span className="font-extrabold tracking-tight">MEDIA</span>
-          <span className="mono text-[10px] px-1.5 py-0.5 rounded bg-white/20 ml-1">VANGUARD</span>
+          <span className="font-extrabold tracking-tight">VANGUARD</span>
+          <span className="mono text-[10px] px-1.5 py-0.5 rounded bg-white/20 ml-1">STUDIO</span>
         </Link>
 
         <div>
@@ -282,7 +282,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
                       setEmail(e.target.value);
                       if (errors.email) setErrors({ ...errors, email: '' });
                     }}
-                    placeholder="learner@mediavanguard.org"
+                    placeholder="learner@vanguardstudio.org"
                     aria-invalid={!!errors.email}
                   />
                   {errors.email && <div className="auth-err">{errors.email}</div>}

@@ -55,7 +55,7 @@ export const StudentAiTutorDrawer: React.FC<StudentAiTutorDrawerProps> = ({
             id: 'init-1',
             role: 'assistant',
             content:
-              "Hello! I'm your Media Vanguard AI Learning Assistant. Whether you're debugging code, reviewing a tricky concept, or seeking hints, I'm here to guide you step-by-step. What are you working on today?",
+              "Hello! I'm your Vanguard Studio AI Learning Assistant. Whether you're debugging code, reviewing a tricky concept, or seeking hints, I'm here to guide you step-by-step. What are you working on today?",
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             suggestions: [
               'Give me a hint for this exercise',
@@ -146,7 +146,7 @@ export const StudentAiTutorDrawer: React.FC<StudentAiTutorDrawerProps> = ({
       console.error('Tutor chat error:', err);
       setError(
         err?.message ||
-          'Failed to connect to Media Vanguard AI tutor. Please verify your connection and try again.'
+          'Failed to connect to Vanguard Studio AI tutor. Please verify your connection and try again.'
       );
     } finally {
       setIsLoading(false);
@@ -179,7 +179,7 @@ export const StudentAiTutorDrawer: React.FC<StudentAiTutorDrawerProps> = ({
             <div className="min-w-0">
               <div className="flex items-center space-x-1.5 sm:space-x-2">
                 <h2 id="tutor-drawer-title" className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
-                  Media Vanguard AI Tutor
+                  Vanguard Studio AI Tutor
                 </h2>
                 <span className="hidden xs:inline-flex items-center rounded-full bg-[#d4fb52]/15 px-2 py-0.5 text-[9px] sm:text-[10px] font-mono font-bold text-[#d4fb52] border border-[#d4fb52]/30 uppercase tracking-wider">
                   Pedagogical Guide
@@ -255,7 +255,7 @@ export const StudentAiTutorDrawer: React.FC<StudentAiTutorDrawerProps> = ({
                   ) : (
                     <>
                       <Bot className="h-3.5 w-3.5 text-[#d4fb52]" />
-                      <span className="font-bold text-[#d4fb52]">Media Vanguard AI</span>
+                      <span className="font-bold text-[#d4fb52]">Vanguard Studio AI</span>
                       <span className="font-mono text-[10px]">{message.timestamp}</span>
                     </>
                   )}

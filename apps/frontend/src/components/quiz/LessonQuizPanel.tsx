@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -16,12 +16,16 @@ export interface LessonQuizPanelProps {
   quiz: QuizDetail;
   onPassed?: () => void;
   onAttemptCompleted?: (result: QuizAttemptResult) => void;
+  onProceedToCertificate?: () => void;
+  certificateCtaLabel?: string;
 }
 
 export const LessonQuizPanel: React.FC<LessonQuizPanelProps> = ({
   quiz,
   onPassed,
   onAttemptCompleted,
+  onProceedToCertificate,
+  certificateCtaLabel,
 }) => {
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>(() => {
     // If there is a previous attempt, populate initial answers
@@ -40,6 +44,19 @@ export const LessonQuizPanel: React.FC<LessonQuizPanelProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
+
+  useEffect(() => {
+    const initial: Record<number, number> = {};
+    if (quiz.latestAttempt?.results) {
+      quiz.latestAttempt.results.forEach((r) => {
+        initial[r.questionId] = r.selectedOptionId;
+      });
+    }
+    setSelectedAnswers(initial);
+    setAttemptResult(quiz.latestAttempt);
+    setIsRetrying(false);
+    setErrorMessage(null);
+  }, [quiz.id]);
 
   const handleSelectOption = (questionId: number, optionId: number) => {
     if (attemptResult && !isRetrying) return; // Prevent changing if viewing evaluated attempt
@@ -197,14 +214,26 @@ export const LessonQuizPanel: React.FC<LessonQuizPanelProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleRetake}
-            className="flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-xs transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Retake Quiz
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {attemptResult.passed && onProceedToCertificate && (
+              <button
+                type="button"
+                onClick={onProceedToCertificate}
+                className="flex items-center gap-2 px-5 py-2 text-xs font-bold rounded-full bg-[#0d0d0d] hover:bg-black text-[#d4fb52] shadow-xs transition-colors cursor-pointer"
+              >
+                <Award className="w-3.5 h-3.5" />
+                <span>{certificateCtaLabel || 'Achieve Your Certificate →'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleRetake}
+              className="flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-xs transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Retake Quiz
+            </button>
+          </div>
         </div>
       )}
 
@@ -260,54 +289,67 @@ export const LessonQuizPanel: React.FC<LessonQuizPanelProps> = ({
               </div>
 
               <h3 className="text-sm md:text-base font-semibold text-slate-900 mb-4 leading-relaxed">
-                {question.questionText}
+                {String(question.questionText || '')
+                  .replace(/^\[Final Exam Q\d+\]\s*(?:Regarding\s+.+?\s+principles:\s*)?/i, '')
+                  .replace(/^\[Module Question \d+\]\s*/i, '')}
               </h3>
 
               {/* Options */}
               <div className="space-y-2.5">
-                {question.options.map((opt) => {
-                  const isSelected = selectedAnswers[question.id] === opt.id;
-                  const isThisCorrect = evalResult?.correctOptionId === opt.id;
-                  const isThisWrongSelected = evalResult && isSelected && !isCorrect;
+                {Array.isArray(question.options) && question.options.length > 0 ? (
+                  question.options.map((opt, optIdx) => {
+                    const isSelected = selectedAnswers[question.id] === opt.id;
+                    const isThisCorrect = evalResult?.correctOptionId === opt.id;
+                    const isThisWrongSelected = evalResult && isSelected && !isCorrect;
+                    const optionLabel =
+                      opt.optionText || (opt as any).option_text || (opt as any).text || '';
 
-                  let borderClass = 'border-slate-200 hover:border-slate-300 bg-white text-slate-800';
-                  if (isSelected && !hasEvaluated) {
-                    borderClass = 'border-[#0d0d0d] bg-slate-100 text-slate-900 font-medium shadow-xs';
-                  } else if (hasEvaluated) {
-                    if (isThisCorrect) {
-                      borderClass = 'border-emerald-500 bg-emerald-100/70 text-emerald-950 font-medium';
-                    } else if (isThisWrongSelected) {
-                      borderClass = 'border-rose-500 bg-rose-100/70 text-rose-950 font-medium';
-                    } else {
-                      borderClass = 'border-slate-200 opacity-60 bg-white text-slate-500';
+                    let borderClass = 'border-slate-200 hover:border-slate-300 bg-white text-slate-800';
+                    if (isSelected && !hasEvaluated) {
+                      borderClass = 'border-[#0d0d0d] bg-slate-100 text-slate-900 font-medium shadow-xs';
+                    } else if (hasEvaluated) {
+                      if (isThisCorrect) {
+                        borderClass = 'border-emerald-500 bg-emerald-100/70 text-emerald-950 font-medium';
+                      } else if (isThisWrongSelected) {
+                        borderClass = 'border-rose-500 bg-rose-100/70 text-rose-950 font-medium';
+                      } else {
+                        borderClass = 'border-slate-200 opacity-60 bg-white text-slate-500';
+                      }
                     }
-                  }
 
-                  return (
-                    <label
-                      key={opt.id}
-                      onClick={() => handleSelectOption(question.id, opt.id)}
-                      className={`flex items-center gap-3 p-3.5 rounded-xl border text-xs md:text-sm cursor-pointer transition-all ${borderClass}`}
-                    >
-                      <input
-                        type="radio"
-                        name={`question-${question.id}`}
-                        value={opt.id}
-                        checked={isSelected}
-                        onChange={() => handleSelectOption(question.id, opt.id)}
-                        disabled={hasEvaluated && !isRetrying}
-                        className="w-4 h-4 text-slate-900 border-slate-300 focus:ring-slate-900"
-                      />
-                      <span className="flex-1">{opt.optionText}</span>
-                      {hasEvaluated && isThisCorrect && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      )}
-                      {hasEvaluated && isThisWrongSelected && (
-                        <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                      )}
-                    </label>
-                  );
-                })}
+                    return (
+                      <label
+                        key={opt.id || optIdx}
+                        onClick={() => handleSelectOption(question.id, opt.id)}
+                        className={`flex items-center gap-3 p-3.5 rounded-xl border text-xs md:text-sm cursor-pointer transition-all ${borderClass}`}
+                      >
+                        <input
+                          type="radio"
+                          name={`question-${question.id}`}
+                          value={opt.id}
+                          checked={isSelected}
+                          onChange={() => handleSelectOption(question.id, opt.id)}
+                          disabled={hasEvaluated && !isRetrying}
+                          className="w-4 h-4 text-slate-900 border-slate-300 focus:ring-slate-900 shrink-0"
+                        />
+                        <span className="font-mono text-[11px] font-bold text-slate-500 shrink-0">
+                          {String.fromCharCode(65 + optIdx)}.
+                        </span>
+                        <span className="flex-1">{optionLabel}</span>
+                        {hasEvaluated && isThisCorrect && (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        )}
+                        {hasEvaluated && isThisWrongSelected && (
+                          <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                        )}
+                      </label>
+                    );
+                  })
+                ) : (
+                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+                    No alternative answer choices were loaded for this question.
+                  </p>
+                )}
               </div>
 
               {/* Authoritative Explanation Reveal */}

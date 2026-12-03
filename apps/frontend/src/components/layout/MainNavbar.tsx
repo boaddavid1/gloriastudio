@@ -21,12 +21,12 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
   return (
     <nav className={`w-full flex items-center justify-between gap-3 relative z-30 ${className}`} aria-label="Main Navigation">
       {/* Brand Logo & Name */}
-      <Link to="/" className="studio-logo" aria-label="Media Vanguard home">
+      <Link to="/" className="studio-logo" aria-label="Vanguard Studio home">
         <svg width="22" height="18" viewBox="0 0 22 18" fill="#fff" aria-hidden="true">
           <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
         </svg>
-        <span className="font-extrabold tracking-tight">MEDIA</span>
-        <span className="mono text-[10px] px-1.5 py-0.5 rounded bg-white/20 ml-1">VANGUARD</span>
+        <span className="font-extrabold tracking-tight">VANGUARD</span>
+        <span className="mono text-[10px] px-1.5 py-0.5 rounded bg-white/20 ml-1">STUDIO</span>
       </Link>
 
       {/* Navigation Links */}

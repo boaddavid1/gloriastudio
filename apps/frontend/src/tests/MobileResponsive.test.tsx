@@ -48,7 +48,7 @@ describe('Phase 8: Mobile Responsive & User Experience Suite', () => {
       expect(screen.getByText('Profile')).toBeDefined();
 
       // Trigger AI Tutor action
-      const tutorBtn = screen.getByTitle('Open Media Vanguard AI Tutor');
+      const tutorBtn = screen.getByTitle('Open Vanguard Studio AI Tutor');
       fireEvent.click(tutorBtn);
       expect(openTutorSpy).toHaveBeenCalledTimes(1);
     });
@@ -149,7 +149,7 @@ describe('Phase 8: Mobile Responsive & User Experience Suite', () => {
       );
 
       // Check title and context ribbon
-      expect(screen.getByText('Media Vanguard AI Tutor')).toBeDefined();
+      expect(screen.getByText('Vanguard Studio AI Tutor')).toBeDefined();
       expect(screen.getByText('Event Listeners')).toBeDefined();
 
       // Close button operates with 44px touch target

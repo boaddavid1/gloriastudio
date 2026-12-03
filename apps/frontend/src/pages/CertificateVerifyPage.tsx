@@ -37,7 +37,7 @@ export const CertificateVerifyPage: React.FC = () => {
   const [conferralDate, setConferralDate] = useState('November 2026');
   const [certificateCode, setCertificateCode] = useState(urlCode || 'VANGUARD-2026-CERT-AUTH');
   const [instructorName, setInstructorName] = useState('Harish K. Subramanian');
-  const [issuingOrg, setIssuingOrg] = useState('Media Vanguard Academy');
+  const [issuingOrg, setIssuingOrg] = useState('Vanguard Studio Academy');
 
   // Verify certificate by code against server MySQL ledger
   const performVerification = async (codeToVerify: string) => {
@@ -346,7 +346,7 @@ export const CertificateVerifyPage: React.FC = () => {
               Certificate of Completion Verification
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Cryptographically verified academic ledger records from Media Vanguard.
+              Cryptographically verified academic ledger records from Vanguard Studio.
             </p>
           </div>
 

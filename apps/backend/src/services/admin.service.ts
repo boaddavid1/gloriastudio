@@ -842,7 +842,7 @@ export class AdminService {
           totalModules,
           instructorName,
           data.instructorTitle || 'Academic Fellow',
-          data.instructorOrg || 'Media Vanguard Institute of Technology',
+          data.instructorOrg || 'Vanguard Studio Institute of Technology',
           data.instructorBio || '',
           data.instructorId || creatorUser.id,
           overview,
@@ -1401,7 +1401,7 @@ export class AdminService {
     try {
       const [rows] = await executePrepared<RowDataPacket[]>('SELECT setting_key, setting_value FROM platform_settings');
       const settingsMap: Record<string, string> = {
-        platformName: 'Media Vanguard Academic Platform',
+        platformName: 'Vanguard Studio Academic Platform',
         allowRegistration: 'true',
         enforceMfaForAdmins: 'true',
         maxFileUploadMb: '250',
@@ -1418,7 +1418,7 @@ export class AdminService {
       return settingsMap;
     } catch {
       return {
-        platformName: 'Media Vanguard Academic Platform',
+        platformName: 'Vanguard Studio Academic Platform',
         allowRegistration: 'true',
         enforceMfaForAdmins: 'true',
         maxFileUploadMb: '250',

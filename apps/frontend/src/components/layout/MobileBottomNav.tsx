@@ -89,7 +89,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAiTutor 
           type="button"
           onClick={onOpenAiTutor}
           className="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] py-1 px-1 rounded-xl text-slate-500 hover:text-slate-800 transition-colors"
-          title="Open Media Vanguard AI Tutor"
+          title="Open Vanguard Studio AI Tutor"
         >
           <div className="p-1 rounded-lg bg-violet-100 text-violet-700">
             <Sparkles className="w-5 h-5" />

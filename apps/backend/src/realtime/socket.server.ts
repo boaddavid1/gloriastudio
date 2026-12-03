@@ -151,7 +151,7 @@ export class RealtimeServer {
       this.sendToSocket(authWs, 'connected', {
         userId: authWs.userId,
         status: 'authenticated',
-        message: 'Connected to Media Vanguard Realtime Node',
+        message: 'Connected to Vanguard Studio Realtime Node',
       });
     });
 

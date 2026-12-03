@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   User,
   Mail,
@@ -45,45 +45,16 @@ import { analyticsService } from '../services/analyticsService';
 import { CourseService } from '../services/courseService';
 import { NotificationDropdown } from '../components/notifications/NotificationDropdown';
 import { MobileBottomNav } from '../components/layout/MobileBottomNav';
-
-interface Achievement {
-  id: string;
-  title: string;
-  track: string;
-  description: string;
-  category: 'certificate' | 'skill' | 'streak' | 'in_progress';
-  icon: React.ComponentType<{ className?: string }>;
-  iconBg: string;
-  iconColor: string;
-  dateEarned: string;
-  xp: number;
-  grade?: string;
-  isUnlocked: boolean;
-  progressPercent?: number;
-  certificateId?: string;
-  skillsAcquired: string[];
-}
-
-const ALL_ACHIEVEMENTS: Achievement[] = [];
+import { StudentProfileSection } from '../components/profile/StudentProfileSection';
 
 export const ProfilePage: React.FC = () => {
   const { user, logout, role } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
 
   const [usage, setUsage] = useState<AiUsageSummary | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [achievementFilter, setAchievementFilter] = useState<
-    'all' | 'certificate' | 'skill' | 'streak' | 'in_progress'
-  >(() => {
-    const view = searchParams.get('view');
-    if (view === 'achievements') return 'all';
-    return 'all';
-  });
 
-  // Selected achievement for Certificate Viewer Modal
-  const [selectedCert, setSelectedCert] = useState<Achievement | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimeoutRef = useRef<number | null>(null);
 
@@ -223,8 +194,8 @@ export const ProfilePage: React.FC = () => {
     (isSuperAdmin
       ? 'dwamena@admin.com'
       : isInstructor
-      ? 'instructor@mediavanguard.org'
-      : 'student@mediavanguard.org');
+      ? 'instructor@vanguardstudio.org'
+      : 'student@vanguardstudio.org');
 
   const initials = fullName
     .split(' ')
@@ -262,25 +233,6 @@ export const ProfilePage: React.FC = () => {
   const remaining = usage?.remainingRequests ?? 45;
   const dailyLimit = usage?.dailyLimit ?? 50;
 
-  // Filtered achievements for students
-  const filteredAchievements = ALL_ACHIEVEMENTS.filter((item) => {
-    if (achievementFilter !== 'all' && item.category !== achievementFilter) {
-      return false;
-    }
-    if (searchQuery.trim() !== '') {
-      const q = searchQuery.toLowerCase().trim();
-      const matchTitle = item.title.toLowerCase().includes(q);
-      const matchTrack = item.track.toLowerCase().includes(q);
-      const matchDesc = item.description.toLowerCase().includes(q);
-      const matchSkills = item.skillsAcquired.some((s) => s.toLowerCase().includes(q));
-      if (!matchTitle && !matchTrack && !matchDesc && !matchSkills) return false;
-    }
-    return true;
-  });
-
-  const totalUnlocked = ALL_ACHIEVEMENTS.filter((a) => a.isUnlocked).length;
-  const totalXP = ALL_ACHIEVEMENTS.filter((a) => a.isUnlocked).reduce((acc, a) => acc + a.xp, 0);
-
   const primaryDashboardPath = isSuperAdmin
     ? '/admin/dashboard'
     : isInstructor
@@ -310,7 +262,7 @@ export const ProfilePage: React.FC = () => {
             <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
-            <span>MEDIA VANGUARD</span>
+            <span>VANGUARD STUDIO</span>
           </Link>
 
           {/* Role Indicator Pill */}
@@ -395,6 +347,10 @@ export const ProfilePage: React.FC = () => {
                 <span>◍</span>
                 <span>Grades</span>
               </Link>
+              <Link to="/student/dashboard?view=certificates" className="dash-nav-link">
+                <span>★</span>
+                <span>Certificates</span>
+              </Link>
               <Link to="/playground" className="dash-nav-link">
                 <span>⚡</span>
                 <span>Code playground</span>
@@ -425,8 +381,8 @@ export const ProfilePage: React.FC = () => {
                 {isSuperAdmin
                   ? 'Root Infrastructure Authority'
                   : isInstructor
-                  ? 'Faculty Member · Computing'
-                  : 'Year 3 · Computing'}
+                  ? 'Faculty Member · Media Vanguard'
+                  : 'Verified Student Learner'}
               </small>
               </div>
             </div>
@@ -833,7 +789,7 @@ export const ProfilePage: React.FC = () => {
                         </div>
 
                         <p className="text-xs sm:text-sm text-slate-300 font-medium">
-                          Distinguished Systems Architect &amp; Curriculum Director &bull; Media Vanguard Faculty
+                          Distinguished Systems Architect &amp; Curriculum Director &bull; Vanguard Studio Faculty
                         </p>
 
                         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-xs text-slate-400 pt-1">
@@ -1074,7 +1030,7 @@ export const ProfilePage: React.FC = () => {
                       <span>Masterclass Pedagogical Architecture &amp; Delivery Standards</span>
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      The core educational framework powering all masterclass cohorts at Media Vanguard.
+                      The core educational framework powering all masterclass cohorts at Vanguard Studio.
                     </p>
                   </div>
 
@@ -1197,445 +1153,24 @@ export const ProfilePage: React.FC = () => {
             {/* C: STUDENT LEARNER PROFILE VIEW */}
             {/* ---------------------------------------------------------------------- */}
             {isStudent && (
-              <>
-                {/* Student Hero Header Card */}
-                <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs">
-                  <div className="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-6">
-                    <div className="flex flex-col sm:flex-row items-center space-y-4 sm:space-y-0 sm:space-x-5 text-center sm:text-left">
-                      <div
-                        className="w-20 h-20 rounded-2xl flex items-center justify-center text-white text-2xl font-bold shadow-md shrink-0 border border-black/10 ring-4 ring-slate-100"
-                        style={{ backgroundColor: avatarBg, color: avatarTextColor }}
-                      >
-                        {initials}
-                        </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                            {fullName}
-                          </h1>
-                          <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-studio-lime/25 text-studio-ink border border-studio-lime">
-                            {roleLabel}
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-mono font-semibold">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            <span>VERIFIED IDENTITY</span>
-                          </span>
-                          </div>
-
-                        <p className="text-xs sm:text-sm text-slate-600 flex items-center justify-center sm:justify-start gap-1.5">
-                          <Mail className="w-3.5 h-3.5 text-slate-400" />
-                          <span className="font-mono">{email}</span>
-                        </p>
-
-                        <p className="text-xs text-slate-400 flex items-center justify-center sm:justify-start gap-1.5">
-                          <Calendar className="w-3.5 h-3.5" />
-                          <span>Enrolled {memberSince} &bull; West Africa Computing Node</span>
-                        </p>
-                        </div>
-                      </div>
-
-                    {/* Quick Profile Actions */}
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(window.location.href);
-                          showToast('Public portfolio link copied to clipboard');
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition border border-slate-200 cursor-pointer"
-                        title="Share Profile Link"
-                      >
-                        <Share2 className="w-3.5 h-3.5 text-slate-600" />
-                        <span>Share Portfolio</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        disabled={isLoggingOut}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition shadow-xs disabled:opacity-50 cursor-pointer"
-                      >
-                        <LogOut className="w-3.5 h-3.5 text-rose-600" />
-                        <span>{isLoggingOut ? 'Signing out...' : 'Log Out'}</span>
-                      </button>
-                      </div>
-                    </div>
-                  </div>
-
-                {/* Quick Student Stats Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-                  <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-                    <span className="mono text-[10px] text-slate-400 block mb-1">ENROLLED TRACKS</span>
-                    <span className="text-xl sm:text-2xl font-bold text-slate-900">5 Courses</span>
-                    <small className="text-xs text-slate-500 block mt-0.5">3 in active progress</small>
-                    </div>
-
-                  <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-                    <span className="mono text-[10px] text-slate-400 block mb-1">TOTAL CREDITS</span>
-                    <span className="text-xl sm:text-2xl font-bold text-slate-900">14 Credits</span>
-                    <small className="text-xs text-emerald-600 font-semibold block mt-0.5">
-                      84.8% Weighted Avg
-                    </small>
-                    </div>
-
-                  <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-                    <span className="mono text-[10px] text-slate-400 block mb-1">AI TUTOR QUOTA</span>
-                    <span className="text-xl sm:text-2xl font-bold text-studio-ink">
-                      {remaining} <small className="text-xs text-slate-400 font-normal">/ {dailyLimit}</small>
-                    </span>
-                    <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
-                      <div
-                        className="h-full bg-studio-lime transition-all duration-300"
-                        style={{ width: `${Math.min(100, Math.max(10, quotaPercent))}%` }}
-                      />
-                      </div>
-                    </div>
-
-                  <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-                    <span className="mono text-[10px] text-slate-400 block mb-1">ACHIEVEMENTS XP</span>
-                    <span className="text-xl sm:text-2xl font-bold text-[#2f8cf0] flex items-center gap-1">
-                      {totalXP} XP
-                    </span>
-                    <small className="text-xs text-slate-500 block mt-0.5">Top 5% Cohort Ranking</small>
-                    </div>
-                  </div>
-
-                {/* Complete Achievements Showcase */}
-                <section
-                  className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6"
-                  aria-labelledby="achievements-heading"
-                >
-                  <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-slate-200 gap-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <Trophy className="w-5 h-5 text-amber-500" />
-                        <h2
-                          id="achievements-heading"
-                          className="text-lg md:text-xl font-extrabold text-slate-900 tracking-tight"
-                        >
-                          All Achievements &amp; Verified Honors
-                        </h2>
-                        </div>
-                      <p className="text-xs md:text-sm text-slate-600 mt-1">
-                        Recognized milestones, course specializations, verified certificates, and skill badges earned on Media Vanguard.
-                      </p>
-                      </div>
-
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="bg-slate-100 px-3.5 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-2">
-                        <Award className="w-4 h-4 text-amber-600" />
-                        <span>
-                          <strong>{totalUnlocked}</strong> of {ALL_ACHIEVEMENTS.length} Unlocked
-                        </span>
-                        </div>
-
-                      <div className="bg-emerald-50 px-3.5 py-1.5 rounded-full border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>{totalXP} Studio XP</span>
-                        </div>
-                      </div>
-                    </div>
-
-                  {/* Achievement Filter Tabs */}
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-                    <button
-                      type="button"
-                      onClick={() => setAchievementFilter('all')}
-                      className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-                        achievementFilter === 'all'
-                          ? 'bg-[#0d0d0d] text-white shadow-xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      All Achievements ({ALL_ACHIEVEMENTS.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAchievementFilter('certificate')}
-                      className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-                        achievementFilter === 'certificate'
-                          ? 'bg-[#0d0d0d] text-white shadow-xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      Course Certificates ({ALL_ACHIEVEMENTS.filter((a) => a.category === 'certificate').length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAchievementFilter('skill')}
-                      className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-                        achievementFilter === 'skill'
-                          ? 'bg-[#0d0d0d] text-white shadow-xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      Technical Skills ({ALL_ACHIEVEMENTS.filter((a) => a.category === 'skill').length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAchievementFilter('streak')}
-                      className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-                        achievementFilter === 'streak'
-                          ? 'bg-[#0d0d0d] text-white shadow-xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      Streaks ({ALL_ACHIEVEMENTS.filter((a) => a.category === 'streak').length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAchievementFilter('in_progress')}
-                      className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-                        achievementFilter === 'in_progress'
-                          ? 'bg-[#0d0d0d] text-white shadow-xs'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      In Progress ({ALL_ACHIEVEMENTS.filter((a) => a.category === 'in_progress').length})
-                    </button>
-                    </div>
-
-                  {/* Achievements Grid Showcase */}
-                  {filteredAchievements.length > 0 ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {filteredAchievements.map((item) => {
-                      const IconComp = item.icon;
-                      return (
-                        <div
-                          key={item.id}
-                          className={`relative rounded-2xl border p-5 transition-all duration-200 flex flex-col justify-between ${
-                            item.isUnlocked
-                              ? 'bg-white border-slate-200/90 shadow-xs hover:shadow-md hover:border-slate-400'
-                              : 'bg-slate-50/70 border-slate-200/60 opacity-80'
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-start justify-between gap-3 mb-3">
-                              <div
-                                className={`w-11 h-11 rounded-xl flex items-center justify-center border shrink-0 ${item.iconBg} ${item.iconColor}`}
-                              >
-                                <IconComp className="w-5 h-5" />
-                                </div>
-
-                              <div className="text-right">
-                                <span className="inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 border border-slate-200">
-                                  +{item.xp} XP
-                                </span>
-                                {item.isUnlocked && (
-                                  <span className="block text-[10px] text-emerald-600 font-semibold mt-0.5">
-                                    ✓ Unlocked
-                                  </span>
-                                )}
-                                </div>
-                              </div>
-
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block mb-0.5">
-                              {item.track}
-                            </span>
-                            <h3 className="text-sm font-bold text-slate-900 leading-snug">
-                              {item.title}
-                            </h3>
-                            <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                              {item.description}
-                            </p>
-
-                            {item.skillsAcquired && item.skillsAcquired.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mt-3">
-                                {item.skillsAcquired.map((skill, sIdx) => (
-                                  <span
-                                    key={sIdx}
-                                    className="text-[9px] font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/60"
-                                  >
-                                    {skill}
-                                  </span>
-                                ))}
-                                </div>
-                            )}
-                            </div>
-
-                          <div className="pt-4 mt-4 border-t border-slate-100">
-                            {item.isUnlocked ? (
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-[11px] text-slate-400">{item.dateEarned}</span>
-
-                                {item.certificateId ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedCert(item)}
-                                    className="text-xs font-semibold text-studio-blue hover:underline inline-flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <span>View Certificate</span>
-                                    <ExternalLink className="w-3 h-3" />
-                                  </button>
-                                ) : (
-                                  <span className="text-[11px] font-semibold text-slate-700">
-                                    Verified Badge
-                                  </span>
-                                )}
-                                </div>
-                            ) : (
-                              <div>
-                                <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-                                  <span>Progress</span>
-                                  <span className="font-mono font-bold text-slate-700">
-                                    {item.progressPercent}%
-                                  </span>
-                                  </div>
-                                <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                                  <div
-                                    className="bg-amber-500 h-full rounded-full transition-all duration-300"
-                                    style={{ width: `${item.progressPercent}%` }}
-                                  />
-                                  </div>
-                                </div>
-                            )}
-                            </div>
-                          </div>
-                      );
-                    })}
-                    </div>
-                  ) : (
-                    <div className="p-12 text-center bg-white rounded-2xl border border-slate-200">
-                      <Trophy className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                      <h3 className="font-semibold text-slate-800 text-sm">No Achievements Unlocked Yet</h3>
-                      <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                        Complete lessons, build sandbox exercises, and submit quizzes to earn verified skill credentials.
-                      </p>
-                    </div>
-                  )}
-                </section>
-              </>
+              <StudentProfileSection
+                user={user}
+                fullName={fullName}
+                email={email}
+                initials={initials}
+                roleLabel={roleLabel}
+                memberSince={memberSince}
+                usage={usage}
+                searchQuery={searchQuery}
+                isLoggingOut={isLoggingOut}
+                onLogout={handleLogout}
+                onShowToast={showToast}
+              />
             )}
             </div>
         </main>
         </div>
 
-      {/* Verified Certificate Viewer Modal (for students) */}
-      {selectedCert && (
-        <div
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
-          onClick={() => setSelectedCert(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden text-slate-900 animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Certificate Header Banner */}
-            <div className="bg-[#0d0d0d] text-white p-6 sm:p-8 relative">
-              <button
-                type="button"
-                onClick={() => setSelectedCert(null)}
-                className="absolute right-4 top-4 p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
-                title="Close Certificate"
-                aria-label="Close Certificate dialog"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              <div className="flex items-center gap-2 mb-2">
-                <svg width="24" height="20" viewBox="0 0 22 18" fill="#d4fb52" aria-hidden="true">
-                  <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
-                </svg>
-                <span className="mono text-xs text-[#d4fb52] tracking-wider uppercase">
-                  MEDIA VANGUARD · ACCREDITED CERTIFICATE
-                </span>
-                </div>
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                Certificate of Academic Achievement
-              </h2>
-              <p className="text-xs text-slate-400 mt-1">
-                Official institutional verification for {selectedCert.track}
-              </p>
-              </div>
-
-            {/* Certificate Body */}
-            <div className="p-6 sm:p-8 space-y-6">
-              <div className="text-center space-y-2 py-4 border-b border-slate-100">
-                <span className="mono text-[11px] text-slate-400 uppercase tracking-widest block">
-                  THIS CREDENTIAL IS PROUDLY CONFERRED UPON
-                </span>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900">{fullName}</h3>
-                <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-                  having successfully demonstrated advanced competence, completed all required code
-                  sandboxes, and met rigorous standards in:
-                </p>
-                <div className="py-2">
-                  <span className="text-base sm:text-lg font-bold text-slate-900 px-4 py-1.5 rounded-full bg-slate-100 border border-slate-200 inline-block">
-                    {selectedCert.title}
-                  </span>
-                  </div>
-                </div>
-
-              {/* Certificate Metadata */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-400 block text-[10px] uppercase font-mono">
-                    Credential ID
-                  </span>
-                  <span className="font-mono font-bold text-slate-900">
-                    {selectedCert.certificateId}
-                  </span>
-                  </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-400 block text-[10px] uppercase font-mono">
-                    Issue Date
-                  </span>
-                  <span className="font-bold text-slate-900">{selectedCert.dateEarned}</span>
-                  </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-400 block text-[10px] uppercase font-mono">
-                    Assessment Grade
-                  </span>
-                  <span className="font-bold text-emerald-700">{selectedCert.grade}</span>
-                  </div>
-                </div>
-
-              {/* Verified Signatures Footer */}
-              <div className="flex items-center justify-between pt-4 border-t border-slate-100 text-xs">
-                <div>
-                  <div className="font-serif italic text-base text-slate-800">Dr. K. Asante</div>
-                  <span className="text-[11px] text-slate-500 block">Department Head &amp; Course Lead</span>
-                  </div>
-
-                <div className="text-right">
-                  <div className="font-serif italic text-base text-slate-800">Media Vanguard Academic Board</div>
-                  <span className="text-[11px] text-slate-500 block">Accredited Registrar</span>
-                  </div>
-                </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    showToast('Official PDF Certificate download initiated');
-                  }}
-                  className="px-4 py-2 rounded-full bg-[#0d0d0d] hover:bg-black text-[#d4fb52] text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download PDF</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(
-                      `https://mediavanguard.org/verify/${selectedCert.certificateId}`
-                    );
-                    showToast('Public verification link copied to clipboard');
-                  }}
-                  className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer border border-slate-200"
-                >
-                  <Share2 className="w-3.5 h-3.5" />
-                  <span>Copy Verification URL</span>
-                </button>
-                </div>
-              </div>
-            </div>
-          </div>
-      )}
       {/* Mobile Bottom Navigation Bar for Student Profile */}
       {user?.role === UserRole.STUDENT && <MobileBottomNav />}
       </div>

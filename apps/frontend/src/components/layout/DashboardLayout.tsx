@@ -180,7 +180,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             </div>
             <div>
               <span className="font-extrabold text-sm tracking-tight text-white block">
-                MEDIA VANGUARD
+                VANGUARD STUDIO
               </span>
               <span className="text-[10px] text-slate-400 block -mt-0.5">
                 {isStudent ? 'Learner Workspace' : 'Instructor Console'}
@@ -342,7 +342,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 <div className="flex items-center justify-between pb-4 border-b border-surface-800">
                   <div className="flex items-center space-x-2">
                     <BookOpen className="w-5 h-5 text-electric-400" />
-                    <span className="font-bold text-sm text-white">MEDIA VANGUARD</span>
+                    <span className="font-bold text-sm text-white">VANGUARD STUDIO</span>
                   </div>
                   <button
                     type="button"

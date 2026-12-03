@@ -507,7 +507,7 @@ export const AdminApiService = {
       return res.data || res;
     } catch {
       return {
-        platformName: 'Media Vanguard Academic Platform',
+        platformName: 'Vanguard Studio Academic Platform',
         allowRegistration: 'true',
         enforceMfaForAdmins: 'true',
         maxFileUploadMb: '250',

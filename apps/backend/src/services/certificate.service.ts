@@ -183,7 +183,7 @@ export class CertificateService {
 
     // 3. Generate unique verification code
     const certificateCode = this.generateCertificateCode();
-    const issuingOrg = 'Media Vanguard E-Learning Foundation';
+    const issuingOrg = 'Vanguard Studio E-Learning Foundation';
 
     // 4. Persist certificate record
     const [insertResult] = await executePrepared<ResultSetHeader>(
@@ -290,7 +290,7 @@ export class CertificateService {
         studentDisplayName: '',
         courseTitle: '',
         issuedAt: '',
-        issuingOrganization: 'Media Vanguard E-Learning Foundation',
+        issuingOrganization: 'Vanguard Studio E-Learning Foundation',
         status: 'revoked',
       };
     }
@@ -310,7 +310,7 @@ export class CertificateService {
       studentDisplayName: sanitizedDisplayName,
       courseTitle: cert.course_title,
       issuedAt: new Date(cert.issued_at).toISOString(),
-      issuingOrganization: cert.issuing_organization || 'Media Vanguard E-Learning Foundation',
+      issuingOrganization: cert.issuing_organization || 'Vanguard Studio E-Learning Foundation',
       instructorName: cert.instructor_name || null,
       status: cert.status,
     };

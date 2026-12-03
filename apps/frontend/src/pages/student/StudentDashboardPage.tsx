@@ -56,9 +56,11 @@ export const StudentDashboardPage: React.FC = () => {
   // Real Database-Backed Analytics & Certificates State
   const [realAnalytics, setRealAnalytics] = useState<StudentAnalytics | null>(null);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [certsLoaded, setCertsLoaded] = useState(false);
   const [selectedCert, setSelectedCert] = useState<Certificate | null>(null);
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [claimingCourseId, setClaimingCourseId] = useState<string | null>(null);
+  const autoClaimedCourseRef = useRef<string | null>(null);
 
   // Active navigation view state synced with query parameter (Restores on page refresh)
   const initialView =
@@ -128,7 +130,12 @@ export const StudentDashboardPage: React.FC = () => {
           setCertificates(data);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) {
+          setCertsLoaded(true);
+        }
+      });
 
     return () => {
       mounted = false;
@@ -155,6 +162,34 @@ export const StudentDashboardPage: React.FC = () => {
     setSelectedCert(cert);
     setIsCertModalOpen(true);
   };
+
+  // Automatically claim or open the course certificate when navigated here right after passing a quiz
+  useEffect(() => {
+    if (activeView !== 'certificates' || !certsLoaded) return;
+    const targetCourseId = searchParams.get('courseId');
+    const shouldClaim = searchParams.get('claim') === '1';
+    if (!targetCourseId || !shouldClaim) return;
+    if (autoClaimedCourseRef.current === targetCourseId) return;
+
+    autoClaimedCourseRef.current = targetCourseId;
+    const existingCert = certificates.find((c) => c.courseId === targetCourseId);
+
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('view', 'certificates');
+        next.delete('claim');
+        return next;
+      },
+      { replace: true }
+    );
+
+    if (existingCert) {
+      handleViewCertificate(existingCert);
+    } else {
+      void handleClaimCertificate(targetCourseId);
+    }
+  }, [activeView, certsLoaded, searchParams, certificates, setSearchParams]);
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -283,7 +318,7 @@ export const StudentDashboardPage: React.FC = () => {
           <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
             <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
           </svg>
-          <span>MEDIA VANGUARD</span>
+          <span>VANGUARD STUDIO</span>
         </Link>
         <span className="dash-role mono">Student Portal</span>
 
@@ -341,6 +376,13 @@ export const StudentDashboardPage: React.FC = () => {
           <span>★</span>
           <span>Certificates</span>
         </button>
+        <button
+          type="button"
+          onClick={() => navigate('/profile')}
+        >
+          <span>👤</span>
+          <span>My Profile &amp; Achievements</span>
+        </button>
 
         <div className="dash-sp"></div>
 
@@ -370,7 +412,7 @@ export const StudentDashboardPage: React.FC = () => {
           >
             <span className="flex items-center gap-2">
               <Sparkles className="w-3.5 h-3.5 text-violet-600" />
-              <span className="font-medium">Media Vanguard AI Tutor</span>
+              <span className="font-medium">Vanguard Studio AI Tutor</span>
             </span>
             <span className="text-[10px] font-mono text-violet-600 font-semibold bg-violet-100 px-1.5 py-0.5 rounded">
               Active
@@ -445,7 +487,7 @@ export const StudentDashboardPage: React.FC = () => {
               <div className="absolute right-0 top-full mt-2 w-64 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                 <div className="px-4 py-2.5 border-b border-slate-100">
                   <p className="text-xs font-bold text-slate-900 truncate">{learnerName}</p>
-                  <p className="text-[11px] text-slate-500 font-mono truncate">{user?.email || 'student@mediavanguard.org'}</p>
+                  <p className="text-[11px] text-slate-500 font-mono truncate">{user?.email || 'student@vanguardstudio.org'}</p>
                   <span className="inline-block mt-1 text-[10px] font-mono px-2 py-0.5 rounded bg-studio-lime/25 text-studio-ink font-bold border border-studio-lime/50">
                     STUDENT LEARNER
                   </span>
@@ -496,7 +538,7 @@ export const StudentDashboardPage: React.FC = () => {
                 <p>
                   {coursesData.length > 0
                     ? `You have ${coursesData.length} active enrolled ${coursesData.length === 1 ? 'course' : 'courses'}. Finish a lesson today to maintain your learning streak.`
-                    : 'Explore our interactive curriculum catalogue and enroll in courses to build verified skills.'}
+                    : 'Explore available courses and enroll to build verified skills.'}
                 </p>
               </div>
 
@@ -515,14 +557,18 @@ export const StudentDashboardPage: React.FC = () => {
                   <button
                     type="button"
                     className="dash-btn"
-                    onClick={() => navigate('/courses')}
+                    onClick={() =>
+                      coursesData[0]?.id
+                        ? navigate(`/courses/${coursesData[0].id}`)
+                        : setActiveView('courses')
+                    }
                   >
                     Resume lesson <i>↗</i>
                   </button>
                 </div>
               ) : (
                 <div className="dash-cont">
-                  <small className="font-mono text-slate-500 uppercase">Curriculum Catalogue</small>
+                  <small className="font-mono text-slate-500 uppercase">Course Catalogue</small>
                   <h3>Explore Courses</h3>
                   <p className="text-xs text-slate-600 mt-1 mb-3">
                     Discover interactive courses and expand your capabilities.
@@ -530,9 +576,9 @@ export const StudentDashboardPage: React.FC = () => {
                   <button
                     type="button"
                     className="dash-btn"
-                    onClick={() => navigate('/courses')}
+                    onClick={() => setActiveView('courses')}
                   >
-                    Browse Catalogue <i>↗</i>
+                    View My Courses <i>↗</i>
                   </button>
                 </div>
               )}
@@ -811,7 +857,11 @@ export const StudentDashboardPage: React.FC = () => {
                     <button
                       type="button"
                       className="dash-btn"
-                      onClick={() => navigate('/courses')}
+                      onClick={() =>
+                        selectedCourse.id
+                          ? navigate(`/courses/${selectedCourse.id}`)
+                          : setActiveView('courses')
+                      }
                     >
                       {selectedCourse.progress === 100 ? 'Review course' : 'Continue course'} <i>↗</i>
                     </button>
@@ -823,15 +873,8 @@ export const StudentDashboardPage: React.FC = () => {
                 <span className="text-3xl block mb-2">📚</span>
                 <h3 className="font-semibold text-slate-800 text-base">No Enrolled Courses Yet</h3>
                 <p className="text-slate-500 text-xs mt-1 max-w-sm mx-auto">
-                  You are not enrolled in any courses yet. Browse our interactive curriculum catalogue to start your learning journey.
+                  You are not enrolled in any courses yet. Once you enroll in a course, it will appear right here.
                 </p>
-                <Link
-                  to="/courses"
-                  className="mt-4 inline-flex items-center gap-2 bg-studio-ink text-white text-xs font-semibold px-4 py-2.5 rounded-xl hover:opacity-90 transition-opacity"
-                >
-                  <span>Browse Courses</span>
-                  <span>&rarr;</span>
-                </Link>
               </div>
             )}
           </div>
@@ -1114,7 +1157,7 @@ export const StudentDashboardPage: React.FC = () => {
                           {cert.courseTitle}
                         </h3>
                         <p className="text-xs text-slate-500 mb-3">
-                          Instructor: {cert.instructorName || 'Academic Faculty'} &bull; {cert.issuingOrganization || 'Media Vanguard Academy'}
+                          Instructor: {cert.instructorName || 'Academic Faculty'} &bull; {cert.issuingOrganization || 'Vanguard Studio Academy'}
                         </p>
                         <div className="p-2.5 bg-slate-100 rounded-lg text-[11px] font-mono text-slate-700 mb-4 select-all flex items-center justify-between">
                           <span>ID: {cert.certificateCode}</span>
@@ -1161,15 +1204,21 @@ export const StudentDashboardPage: React.FC = () => {
               </div>
               <div className="space-y-3">
                 {coursesData.map((course) => {
-                  const hasCert = certificates.some(
-                    (c) => c.courseTitle.toLowerCase() === course.title.toLowerCase()
+                  const courseIdentifier = course.id || course.code;
+                  const earnedCert = certificates.find(
+                    (c) =>
+                      (course.id && c.courseId === course.id) ||
+                      c.courseTitle.toLowerCase() === course.title.toLowerCase()
                   );
                   const isEligible = course.progress >= 80;
+                  const isFocused = searchParams.get('courseId') === courseIdentifier;
 
                   return (
                     <div
-                      key={course.code}
-                      className="p-4 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      key={courseIdentifier}
+                      className={`p-4 rounded-xl border bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        isFocused ? 'border-emerald-400 ring-2 ring-emerald-200/70' : 'border-slate-200'
+                      }`}
                     >
                       <div className="flex items-center gap-3">
                         <div className="dash-ic" style={{ background: course.color }}>
@@ -1187,10 +1236,10 @@ export const StudentDashboardPage: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-3">
-                        {hasCert ? (
+                        {earnedCert ? (
                           <button
                             type="button"
-                            onClick={() => handleViewCertificate(hasCert)}
+                            onClick={() => handleViewCertificate(earnedCert)}
                             className="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-200 flex items-center gap-1.5 cursor-pointer"
                           >
                             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -1199,12 +1248,12 @@ export const StudentDashboardPage: React.FC = () => {
                         ) : isEligible ? (
                           <button
                             type="button"
-                            disabled={claimingCourseId === course.code}
-                            onClick={() => handleClaimCertificate(course.code)}
+                            disabled={claimingCourseId === courseIdentifier}
+                            onClick={() => handleClaimCertificate(courseIdentifier)}
                             className="text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer animate-pulse"
                           >
                             <Award className="w-4 h-4" />
-                            <span>{claimingCourseId === course.code ? 'Claiming...' : 'Claim 80%+ Certificate'}</span>
+                            <span>{claimingCourseId === courseIdentifier ? 'Claiming...' : 'Claim 80%+ Certificate'}</span>
                           </button>
                         ) : (
                           <span className="text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg font-mono">

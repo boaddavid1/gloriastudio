@@ -31,7 +31,7 @@ describe('Phase 5: Frontend AI Studio Components & Pedagogy', () => {
       );
 
       // Title & Pedagogy badge
-      expect(screen.getByText('Media Vanguard AI Tutor')).toBeInTheDocument();
+      expect(screen.getByText('Vanguard Studio AI Tutor')).toBeInTheDocument();
       expect(screen.getByText('Pedagogical Guide')).toBeInTheDocument();
 
       // Lesson context

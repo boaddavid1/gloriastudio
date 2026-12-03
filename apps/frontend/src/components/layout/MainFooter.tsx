@@ -7,10 +7,10 @@ export interface MainFooterProps {
 
 export const MainFooter: React.FC<MainFooterProps> = ({ className = '' }) => {
   return (
-    <footer className={`studio-footer ${className}`} aria-label="Media Vanguard Footer">
-      {/* Large Decorative Media Vanguard Watermark */}
+    <footer className={`studio-footer ${className}`} aria-label="Vanguard Studio Footer">
+      {/* Large Decorative Vanguard Studio Watermark */}
       <div className="studio-footer-watermark" aria-hidden="true">
-        MEDIA VANGUARD
+        VANGUARD STUDIO
       </div>
 
       <div className="studio-footer-grid">
@@ -20,8 +20,8 @@ export const MainFooter: React.FC<MainFooterProps> = ({ className = '' }) => {
             <svg width="22" height="18" viewBox="0 0 22 18" fill="var(--lime)" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
-            <span className="font-extrabold text-lg tracking-tight text-white">MEDIA</span>
-            <span className="mono text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white ml-1">VANGUARD</span>
+            <span className="font-extrabold text-lg tracking-tight text-white">VANGUARD</span>
+            <span className="mono text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white ml-1">STUDIO</span>
           </div>
           <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
             Pan-African interactive learning studio bridging foundational engineering theory with real-world production sandboxes and applied AI mentorship.
@@ -55,7 +55,7 @@ export const MainFooter: React.FC<MainFooterProps> = ({ className = '' }) => {
 
       {/* Footer Bottom Bar */}
       <div className="studio-footer-bottom">
-        <p>&copy; {new Date().getFullYear()} Media Vanguard. All rights reserved.</p>
+        <p>&copy; {new Date().getFullYear()} Vanguard Studio. All rights reserved.</p>
       </div>
     </footer>
   );

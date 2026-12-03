@@ -69,7 +69,7 @@ export const InstructorPortalShell: React.FC<InstructorPortalShellProps> = ({
           <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
             <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
           </svg>
-          <span>MEDIA VANGUARD</span>
+          <span>VANGUARD STUDIO</span>
         </Link>
         <span className="dash-role mono">Tutor portal</span>
 

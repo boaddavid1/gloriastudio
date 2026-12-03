@@ -164,7 +164,7 @@ export const AdminPortalShell: React.FC<AdminPortalShellProps> = ({
               <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
                 <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
               </svg>
-              <span className="font-extrabold tracking-tight">MEDIA VANGUARD</span>
+              <span className="font-extrabold tracking-tight">VANGUARD STUDIO</span>
             </Link>
             <button
               type="button"

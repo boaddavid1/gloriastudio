@@ -137,6 +137,49 @@ Return strictly a valid JSON object matching this schema:
       if (!parsedPayload.questions || !Array.isArray(parsedPayload.questions) || parsedPayload.questions.length === 0) {
         throw new Error('AI returned empty questions array');
       }
+
+      // Normalize AI response shape so options are always valid non-empty strings
+      parsedPayload.questions = parsedPayload.questions.map((q: any, idx: number) => {
+        const rawOptions = Array.isArray(q.options)
+          ? q.options
+          : Array.isArray(q.choices)
+          ? q.choices
+          : [];
+
+        const normalizedOptions: GeneratedOption[] = rawOptions
+          .map((opt: any, oIdx: number) => {
+            if (typeof opt === 'string') {
+              return {
+                optionText: opt.trim(),
+                isCorrect: oIdx === 0,
+                displayOrder: oIdx + 1,
+              };
+            }
+            const text = String(opt?.optionText || opt?.option_text || opt?.text || opt?.label || '').trim();
+            return {
+              optionText: text,
+              isCorrect: Boolean(opt?.isCorrect ?? opt?.is_correct ?? opt?.correct),
+              displayOrder: Number(opt?.displayOrder || oIdx + 1),
+            };
+          })
+          .filter((o: GeneratedOption) => o.optionText.length > 0);
+
+        if (normalizedOptions.length < 2) {
+          throw new Error(`AI returned insufficient options for question ${idx + 1}`);
+        }
+
+        return {
+          questionText: String(q.questionText || q.question_text || q.question || '').trim(),
+          questionType: q.questionType || 'single_choice',
+          displayOrder: Number(q.displayOrder || idx + 1),
+          explanation: String(q.explanation || '').trim(),
+          options: normalizedOptions,
+        };
+      });
+
+      if (parsedPayload.questions.some((q) => !q.questionText)) {
+        throw new Error('AI returned empty question text');
+      }
     } catch (err) {
       console.warn('Gemini AI generation encountered an issue, deploying authoritative pedagogical generator fallback:', err);
       parsedPayload = this.generateFallbackQuestions(course, mod, targetCount, isFinal);
@@ -268,7 +311,7 @@ Return strictly a valid JSON object matching this schema:
 
         const idPlaceholders = questionIds.map(() => '?').join(', ');
         const [insertedOpts] = await pool.query<RowDataPacket[]>(
-          `SELECT id, question_id, option_text, display_order
+          `SELECT id, question_id, option_text, is_correct, display_order
            FROM quiz_options
            WHERE question_id IN (${idPlaceholders})
            ORDER BY display_order ASC`,
@@ -282,8 +325,9 @@ Return strictly a valid JSON object matching this schema:
             id: Number(optRow.id),
             questionId: qId,
             optionText: optRow.option_text,
+            isCorrect: Boolean(optRow.is_correct),
             displayOrder: Number(optRow.display_order),
-          });
+          } as QuizOption & { isCorrect?: boolean });
           optionsByQuestion.set(qId, list);
         }
       }
@@ -335,12 +379,12 @@ Return strictly a valid JSON object matching this schema:
     const baseTopics = [
       {
         concept: `${modTitle} Architectural Patterns`,
-        detail: 'how decouple subsystems and maximize throughput',
+        detail: 'decoupling subsystems and maximizing throughput',
         correct: 'Separation of concerns using asynchronous message channels and event queues',
         distractors: [
           'Tight in-process procedural coupling with shared global states',
           'Polling database tables synchronously on every user action',
-          'Hardcoding IP routes and bypass security headers',
+          'Hardcoding IP routes and bypassing security headers',
         ],
         explanation: 'Asynchronous event channels decouple components, preventing bottlenecks and cascading failures under heavy traffic.',
       },
@@ -394,20 +438,32 @@ Return strictly a valid JSON object matching this schema:
       const topic = baseTopics[i % baseTopics.length];
       const qNum = i + 1;
       const questionText = isFinal
-        ? `[Final Exam Q${qNum}] Regarding ${course.title} principles: In the context of ${topic.concept}, what is the industry-standard approach for ${topic.detail}?`
-        : `[Module Question ${qNum}] In ${modTitle}: What is the primary best practice when addressing ${topic.detail}?`;
+        ? `In the context of ${topic.concept}, what is the industry-standard approach for ${topic.detail}?`
+        : `In ${modTitle}, what is the primary best practice for ${topic.detail}?`;
+
+      const rawChoices = [
+        { optionText: topic.correct, isCorrect: true },
+        { optionText: topic.distractors[0], isCorrect: false },
+        { optionText: topic.distractors[1], isCorrect: false },
+        { optionText: topic.distractors[2], isCorrect: false },
+      ];
+      // Rotate option placement across questions so the correct answer is not always A
+      const shift = i % rawChoices.length;
+      const rotated = rawChoices.map((_, idx) => {
+        const chosen = rawChoices[(idx + shift) % rawChoices.length];
+        return {
+          optionText: chosen.optionText,
+          isCorrect: chosen.isCorrect,
+          displayOrder: idx + 1,
+        };
+      });
 
       questions.push({
         questionText,
         questionType: 'single_choice',
         displayOrder: qNum,
         explanation: topic.explanation,
-        options: [
-          { optionText: topic.correct, isCorrect: true, displayOrder: 1 },
-          { optionText: topic.distractors[0], isCorrect: false, displayOrder: 2 },
-          { optionText: topic.distractors[1], isCorrect: false, displayOrder: 3 },
-          { optionText: topic.distractors[2], isCorrect: false, displayOrder: 4 },
-        ],
+        options: rotated,
       });
     }
 

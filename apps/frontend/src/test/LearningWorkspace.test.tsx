@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { CodePlayground } from '../components/playground/CodePlayground';
 import { InteractiveVideoPlayer } from '../components/video/InteractiveVideoPlayer';
 import { LessonQuizPanel } from '../components/quiz/LessonQuizPanel';
@@ -195,7 +195,7 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
     const mockAuth = {
       user: {
         id: 10,
-        email: 'learner@mediavanguard.org',
+        email: 'learner@vanguardstudio.org',
         fullName: 'Test Learner',
         role: UserRole.STUDENT,
         accountStatus: 'active' as const,
@@ -247,7 +247,7 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
         instructor: {
           name: 'Ada Instructor',
           title: 'Lead Architect',
-          organization: 'Media Vanguard',
+          organization: 'Vanguard Studio',
           verified: true,
         },
         overview: 'Overview',
@@ -335,7 +335,7 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
         instructor: {
           name: 'Ada Instructor',
           title: 'Lead Architect',
-          organization: 'Media Vanguard',
+          organization: 'Vanguard Studio',
           verified: true,
         },
         overview: 'Overview',
@@ -468,7 +468,7 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
         instructor: {
           name: 'Prof. Mensah',
           title: 'Architect',
-          organization: 'Media Vanguard',
+          organization: 'Vanguard Studio',
           verified: true,
         },
         overview: 'Overview',
@@ -550,7 +550,7 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
         instructor: {
           name: 'Dr. Mensah',
           title: 'Lecturer',
-          organization: 'Media Vanguard',
+          organization: 'Vanguard Studio',
           verified: true,
         },
         overview: 'Overview',
@@ -588,6 +588,145 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
       expect(screen.queryByRole('button', { name: /Interactive Video/i })).toBeNull();
       // Embedded PDF iframe renders for PDF materials
       expect(container.querySelector('iframe[src="/uploads/api-spec.pdf"]')).toBeInTheDocument();
+    });
+
+    it('moves student to certificates portal after submitting and passing the final quiz', async () => {
+      vi.spyOn(LessonService, 'getLesson').mockResolvedValue({
+        id: 'cert-mod-1-lesson-1',
+        moduleId: 'cert-mod-1',
+        courseId: 'cert-101',
+        courseTitle: 'AI Systems Mastery',
+        moduleTitle: 'Final Assessment',
+        lessonOrder: 1,
+        title: 'Final Assessment',
+        durationMinutes: 20,
+        type: 'reading',
+        description: 'Final module overview',
+        content: 'Review all core architectures before submitting the final quiz.',
+        isPublished: true,
+        isCompleted: false,
+        subtitles: [],
+        markers: [],
+      });
+      vi.spyOn(LessonService, 'markComplete').mockResolvedValue({
+        courseId: 'cert-101',
+        lessonId: 'cert-mod-1-lesson-1',
+        isCompleted: true,
+      });
+      vi.spyOn(CourseService, 'getCourse').mockResolvedValue({
+        id: 'cert-101',
+        code: 'CERT101',
+        slug: 'cert-101',
+        title: 'AI Systems Mastery',
+        tagline: 'Mastery',
+        category: 'AI',
+        level: 'Advanced',
+        durationHours: 10,
+        weeklyCommitmentHours: 5,
+        totalModules: 1,
+        rating: 5,
+        reviewCount: 0,
+        enrolledCount: 1,
+        instructor: {
+          name: 'Dr. Owusu',
+          title: 'Professor',
+          organization: 'Vanguard Studio',
+          verified: true,
+        },
+        overview: 'Overview',
+        learningOutcomes: [],
+        prerequisites: [],
+        modules: [
+          {
+            id: 'cert-mod-1',
+            title: 'Final Assessment',
+            durationMinutes: 20,
+            lessons: [
+              {
+                id: 'cert-mod-1-lesson-1',
+                title: 'Final Assessment',
+                duration: '20m',
+                type: 'reading',
+                isCompleted: false,
+              },
+            ],
+          },
+        ],
+      });
+      vi.spyOn(ProgressService, 'getCourseProgress').mockResolvedValue({
+        courseId: 'cert-101',
+        totalLessons: 1,
+        completedLessonsCount: 1,
+        progressPercentage: 100,
+        completedLessonIds: ['cert-mod-1-lesson-1'],
+        passedQuizIds: [701],
+        courseCompleted: true,
+      });
+      vi.spyOn(QuizService, 'getQuiz').mockResolvedValue({
+        id: 701,
+        lessonId: 'cert-mod-1-lesson-1',
+        title: 'Final Certification Exam',
+        passingScore: 80,
+        questions: [
+          {
+            id: 1,
+            questionText: 'What ensures deterministic service contracts?',
+            questionType: 'multiple_choice',
+            points: 1,
+            orderIndex: 1,
+            options: [
+              { id: 1, optionText: 'Typed schemas', orderIndex: 1 },
+              { id: 2, optionText: 'Manual guesses', orderIndex: 2 },
+            ],
+          },
+        ],
+      });
+      vi.spyOn(QuizService, 'submitQuiz').mockResolvedValue({
+        attemptId: 88,
+        quizId: 701,
+        score: 100,
+        correctCount: 1,
+        totalQuestions: 1,
+        passingScore: 80,
+        passed: true,
+        completedAt: '2026-12-02T00:00:00.000Z',
+        results: [
+          {
+            questionId: 1,
+            selectedOptionId: 1,
+            correctOptionId: 1,
+            isCorrect: true,
+          },
+        ],
+      });
+
+      const DashboardRouteProbe = () => {
+        const loc = useLocation();
+        return <div data-testid="cert-portal-probe">{`${loc.pathname}${loc.search}`}</div>;
+      };
+
+      render(
+        <MemoryRouter initialEntries={['/courses/cert-101/learn/cert-mod-1-lesson-1?tab=quiz']}>
+          <AuthContext.Provider value={mockAuth}>
+            <Routes>
+              <Route path="/courses/:courseId/learn/:lessonId" element={<LessonLearningPage />} />
+              <Route path="/student/dashboard" element={<DashboardRouteProbe />} />
+            </Routes>
+          </AuthContext.Provider>
+        </MemoryRouter>
+      );
+
+      const optionLabel = await screen.findByText('Typed schemas');
+      fireEvent.click(optionLabel);
+
+      const submitBtn = screen.getByRole('button', { name: /Submit Answers/i });
+      fireEvent.click(submitBtn);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cert-portal-probe')).toHaveTextContent(
+          '/student/dashboard?view=certificates&courseId=cert-101&claim=1'
+        );
+      });
     });
   });
 });
