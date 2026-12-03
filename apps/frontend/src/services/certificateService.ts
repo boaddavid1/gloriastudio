@@ -1,4 +1,4 @@
-import { apiClient } from './apiClient';
+import { apiClient, unwrapApiData } from './apiClient';
 import { ApiSuccessResponse, Certificate, PublicCertificateVerification } from '@elearning/shared';
 
 export const certificateService = {
@@ -7,31 +7,32 @@ export const certificateService = {
    * Server validates 100% lesson completion and passing all quizzes.
    */
   async claimCertificate(courseId: string): Promise<Certificate> {
-    const res = await apiClient<ApiSuccessResponse<Certificate>>('/certificates/claim', {
+    const res = await apiClient<Certificate | ApiSuccessResponse<Certificate>>('/certificates/claim', {
       method: 'POST',
       body: JSON.stringify({ courseId }),
     });
-    return res.data;
+    return unwrapApiData(res);
   },
 
   /**
    * Fetch all certificates earned by the authenticated student.
    */
   async getMyCertificates(): Promise<Certificate[]> {
-    const res = await apiClient<ApiSuccessResponse<Certificate[]>>('/certificates/my', {
+    const res = await apiClient<Certificate[] | ApiSuccessResponse<Certificate[]>>('/certificates/my', {
       method: 'GET',
     });
-    return res.data;
+    const list = unwrapApiData(res);
+    return Array.isArray(list) ? list : [];
   },
 
   /**
    * Fetch a specific certificate by its identifier.
    */
   async getCertificateById(id: string | number): Promise<Certificate> {
-    const res = await apiClient<ApiSuccessResponse<Certificate>>(`/certificates/${id}`, {
+    const res = await apiClient<Certificate | ApiSuccessResponse<Certificate>>(`/certificates/${id}`, {
       method: 'GET',
     });
-    return res.data;
+    return unwrapApiData(res);
   },
 
   /**
@@ -40,13 +41,13 @@ export const certificateService = {
    */
   async verifyCertificate(code: string): Promise<PublicCertificateVerification> {
     const sanitizedCode = encodeURIComponent(code.trim());
-    const res = await apiClient<ApiSuccessResponse<PublicCertificateVerification>>(
+    const res = await apiClient<PublicCertificateVerification | ApiSuccessResponse<PublicCertificateVerification>>(
       `/certificates/verify/${sanitizedCode}`,
       {
         method: 'GET',
       }
     );
-    return res.data;
+    return unwrapApiData(res);
   },
 };
 

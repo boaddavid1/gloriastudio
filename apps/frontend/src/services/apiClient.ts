@@ -1,4 +1,14 @@
-import { ApiErrorResponse } from '@elearning/shared';
+import { ApiErrorResponse, ApiSuccessResponse } from '@elearning/shared';
+
+/**
+ * Unwraps an API response whether apiClient already extracted `.data` or a mock returned `{ success, data }`.
+ */
+export function unwrapApiData<T>(payload: T | ApiSuccessResponse<T>): T {
+  if (payload && typeof payload === 'object' && 'success' in payload && 'data' in payload) {
+    return (payload as ApiSuccessResponse<T>).data;
+  }
+  return payload as T;
+}
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 

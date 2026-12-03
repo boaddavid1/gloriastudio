@@ -1,4 +1,4 @@
-import { apiClient } from './apiClient';
+import { apiClient, unwrapApiData } from './apiClient';
 import {
   ApiSuccessResponse,
   StudentAnalytics,
@@ -11,30 +11,30 @@ export const analyticsService = {
    * Fetch authenticated learner's personal progress, quiz records, and learning activities.
    */
   async getStudentAnalytics(): Promise<StudentAnalytics> {
-    const res = await apiClient<ApiSuccessResponse<StudentAnalytics>>('/analytics/student', {
+    const res = await apiClient<StudentAnalytics | ApiSuccessResponse<StudentAnalytics>>('/analytics/student', {
       method: 'GET',
     });
-    return res.data;
+    return unwrapApiData(res);
   },
 
   /**
    * Fetch course performance metrics strictly scoped to courses owned by the instructor.
    */
   async getInstructorAnalytics(): Promise<InstructorAnalytics> {
-    const res = await apiClient<ApiSuccessResponse<InstructorAnalytics>>('/analytics/instructor', {
+    const res = await apiClient<InstructorAnalytics | ApiSuccessResponse<InstructorAnalytics>>('/analytics/instructor', {
       method: 'GET',
     });
-    return res.data;
+    return unwrapApiData(res);
   },
 
   /**
    * Fetch platform-wide health, registration, and usage telemetry for administrators.
    */
   async getAdminAnalytics(): Promise<AdminAnalytics> {
-    const res = await apiClient<ApiSuccessResponse<AdminAnalytics>>('/analytics/admin', {
+    const res = await apiClient<AdminAnalytics | ApiSuccessResponse<AdminAnalytics>>('/analytics/admin', {
       method: 'GET',
     });
-    return res.data;
+    return unwrapApiData(res);
   },
 };
 

@@ -127,7 +127,7 @@ export const StudentDashboardPage: React.FC = () => {
     certificateService.getMyCertificates()
       .then((data) => {
         if (mounted && Array.isArray(data)) {
-          setCertificates(data);
+          setCertificates(data.filter((c): c is Certificate => Boolean(c && c.certificateCode)));
         }
       })
       .catch(() => {})
@@ -146,7 +146,10 @@ export const StudentDashboardPage: React.FC = () => {
     try {
       setClaimingCourseId(courseId);
       const cert = await certificateService.claimCertificate(courseId);
-      setCertificates((prev) => [cert, ...prev.filter((c) => c.courseId !== courseId)]);
+      if (!cert || !cert.certificateCode) {
+        throw new Error('Certificate data could not be loaded. Please refresh and try again.');
+      }
+      setCertificates((prev) => [cert, ...prev.filter((c) => c && c.courseId !== courseId)]);
       setSelectedCert(cert);
       setIsCertModalOpen(true);
       triggerToast('Congratulations! Certificate of Completion awarded.');
@@ -159,6 +162,7 @@ export const StudentDashboardPage: React.FC = () => {
   };
 
   const handleViewCertificate = (cert: Certificate) => {
+    if (!cert) return;
     setSelectedCert(cert);
     setIsCertModalOpen(true);
   };
@@ -172,7 +176,7 @@ export const StudentDashboardPage: React.FC = () => {
     if (autoClaimedCourseRef.current === targetCourseId) return;
 
     autoClaimedCourseRef.current = targetCourseId;
-    const existingCert = certificates.find((c) => c.courseId === targetCourseId);
+    const existingCert = certificates.find((c) => c && c.courseId === targetCourseId);
 
     setSearchParams(
       (prev) => {
@@ -1135,7 +1139,9 @@ export const StudentDashboardPage: React.FC = () => {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {certificates.map((cert) => (
+                  {certificates
+                    .filter((cert): cert is Certificate => Boolean(cert && cert.certificateCode))
+                    .map((cert) => (
                     <div
                       key={cert.id}
                       className="p-5 rounded-xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 shadow-sm flex flex-col justify-between"
@@ -1146,11 +1152,13 @@ export const StudentDashboardPage: React.FC = () => {
                             Verified
                           </span>
                           <span className="text-[11px] font-mono text-slate-400">
-                            {new Date(cert.issuedAt).toLocaleDateString('en-GB', {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric',
-                            })}
+                            {cert.issuedAt
+                              ? new Date(cert.issuedAt).toLocaleDateString('en-GB', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })
+                              : 'Issued'}
                           </span>
                         </div>
                         <h3 className="font-bold text-slate-900 text-base mb-1">
@@ -1207,8 +1215,9 @@ export const StudentDashboardPage: React.FC = () => {
                   const courseIdentifier = course.id || course.code;
                   const earnedCert = certificates.find(
                     (c) =>
-                      (course.id && c.courseId === course.id) ||
-                      c.courseTitle.toLowerCase() === course.title.toLowerCase()
+                      Boolean(c) &&
+                      ((course.id && c.courseId === course.id) ||
+                        c.courseTitle?.toLowerCase() === course.title.toLowerCase())
                   );
                   const isEligible = course.progress >= 80;
                   const isFocused = searchParams.get('courseId') === courseIdentifier;

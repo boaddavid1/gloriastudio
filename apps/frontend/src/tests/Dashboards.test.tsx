@@ -99,6 +99,45 @@ describe('Dashboards', () => {
         expect(screen.getAllByText(/CERT-VANGUARD-2026/i).length).toBeGreaterThan(0);
       });
     });
+
+    it('unwraps claimCertificate and getMyCertificates API payloads without returning undefined', async () => {
+      const certPayload = {
+        id: 12,
+        userId: 1,
+        studentName: 'Amara Okafor',
+        courseId: 'ghm',
+        courseTitle: 'Distributed Systems',
+        certificateCode: 'VANGUARD-2026-GHM',
+        instructorName: 'Dr. Owusu',
+        issuingOrganization: 'Media Vanguard Studio',
+        issuedAt: '2026-12-03T00:00:00.000Z',
+        status: 'active',
+      };
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ success: true, data: certPayload }), {
+            status: 201,
+            headers: { 'content-type': 'application/json' },
+          })
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ success: true, data: [certPayload] }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        );
+
+      const claimed = await certificateService.claimCertificate('ghm');
+      expect(claimed.issuedAt).toBe('2026-12-03T00:00:00.000Z');
+      expect(claimed.certificateCode).toBe('VANGUARD-2026-GHM');
+
+      const mine = await certificateService.getMyCertificates();
+      expect(mine).toHaveLength(1);
+      expect(mine[0].issuedAt).toBe('2026-12-03T00:00:00.000Z');
+      fetchSpy.mockRestore();
+    });
   });
 
   describe('InstructorDashboardPage', () => {
