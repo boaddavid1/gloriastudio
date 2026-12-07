@@ -259,6 +259,7 @@ export const StudentDashboardPage: React.FC = () => {
     code: string;
     instructor: string;
     progress: number;
+    isCompleted: boolean;
     icon: string;
     color: string;
     filterTag: string;
@@ -266,15 +267,17 @@ export const StudentDashboardPage: React.FC = () => {
   }> = effectiveEnrollments.map((e) => {
     const resolvedTitle = e.title || e.courseTitle || e.courseId || 'Untitled Course';
     const resolvedProgress = Number(e.progressPercentage ?? e.progressPercent ?? 0);
+    const completedFlag = resolvedProgress >= 100 || e.status === 'completed';
     return {
       id: e.courseId,
       title: resolvedTitle,
       code: e.courseCode || 'CRS',
       instructor: e.instructorName || 'Faculty Instructor',
       progress: resolvedProgress,
+      isCompleted: completedFlag,
       icon: '◔',
       color: '#d9edff',
-      filterTag: resolvedProgress >= 100 ? 'done' : 'prog',
+      filterTag: completedFlag ? 'done' : 'prog',
       modules: [],
     };
   });
@@ -557,14 +560,18 @@ export const StudentDashboardPage: React.FC = () => {
               {/* Continue Learning Spotlight Card */}
               {coursesData.length > 0 ? (
                 <div className="dash-cont">
-                  <small className="font-mono text-slate-500 uppercase">Continue Learning</small>
+                  <small className="font-mono text-slate-500 uppercase">
+                    {coursesData[0].isCompleted ? 'Completed' : 'Continue Learning'}
+                  </small>
                   <h3>{coursesData[0].title}</h3>
                   <div className="dash-pb">
                     <i style={{ width: `${coursesData[0].progress}%` }}></i>
                   </div>
                   <div className="flex justify-between text-xs text-slate-500 mt-2">
                     <span>{coursesData[0].progress}% complete</span>
-                    <span>Active track</span>
+                    <span className={coursesData[0].isCompleted ? 'text-emerald-700 font-semibold' : ''}>
+                      {coursesData[0].isCompleted ? 'Completed' : 'Active track'}
+                    </span>
                   </div>
                   <button
                     type="button"
@@ -575,7 +582,15 @@ export const StudentDashboardPage: React.FC = () => {
                         : setActiveView('courses')
                     }
                   >
-                    Resume lesson <i>↗</i>
+                    {coursesData[0].isCompleted ? (
+                      <>
+                        Completed <i>✓</i>
+                      </>
+                    ) : (
+                      <>
+                        Resume lesson <i>↗</i>
+                      </>
+                    )}
                   </button>
                 </div>
               ) : (
@@ -839,7 +854,9 @@ export const StudentDashboardPage: React.FC = () => {
                       </div>
                       <div className="flex justify-between text-xs text-slate-500">
                         <span>{c.modules.filter((m) => m.done).length} of {c.modules.length} modules</span>
-                        <span className="font-semibold">{c.progress}%</span>
+                        <span className={`font-semibold ${c.isCompleted ? 'text-emerald-700' : ''}`}>
+                          {c.isCompleted ? '100% · Completed' : `${c.progress}%`}
+                        </span>
                       </div>
                     </button>
                   ))}
@@ -875,7 +892,8 @@ export const StudentDashboardPage: React.FC = () => {
                           : setActiveView('courses')
                       }
                     >
-                      {selectedCourse.progress === 100 ? 'Review course' : 'Continue course'} <i>↗</i>
+                      {selectedCourse.isCompleted ? 'Completed' : 'Continue course'}{' '}
+                      <i>{selectedCourse.isCompleted ? '✓' : '↗'}</i>
                     </button>
                   </section>
                 )}

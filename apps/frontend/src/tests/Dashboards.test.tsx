@@ -8,6 +8,7 @@ import { certificateService } from '../services/certificateService';
 import { EnrollmentService } from '../services/enrollmentService';
 import { analyticsService } from '../services/analyticsService';
 import { CourseService } from '../services/courseService';
+import { CertificateSvg } from '../components/certificate/CertificateSvg';
 import { UserRole } from '@elearning/shared';
 import {
   getCourseDetailPath,
@@ -203,6 +204,53 @@ describe('Dashboards', () => {
         expect(screen.getByText('Global Health Metrics')).toBeInTheDocument();
         expect(screen.getByText(/Claim 80%\+ Certificate/i)).toBeInTheDocument();
       });
+    });
+
+    it('marks 100% courses as Completed instead of Resume lesson and renders platform logo on certificate', async () => {
+      vi.spyOn(EnrollmentService, 'getMyEnrollments').mockResolvedValue([
+        {
+          enrollmentId: 9,
+          courseId: 'ghm',
+          courseCode: 'GHM101',
+          title: 'Global Health Metrics',
+          progressPercentage: 100,
+          status: 'completed',
+          enrolledAt: '2026-12-01T00:00:00.000Z',
+        },
+      ]);
+      vi.spyOn(CourseService, 'getCourses').mockResolvedValue({ courses: [], total: 0 });
+      vi.spyOn(analyticsService, 'getStudentAnalytics').mockResolvedValue({
+        totalStudyHours: 10,
+        currentStreak: 4,
+        lessonsCompleted: 6,
+        overallAccuracy: 100,
+        averageQuizScore: 100,
+        passedQuizzesCount: 2,
+        weeklyHours: [],
+      } as any);
+      vi.spyOn(certificateService, 'getMyCertificates').mockResolvedValue([]);
+
+      render(
+        <MemoryRouter initialEntries={['/student/dashboard']}>
+          <AuthProvider>
+            <StudentDashboardPage />
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getAllByText('Global Health Metrics').length).toBeGreaterThan(0);
+        expect(screen.getAllByRole('button', { name: /Completed/i }).length).toBeGreaterThan(0);
+        expect(screen.queryByText(/Resume lesson/i)).not.toBeInTheDocument();
+      });
+
+      const { container } = render(
+        <CertificateSvg studentName="Amara Okafor" courseTitle="Global Health Metrics" />
+      );
+      expect(screen.getByTestId('certificate-platform-logo')).toBeInTheDocument();
+      expect(
+        container.querySelector('path[d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z"]')
+      ).not.toBeNull();
     });
   });
 

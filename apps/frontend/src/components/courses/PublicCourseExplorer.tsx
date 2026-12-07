@@ -1351,13 +1351,23 @@ export const PublicCourseExplorer: React.FC = () => {
                     >
                       Open in Student Dashboard <span className="arr">↗</span>
                     </Link>
-                    <Link
-                      className="ael-btn alt"
-                      to={`/student/courses/${selectedCourse.id}/learn/les-1-1`}
-                      onClick={() => setSelectedCourse(null)}
-                    >
-                      Resume Next Lesson
-                    </Link>
+                    {(enrolledMap[selectedCourse.id]?.progress ?? 0) >= 100 ? (
+                      <Link
+                        className="ael-btn alt"
+                        to={`/student/courses/${selectedCourse.id}`}
+                        onClick={() => setSelectedCourse(null)}
+                      >
+                        Completed ✓
+                      </Link>
+                    ) : (
+                      <Link
+                        className="ael-btn alt"
+                        to={`/student/courses/${selectedCourse.id}/learn/les-1-1`}
+                        onClick={() => setSelectedCourse(null)}
+                      >
+                        Resume Next Lesson
+                      </Link>
+                    )}
                   </>
                 ) : isStudent ? (
                   <>

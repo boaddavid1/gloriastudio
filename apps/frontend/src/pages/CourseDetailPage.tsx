@@ -549,7 +549,7 @@ export const CourseDetailPage: React.FC = () => {
             {/* Right Continue Learning Card */}
             <div className="course-cont">
               <div className="flex items-center justify-between gap-2">
-                <small>Continue learning</small>
+                <small>{isCourseFullyCompleted || progressPercent >= 100 ? 'Completed' : 'Continue learning'}</small>
                 {isAuthenticated && (
                   <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-semibold">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -568,7 +568,7 @@ export const CourseDetailPage: React.FC = () => {
                   ? `Module ${firstIncompleteModuleQuiz.moduleIndex + 1} · Compulsory Quiz Required`
                   : nextLesson
                   ? `Module ${nextLesson.moduleIndex + 1} · ${nextLesson.title}`
-                  : isCourseFullyCompleted
+                  : isCourseFullyCompleted || progressPercent >= 100
                   ? 'Course complete'
                   : 'Complete compulsory quizzes'}
               </h3>
@@ -577,7 +577,9 @@ export const CourseDetailPage: React.FC = () => {
               </div>
               <div className="course-row2">
                 <span id="hp">{progressPercent}% complete</span>
-                <span id="ht">{formatMinutes(minutesLeft)} left</span>
+                <span id="ht">
+                  {isCourseFullyCompleted || progressPercent >= 100 ? 'Completed' : `${formatMinutes(minutesLeft)} left`}
+                </span>
               </div>
               <button className="course-btn" id="go" onClick={handleResume}>
                 <span>
@@ -585,13 +587,13 @@ export const CourseDetailPage: React.FC = () => {
                     ? firstIncompleteModuleQuiz.isFinal
                       ? 'Take Final Quiz'
                       : 'Take Module Quiz'
-                    : isCourseFullyCompleted
-                    ? 'Review course'
+                    : isCourseFullyCompleted || progressPercent >= 100
+                    ? 'Completed'
                     : progressPercent === 0
                     ? 'Start course'
                     : 'Resume lesson'}
                 </span>
-                <i>↗</i>
+                <i>{(isCourseFullyCompleted || progressPercent >= 100) && !firstIncompleteModuleQuiz ? '✓' : '↗'}</i>
               </button>
             </div>
           </header>

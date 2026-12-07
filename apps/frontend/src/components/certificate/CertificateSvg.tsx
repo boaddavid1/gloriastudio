@@ -243,33 +243,32 @@ export const CertificateSvg: React.FC<CertificateSvgProps> = ({
         <polygon points="604,354 639.5,374 675,354 675,368 639.5,388 604,368" fill="#f5a623" />
 
         {/* Vanguard Studio Brand Logo */}
-        <g id="logo" transform="translate(44 40)">
-          <path
-            d="M 34 9 A 16 16 0 1 0 34 29 L 34 21 L 22 21"
-            fill="none"
-            stroke="url(#gBlue)"
-            strokeWidth="7"
-            strokeLinecap="butt"
-          />
-          <path d="M 33 5 A 19 19 0 0 1 38 10" fill="none" stroke="#3aa0f0" strokeWidth="5" />
+        <g id="logo" transform="translate(44 40)" data-testid="certificate-platform-logo">
+          <rect x="0" y="2" width="42" height="36" rx="8" fill="#0d0d0d" />
+          <g transform="translate(10 11)">
+            <path
+              d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z"
+              fill="#d4fb52"
+            />
+          </g>
           <text
-            x="40"
-            y="20"
+            x="54"
+            y="19"
             fontFamily="'Inter', system-ui, -apple-system, Arial, sans-serif"
             fontWeight="700"
-            fontSize="22"
-            fill="#1a56b0"
+            fontSize="21"
+            fill="#0f3f8c"
             letterSpacing="-.4"
           >
             Vanguard
           </text>
           <text
-            x="40"
-            y="42"
+            x="54"
+            y="40"
             fontFamily="'Inter', system-ui, -apple-system, Arial, sans-serif"
             fontWeight="700"
-            fontSize="22"
-            fill="#1a56b0"
+            fontSize="21"
+            fill="#0f3f8c"
             letterSpacing="-.4"
           >
             Studio
@@ -452,15 +451,12 @@ export const CertificateSvg: React.FC<CertificateSvgProps> = ({
           {stars}
         </g>
 
-        {/* Seal G Emblem */}
-        <g transform="translate(640 260) scale(.95)">
+        {/* Seal Platform Logo Emblem */}
+        <g transform="translate(623.5 246.5) scale(1.5)">
           <path
-            d="M 14 -13 A 22 22 0 1 0 14 13 L 14 3 L -1 3"
-            fill="none"
-            stroke="url(#gBlue)"
-            strokeWidth="9"
+            d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z"
+            fill="url(#gBlue)"
           />
-          <path d="M 13 -19 A 26 26 0 0 1 20 -12" fill="none" stroke="#3aa0f0" strokeWidth="6" />
         </g>
 
         {/* Bottom Accent Bar */}

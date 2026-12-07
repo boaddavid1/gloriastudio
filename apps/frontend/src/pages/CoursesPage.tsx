@@ -431,7 +431,7 @@ export const CoursesPage: React.FC = () => {
                     <div className="top">
                       <div className="cat-ic">{course.icon || '▤'}</div>
                       {isEnrolled ? (
-                        <span className="cat-tag k">Enrolled</span>
+                        <span className="cat-tag k">{progress >= 100 ? 'Completed' : 'Enrolled'}</span>
                       ) : (
                         <span className="cat-tag">{course.level}</span>
                       )}
@@ -469,7 +469,8 @@ export const CoursesPage: React.FC = () => {
                         data-i={idx}
                         onClick={(e) => handleAction(e, course)}
                       >
-                        {isEnrolled ? 'Continue' : 'Open Course'} <i>↗</i>
+                        {isEnrolled ? (progress >= 100 ? 'Completed' : 'Continue') : 'Open Course'}{' '}
+                        <i>{isEnrolled && progress >= 100 ? '✓' : '↗'}</i>
                       </button>
                     </div>
                   </article>
