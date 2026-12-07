@@ -263,21 +263,29 @@ export const StudentDashboardPage: React.FC = () => {
     color: string;
     filterTag: string;
     modules: Array<{ name: string; done: boolean }>;
-  }> = effectiveEnrollments.map((e) => ({
-    id: e.courseId,
-    title: e.courseTitle,
-    code: (e as any).courseCode || 'CRS',
-    instructor: (e as any).instructorName || 'Faculty Instructor',
-    progress: e.progressPercent || 0,
-    icon: '◔',
-    color: '#d9edff',
-    filterTag: e.progressPercent >= 100 ? 'done' : 'prog',
-    modules: [],
-  }));
+  }> = effectiveEnrollments.map((e) => {
+    const resolvedTitle = e.title || e.courseTitle || e.courseId || 'Untitled Course';
+    const resolvedProgress = Number(e.progressPercentage ?? e.progressPercent ?? 0);
+    return {
+      id: e.courseId,
+      title: resolvedTitle,
+      code: e.courseCode || 'CRS',
+      instructor: e.instructorName || 'Faculty Instructor',
+      progress: resolvedProgress,
+      icon: '◔',
+      color: '#d9edff',
+      filterTag: resolvedProgress >= 100 ? 'done' : 'prog',
+      modules: [],
+    };
+  });
 
   const filteredCourses = coursesData.filter((c) => {
     const matchesFilter = courseFilter === 'all' || c.filterTag === courseFilter;
-    const matchesQuery = !searchQuery || c.title.toLowerCase().includes(searchQuery.toLowerCase()) || c.code.toLowerCase().includes(searchQuery.toLowerCase());
+    const q = searchQuery.toLowerCase();
+    const matchesQuery =
+      !q ||
+      (c.title || '').toLowerCase().includes(q) ||
+      (c.code || '').toLowerCase().includes(q);
     return matchesFilter && matchesQuery;
   });
 
@@ -1217,7 +1225,9 @@ export const StudentDashboardPage: React.FC = () => {
                     (c) =>
                       Boolean(c) &&
                       ((course.id && c.courseId === course.id) ||
-                        c.courseTitle?.toLowerCase() === course.title.toLowerCase())
+                        (Boolean(c.courseTitle) &&
+                          Boolean(course.title) &&
+                          c.courseTitle.toLowerCase() === course.title.toLowerCase()))
                   );
                   const isEligible = course.progress >= 80;
                   const isFocused = searchParams.get('courseId') === courseIdentifier;

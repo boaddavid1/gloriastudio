@@ -196,6 +196,14 @@ export const CourseDetailPage: React.FC = () => {
     };
   }, [course?.id, course?.slug, id, isAuthenticated, isEnrolled, applyCompletedIds, syncRealTimeProgress]);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   const showToast = (message: string) => {
     setToast(message);
     if (toastTimerRef.current) {

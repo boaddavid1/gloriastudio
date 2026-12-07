@@ -166,6 +166,44 @@ describe('Dashboards', () => {
       );
       expect(toStudentPortalUrl('/courses/ghm', UserRole.INSTRUCTOR)).toBe('/courses/ghm');
     });
+
+    it('renders certificates view safely when backend enrollments return title and progressPercentage', async () => {
+      vi.spyOn(EnrollmentService, 'getMyEnrollments').mockResolvedValue([
+        {
+          enrollmentId: 5,
+          courseId: 'ghm',
+          courseCode: 'GHM101',
+          title: 'Global Health Metrics',
+          progressPercentage: 92,
+          status: 'active',
+          enrolledAt: '2026-12-01T00:00:00.000Z',
+        },
+      ]);
+      vi.spyOn(CourseService, 'getCourses').mockResolvedValue({ courses: [], total: 0 });
+      vi.spyOn(analyticsService, 'getStudentAnalytics').mockResolvedValue({
+        totalStudyHours: 8,
+        currentStreak: 2,
+        lessonsCompleted: 5,
+        overallAccuracy: 92,
+        averageQuizScore: 92,
+        passedQuizzesCount: 2,
+        weeklyHours: [],
+      } as any);
+      vi.spyOn(certificateService, 'getMyCertificates').mockResolvedValue([]);
+
+      render(
+        <MemoryRouter initialEntries={['/student/dashboard?view=certificates']}>
+          <AuthProvider>
+            <StudentDashboardPage />
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('Global Health Metrics')).toBeInTheDocument();
+        expect(screen.getByText(/Claim 80%\+ Certificate/i)).toBeInTheDocument();
+      });
+    });
   });
 
   describe('InstructorDashboardPage', () => {

@@ -199,15 +199,17 @@ export const StudentProfileSection: React.FC<StudentProfileSectionProps> = ({
     const map = new Map<string, MergedCourseTrack>();
 
     enrollments.forEach((e) => {
+      const resolvedTitle = e.title || e.courseTitle || e.courseId || 'Untitled Course';
+      const resolvedProgress = Number(e.progressPercentage ?? e.progressPercent ?? 0);
       map.set(e.courseId, {
         courseId: e.courseId,
         courseCode: e.courseCode,
-        courseTitle: e.courseTitle,
+        courseTitle: resolvedTitle,
         instructorName: e.instructorName,
-        progressPercent: Number(e.progressPercent || 0),
+        progressPercent: resolvedProgress,
         completedLessons: 0,
         totalLessons: 0,
-        isCompleted: Number(e.progressPercent || 0) >= 100 || e.status === 'completed',
+        isCompleted: resolvedProgress >= 100 || e.status === 'completed',
       });
     });
 
@@ -265,7 +267,9 @@ export const StudentProfileSection: React.FC<StudentProfileSectionProps> = ({
           !certificates.some(
             (cert) =>
               cert.courseId === c.courseId ||
-              cert.courseTitle.toLowerCase() === c.courseTitle.toLowerCase()
+              (Boolean(cert.courseTitle) &&
+                Boolean(c.courseTitle) &&
+                cert.courseTitle.toLowerCase() === c.courseTitle.toLowerCase())
           )
       ).length,
     [mergedCourses, certificates]
@@ -423,7 +427,9 @@ export const StudentProfileSection: React.FC<StudentProfileSectionProps> = ({
       const hasCert = certificates.some(
         (c) =>
           c.courseId === course.courseId ||
-          c.courseTitle.toLowerCase() === course.courseTitle.toLowerCase()
+          (Boolean(c.courseTitle) &&
+            Boolean(course.courseTitle) &&
+            c.courseTitle.toLowerCase() === course.courseTitle.toLowerCase())
       );
       if (!hasCert) {
         items.push({
@@ -791,7 +797,9 @@ export const StudentProfileSection: React.FC<StudentProfileSectionProps> = ({
               const earnedCert = certificates.find(
                 (c) =>
                   c.courseId === course.courseId ||
-                  c.courseTitle.toLowerCase() === course.courseTitle.toLowerCase()
+                  (Boolean(c.courseTitle) &&
+                    Boolean(course.courseTitle) &&
+                    c.courseTitle.toLowerCase() === course.courseTitle.toLowerCase())
               );
               const isEligible = course.progressPercent >= 80;
 
