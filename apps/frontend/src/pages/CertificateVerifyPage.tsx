@@ -414,6 +414,7 @@ export const CertificateVerifyPage: React.FC = () => {
             certificateCode={certificateCode}
             instructorName={instructorName}
             issuingOrganization={issuingOrg}
+            verifyUrl={`${window.location.origin}/verify/${encodeURIComponent(certificateCode)}`}
           />
         </div>
 

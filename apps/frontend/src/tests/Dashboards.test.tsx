@@ -245,12 +245,25 @@ describe('Dashboards', () => {
       });
 
       const { container } = render(
-        <CertificateSvg studentName="Amara Okafor" courseTitle="Global Health Metrics" />
+        <CertificateSvg
+          studentName="Amara Okafor"
+          courseTitle="Global Health Metrics"
+          certificateCode="VANGUARD-2026-GHM"
+          verifyUrl="https://gloriastudio.vercel.app/verify/VANGUARD-2026-GHM"
+        />
       );
       expect(screen.getByTestId('certificate-platform-logo')).toBeInTheDocument();
       expect(
         container.querySelector('path[d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z"]')
       ).not.toBeNull();
+      expect(screen.getByTestId('certificate-director-signature')).toBeInTheDocument();
+      expect(screen.getByTestId('certificate-qr-link')).toHaveAttribute(
+        'href',
+        'https://gloriastudio.vercel.app/verify/VANGUARD-2026-GHM'
+      );
+      const qrMatrix = screen.getByTestId('certificate-qr-matrix');
+      expect(Number(qrMatrix.getAttribute('data-modules'))).toBeGreaterThanOrEqual(21);
+      expect(qrMatrix.getAttribute('d')).toBeTruthy();
     });
   });
 

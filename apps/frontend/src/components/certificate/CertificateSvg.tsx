@@ -1,4 +1,6 @@
 import React, { useMemo } from 'react';
+import QRCode from 'qrcode';
+import gloriaSignatureImg from '../../assets/gloria-dadze-signature.jpg';
 
 export interface CertificateSvgProps {
   studentName: string;
@@ -17,8 +19,8 @@ export const CertificateSvg: React.FC<CertificateSvgProps> = ({
   courseTitle,
   issuedAt,
   certificateCode = 'VANGUARD-2026-CERT-AUTH',
-  instructorName = 'Harish K. Subramanian',
   issuingOrganization = 'Vanguard Studio Academy',
+  verifyUrl,
   className = 'w-full h-auto block',
   id = 'cert',
 }) => {
@@ -108,80 +110,38 @@ export const CertificateSvg: React.FC<CertificateSvgProps> = ({
     });
   }, []);
 
-  // Deterministic seeded QR Matrix (25x25) representing the certificate verification code
-  const qrCells = useMemo(() => {
-    const N = 25;
-    const cell = 56 / N;
-    let seed = 0;
-    for (let i = 0; i < certificateCode.length; i++) {
-      seed = (seed * 31 + certificateCode.charCodeAt(i)) % 2147483647;
-    }
-    if (seed <= 0) seed = 12345;
+  const resolvedVerifyUrl = useMemo(() => {
+    if (verifyUrl) return verifyUrl;
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+        ? window.location.origin
+        : 'https://gloriastudio.vercel.app';
+    return `${origin}/verify/${encodeURIComponent(certificateCode)}`;
+  }, [verifyUrl, certificateCode]);
 
-    function rnd() {
-      seed = (seed * 16807) % 2147483647;
-      return seed / 2147483647;
-    }
-
-    function inFinder(x: number, y: number) {
-      return (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
-    }
-
-    const rects = [];
-    // Finder corners
-    const finders = [
-      [0, 0],
-      [N - 7, 0],
-      [0, N - 7],
-    ];
-    finders.forEach(([ox, oy], fi) => {
-      rects.push(
-        <rect
-          key={`f-out-${fi}`}
-          x={ox * cell}
-          y={oy * cell}
-          width={7 * cell}
-          height={7 * cell}
-          fill="#111"
-        />,
-        <rect
-          key={`f-mid-${fi}`}
-          x={(ox + 1) * cell}
-          y={(oy + 1) * cell}
-          width={5 * cell}
-          height={5 * cell}
-          fill="#fff"
-        />,
-        <rect
-          key={`f-in-${fi}`}
-          x={(ox + 2) * cell}
-          y={(oy + 2) * cell}
-          width={3 * cell}
-          height={3 * cell}
-          fill="#111"
-        />
-      );
-    });
-
-    for (let y = 0; y < N; y++) {
-      for (let x = 0; x < N; x++) {
-        if (inFinder(x, y)) continue;
-        if (rnd() > 0.5) {
-          rects.push(
-            <rect
-              key={`cell-${x}-${y}`}
-              x={x * cell}
-              y={y * cell}
-              width={cell + 0.25}
-              height={cell + 0.25}
-              fill="#111"
-            />
-          );
+  // Authentic ISO/IEC 18004 QR Code vector matrix encoding the live verification URL
+  const qrSvgData = useMemo(() => {
+    try {
+      const qr = QRCode.create(resolvedVerifyUrl, { errorCorrectionLevel: 'M' });
+      const count = qr.modules.size;
+      const targetSize = 62;
+      const cell = targetSize / count;
+      const paths: string[] = [];
+      for (let row = 0; row < count; row++) {
+        for (let col = 0; col < count; col++) {
+          if (qr.modules.get(row, col)) {
+            const x = (col * cell).toFixed(3);
+            const y = (row * cell).toFixed(3);
+            const w = (cell + 0.12).toFixed(3);
+            paths.push(`M${x},${y}h${w}v${w}h-${w}z`);
+          }
         }
       }
+      return { pathData: paths.join(''), size: targetSize, moduleCount: count };
+    } catch {
+      return { pathData: '', size: 62, moduleCount: 0 };
     }
-    return rects;
-  }, [certificateCode]);
+  }, [resolvedVerifyUrl]);
 
   // Dynamic font sizing for long names and course titles
   const nameFontSize = useMemo(() => {
@@ -337,46 +297,17 @@ export const CertificateSvg: React.FC<CertificateSvgProps> = ({
           {courseTitle || 'Course Title'}
         </text>
 
-        {/* Instructor Calligraphic Signature */}
-        <path
-          d="M 46,424 C 52,414 58,408 62,412 C 66,417 56,430 54,432 C 60,426 68,420 71,424 C 73,428 68,432 70,432
-             C 74,431 78,424 80,422 C 79,428 79,431 82,430 C 86,428 90,421 92,418
-             C 92,424 93,430 97,428 C 102,425 103,415 108,414 C 113,413 112,424 116,422 C 119,420 120,414 123,412
-             C 127,409 133,408 134,413 C 135,418 128,420 126,418 C 124,416 129,408 140,409"
-          fill="none"
-          stroke="#161a3a"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+        {/* Academic Director Official Signature */}
+        <image
+          href={gloriaSignatureImg}
+          x="36"
+          y="394"
+          width="160"
+          height="102"
+          preserveAspectRatio="xMidYMid meet"
+          data-testid="certificate-director-signature"
+          style={{ mixBlendMode: 'multiply' }}
         />
-        <path
-          d="M 128,410 C 124,405 128,402 134,404"
-          fill="none"
-          stroke="#161a3a"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-        />
-
-        {/* Signatory Details */}
-        <text
-          x="44"
-          y="458"
-          fontFamily="'Inter', system-ui, -apple-system, Arial, sans-serif"
-          fontSize="14.5"
-          fontWeight="500"
-          fill="#222"
-        >
-          {instructorName || 'Academic Director'}
-        </text>
-        <text
-          x="44"
-          y="480"
-          fontFamily="'Inter', system-ui, -apple-system, Arial, sans-serif"
-          fontSize="12"
-          fill="#555"
-        >
-          Academic Director
-        </text>
 
         {/* Provider Block */}
         <text
@@ -412,10 +343,46 @@ export const CertificateSvg: React.FC<CertificateSvgProps> = ({
           {formattedDate}
         </text>
 
-        {/* Verification QR Code Matrix */}
-        <g id="qr" transform="translate(612 425)" fill="#111">
-          {qrCells}
-        </g>
+        {/* Scannable Verification QR Code Matrix */}
+        <a
+          href={resolvedVerifyUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Verify certificate ${certificateCode}`}
+          data-testid="certificate-qr-link"
+        >
+          <g id="qr" transform="translate(609 418)">
+            <rect
+              x="-5"
+              y="-5"
+              width={qrSvgData.size + 10}
+              height={qrSvgData.size + 10}
+              fill="#ffffff"
+              rx="3"
+              stroke="#e2e8f0"
+              strokeWidth="0.6"
+            />
+            {qrSvgData.pathData && (
+              <path
+                d={qrSvgData.pathData}
+                fill="#111111"
+                data-testid="certificate-qr-matrix"
+                data-modules={qrSvgData.moduleCount}
+              />
+            )}
+            <text
+              x={qrSvgData.size / 2}
+              y={qrSvgData.size + 15}
+              textAnchor="middle"
+              fontFamily="'Inter', system-ui, -apple-system, Arial, sans-serif"
+              fontSize="7.5"
+              fontWeight="600"
+              fill="#475569"
+            >
+              Scan to verify
+            </text>
+          </g>
+        </a>
 
         {/* Verified Gold / Navy Seal */}
         <g filter="url(#soft)">
