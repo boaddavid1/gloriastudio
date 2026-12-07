@@ -728,5 +728,82 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
         );
       });
     });
+
+    it('displays extracted document content directly on the lesson page even when module also has video', async () => {
+      vi.spyOn(LessonService, 'getLesson').mockResolvedValue({
+        id: 'mod2-lesson-1',
+        moduleId: 'mod-2',
+        courseId: 'web-201',
+        courseTitle: 'Web Engineering',
+        moduleTitle: 'Module 2: HTML & CSS',
+        lessonOrder: 1,
+        title: 'Semantic HTML & CSS Layouts',
+        durationMinutes: 25,
+        type: 'video',
+        videoUrl: '/uploads/lecture-mod2.mp4',
+        documentUrl: '/uploads/module2-guide.pdf',
+        documentName: 'module2-guide.pdf',
+        documentContent:
+          '## Module 2 Study Guide\n\nSemantic HTML elements describe their meaning to both browsers and developers.\n\n- Use header, main, and footer landmarks.',
+        description: 'Video and reading guide for Module 2.',
+        content: '## Video Summary\n\nBrief lecture overview.',
+        isPublished: true,
+        isCompleted: false,
+        subtitles: [],
+        markers: [],
+      });
+      vi.spyOn(CourseService, 'getCourse').mockResolvedValue({
+        id: 'web-201',
+        code: 'WEB201',
+        slug: 'web-201',
+        title: 'Web Engineering',
+        tagline: 'HTML & CSS',
+        category: 'Software Engineering',
+        level: 'Beginner',
+        durationHours: 10,
+        weeklyCommitmentHours: 4,
+        totalModules: 2,
+        rating: 5,
+        reviewCount: 0,
+        enrolledCount: 1,
+        instructor: {
+          name: 'Prof. Mensah',
+          title: 'Lecturer',
+          organization: 'Vanguard Studio',
+          verified: true,
+        },
+        overview: 'Overview',
+        learningOutcomes: [],
+        prerequisites: [],
+        modules: [],
+      });
+      vi.spyOn(ProgressService, 'getCourseProgress').mockResolvedValue({
+        courseId: 'web-201',
+        totalLessons: 2,
+        completedLessonsCount: 0,
+        progressPercentage: 0,
+        completedLessonIds: [],
+      });
+      vi.spyOn(QuizService, 'getQuiz').mockRejectedValue(new Error('Not found'));
+
+      render(
+        <MemoryRouter initialEntries={['/courses/web-201/learn/mod2-lesson-1']}>
+          <AuthContext.Provider value={mockAuth}>
+            <Routes>
+              <Route path="/courses/:courseId/learn/:lessonId" element={<LessonLearningPage />} />
+            </Routes>
+          </AuthContext.Provider>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText(/Document Content \(module2-guide\.pdf\)/i)).toBeInTheDocument();
+        expect(screen.getByText(/Module 2 Study Guide/i)).toBeInTheDocument();
+        expect(
+          screen.getByText(/Semantic HTML elements describe their meaning to both browsers and developers/i)
+        ).toBeInTheDocument();
+        expect(screen.getByText(/Use header, main, and footer landmarks/i)).toBeInTheDocument();
+      });
+    });
   });
 });

@@ -445,6 +445,7 @@ export class CourseService {
             type: l.type,
             isPublished: Boolean(l.is_published),
             videoUrl: l.video_url || null,
+            content: l.content || undefined,
           })),
         };
       }),
@@ -529,12 +530,13 @@ export class CourseService {
       } catch (transErr) {
         console.warn('[CourseService] Auto-transcription skipped:', (transErr as Error).message);
       }
-    } else if (data.documentUrl && !resolvedLectureNotes) {
+    }
+    if (data.documentUrl && !resolvedLectureNotes) {
       try {
         const extracted = await extractDocumentContent({
           documentUrl: data.documentUrl,
           documentName: data.documentName,
-          title: data.title,
+          title: data.documentName || data.title,
         });
         if (extracted.contentMarkdown) {
           resolvedLectureNotes = extracted.contentMarkdown;
@@ -803,12 +805,13 @@ export class CourseService {
       } catch {
         // Non-blocking
       }
-    } else if (data.documentUrl && updatedNotes === undefined) {
+    }
+    if (data.documentUrl && updatedNotes === undefined) {
       try {
         const extracted = await extractDocumentContent({
           documentUrl: data.documentUrl,
           documentName: data.documentName,
-          title: data.title || 'Module Reading Material',
+          title: data.documentName || data.title || 'Module Reading Material',
         });
         if (extracted.contentMarkdown) {
           updatedNotes = extracted.contentMarkdown;

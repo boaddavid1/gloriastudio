@@ -228,19 +228,23 @@ export class LessonService {
     }
 
     let resolvedContent = lesson.content || '';
-    if (!resolvedContent && lesson.document_url) {
+    let resolvedDocumentContent: string | undefined = undefined;
+    if (lesson.document_url) {
       try {
         const extracted = await extractDocumentContent({
           documentUrl: lesson.document_url,
           documentName: lesson.document_name,
-          title: lesson.title,
+          title: lesson.document_name || lesson.title,
         });
         if (extracted.contentMarkdown) {
-          resolvedContent = extracted.contentMarkdown;
-          await executePrepared('UPDATE course_lessons SET content = ? WHERE id = ?', [
-            resolvedContent,
-            lesson.id,
-          ]).catch(() => {});
+          resolvedDocumentContent = extracted.contentMarkdown;
+          if (!resolvedContent) {
+            resolvedContent = extracted.contentMarkdown;
+            await executePrepared('UPDATE course_lessons SET content = ? WHERE id = ?', [
+              resolvedContent,
+              lesson.id,
+            ]).catch(() => {});
+          }
         }
       } catch {
         // Non-blocking
@@ -262,6 +266,7 @@ export class LessonService {
       videoUrl: lesson.video_url || undefined,
       documentUrl: lesson.document_url || undefined,
       documentName: lesson.document_name || undefined,
+      documentContent: resolvedDocumentContent,
       labProject: lesson.lab_project || undefined,
       content: resolvedContent,
       isPublished: Boolean(lesson.is_published),

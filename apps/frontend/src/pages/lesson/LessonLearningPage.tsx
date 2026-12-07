@@ -308,7 +308,7 @@ export const LessonLearningPage: React.FC = () => {
               documentUrl: mod.documentUrl || undefined,
               documentName: mod.documentName || undefined,
               labProject: mod.labProject || undefined,
-              content: mod.description || '',
+              content: (les as any).content || mod.lectureNotes || mod.description || '',
               isPublished: true,
               isCompleted: false,
               subtitles: [],
@@ -601,6 +601,14 @@ export const LessonLearningPage: React.FC = () => {
     lesson?.documentUrl &&
       (/\.pdf($|\?)/i.test(lesson.documentUrl) || /\.pdf$/i.test(lesson.documentName || ''))
   );
+  const extractedDocumentText = lesson?.documentContent?.trim() || '';
+  const hasSeparateDocumentContent = Boolean(
+    extractedDocumentText && extractedDocumentText !== (lesson?.content || '').trim()
+  );
+  const readableMaterialText = extractedDocumentText || lesson?.content?.trim() || '';
+  const readableWordCount = readableMaterialText
+    ? readableMaterialText.split(/\s+/).filter(Boolean).length
+    : 0;
   const effectiveActiveTab = !hasVideo && activeTab === 'video' ? 'notes' : activeTab;
 
   return (
@@ -912,28 +920,64 @@ export const LessonLearningPage: React.FC = () => {
                   </p>
 
                   {lesson?.documentUrl && (
-                    <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 truncate">
-                            {lesson.documentName || 'Module Reading Material'}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                            <FileText className="w-4 h-4" />
                           </div>
-                          <div className="text-[11px] text-slate-500">
-                            Attached Word / PDF study document for this module
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 truncate">
+                              {lesson.documentName || 'Module Reading Material'}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              Attached Word / PDF study document for this module
+                            </div>
                           </div>
                         </div>
+                        <a
+                          href={lesson.documentUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 transition-colors"
+                        >
+                          Open Material
+                        </a>
                       </div>
-                      <a
-                        href={lesson.documentUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 transition-colors"
-                      >
-                        Open Material
-                      </a>
+
+                      {extractedDocumentText ? (
+                        <div className="p-5 rounded-2xl bg-white border border-slate-200/90 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                            <div className="flex items-center gap-2">
+                              <BookOpen className="w-4 h-4 text-indigo-600" />
+                              <span className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                                Document Content ({lesson.documentName || 'Reading Material'})
+                              </span>
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">
+                                {extractedDocumentText.split(/\s+/).filter(Boolean).length} words
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(extractedDocumentText);
+                                showToast('Extracted document content copied to clipboard');
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer transition-colors"
+                            >
+                              <Copy className="w-3 h-3" />
+                              <span>Copy Document Text</span>
+                            </button>
+                          </div>
+                          <div className="space-y-3">
+                            {renderStructuredNotes(extractedDocumentText)}
+                          </div>
+                        </div>
+                      ) : !lesson?.content ? (
+                        <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-800">
+                          No selectable text was found inside {lesson.documentName || 'this document'}. Use <strong>Open Material</strong> above to view or download the original file.
+                        </div>
+                      ) : null}
                     </div>
                   )}
 
@@ -996,11 +1040,11 @@ export const LessonLearningPage: React.FC = () => {
                     </h2>
                   </div>
 
-                  {lesson?.content && (
+                  {readableMaterialText && (
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard.writeText(lesson.content || '');
+                        navigator.clipboard.writeText(readableMaterialText);
                         showToast('Material content copied to clipboard');
                       }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer transition-colors"
@@ -1018,7 +1062,7 @@ export const LessonLearningPage: React.FC = () => {
                 )}
 
                 {lesson?.documentUrl && (
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200/80 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
@@ -1030,6 +1074,7 @@ export const LessonLearningPage: React.FC = () => {
                           </div>
                           <div className="text-[11px] text-slate-500">
                             Uploaded module reading material
+                            {readableWordCount > 0 ? ` · ${readableWordCount.toLocaleString()} words extracted` : ''}
                           </div>
                         </div>
                       </div>
@@ -1043,6 +1088,29 @@ export const LessonLearningPage: React.FC = () => {
                       </a>
                     </div>
 
+                    {extractedDocumentText ? (
+                      <div className="p-5 md:p-6 rounded-2xl bg-slate-50/70 border border-slate-200/90 space-y-4">
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
+                          <div className="flex items-center gap-2">
+                            <BookOpen className="w-4 h-4 text-indigo-600" />
+                            <span className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                              Extracted Document Reader
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-mono text-slate-500">
+                            {extractedDocumentText.split(/\s+/).filter(Boolean).length.toLocaleString()} words
+                          </span>
+                        </div>
+                        <div className="space-y-4">
+                          {renderStructuredNotes(extractedDocumentText)}
+                        </div>
+                      </div>
+                    ) : !lesson?.content ? (
+                      <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-800">
+                        No selectable text was found inside {lesson.documentName || 'this document'} (it may be blank or image-only). Use <strong>Open / Download File</strong> above to inspect the original file.
+                      </div>
+                    ) : null}
+
                     {isPdfMaterial && (
                       <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
                         <iframe
@@ -1055,7 +1123,7 @@ export const LessonLearningPage: React.FC = () => {
                   </div>
                 )}
 
-                {lesson?.content ? (
+                {lesson?.content && (!extractedDocumentText || hasSeparateDocumentContent) ? (
                   <div className="space-y-4">
                     {renderStructuredNotes(lesson.content)}
 
@@ -1071,7 +1139,7 @@ export const LessonLearningPage: React.FC = () => {
                       </div>
                     )}
                   </div>
-                ) : !lesson?.documentUrl && !lesson?.description ? (
+                ) : !lesson?.content && !lesson?.documentUrl && !lesson?.description ? (
                   <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
                     No material content has been added for this module yet.
                   </div>

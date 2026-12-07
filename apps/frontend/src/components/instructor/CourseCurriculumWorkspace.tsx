@@ -328,21 +328,23 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
       setDocumentUrl(res.url);
       setDocumentName(file.name);
       showToast(`Document "${file.name}" uploaded! Extracting material content...`);
-      if (!videoUrl && !lectureNotes) {
-        try {
-          const extracted = await CourseService.extractDocument({
-            documentUrl: res.url,
-            documentName: file.name,
-            uploadId: res.id,
-            title: newModuleTitle.trim() || file.name.replace(/\.[^.]+$/, ''),
-          });
-          if (extracted?.contentMarkdown) {
-            setLectureNotes(extracted.contentMarkdown);
-            showToast(`Extracted ${extracted.wordCount} words from "${file.name}" for student display!`);
-          }
-        } catch {
-          // Non-blocking: document link is still attached
+      try {
+        const extracted = await CourseService.extractDocument({
+          documentUrl: res.url,
+          documentName: file.name,
+          uploadId: res.id,
+          title: newModuleTitle.trim() || file.name.replace(/\.[^.]+$/, ''),
+        });
+        if (extracted?.contentMarkdown) {
+          setLectureNotes((prev) =>
+            prev && prev.trim().length > 0
+              ? `${prev.trim()}\n\n---\n\n${extracted.contentMarkdown}`
+              : extracted.contentMarkdown
+          );
+          showToast(`Extracted ${extracted.wordCount} words from "${file.name}" for student display!`);
         }
+      } catch {
+        // Non-blocking: document link is still attached and extracted on demand
       }
     } catch (err: any) {
       setUploadError(err?.message || 'Failed to upload document');

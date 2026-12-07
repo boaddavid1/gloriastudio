@@ -17,6 +17,7 @@ export interface LessonDetail {
   videoUrl?: string;
   documentUrl?: string;
   documentName?: string;
+  documentContent?: string;
   labProject?: string;
   content?: string;
   isPublished: boolean;
