@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { Certificate } from '@elearning/shared';
 import { CertificateSvg } from './CertificateSvg';
 import { Award, Printer, Copy, Check, X, ShieldCheck, ExternalLink } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { AuthContext } from '../../context/AuthContext';
+import { getVerifyCertificatePath } from '../../utils/portalPaths';
 
 interface CertificateModalProps {
   certificate: Certificate;
@@ -16,6 +18,8 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   onClose,
 }) => {
   const [copied, setCopied] = useState(false);
+  const auth = useContext(AuthContext);
+  const location = useLocation();
 
   // Editable/Preview state initialized directly from the fetched database record
   const [customName, setCustomName] = useState(certificate?.studentName || '');
@@ -173,7 +177,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               <span>Database-Backed Certificate Details</span>
             </span>
             <Link
-              to={`/verify/${certificate.certificateCode}`}
+              to={getVerifyCertificatePath(certificate.certificateCode, auth?.user?.role, location.pathname)}
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-medium transition-colors"

@@ -760,7 +760,7 @@ export const StudentProfileSection: React.FC<StudentProfileSectionProps> = ({
             </p>
           </div>
           <Link
-            to="/courses"
+            to="/student/courses"
             className="text-xs font-bold text-slate-900 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl border border-slate-200 transition self-start sm:self-auto"
           >
             Explore Courses →
@@ -779,7 +779,7 @@ export const StudentProfileSection: React.FC<StudentProfileSectionProps> = ({
               Enroll in an instructor track from the catalog to start earning XP, quiz scores, and verified certificates.
             </p>
             <Link
-              to="/courses"
+              to="/student/courses"
               className="inline-flex items-center gap-1.5 mt-2 px-4 py-2 rounded-xl bg-[#0d0d0d] text-[#d4fb52] text-xs font-bold"
             >
               Browse Course Catalog
@@ -858,7 +858,7 @@ export const StudentProfileSection: React.FC<StudentProfileSectionProps> = ({
                       </button>
                     ) : (
                       <Link
-                        to={`/courses/${course.courseId}`}
+                        to={`/student/courses/${course.courseId}`}
                         className="inline-flex items-center gap-1 text-xs font-bold text-slate-800 hover:underline"
                       >
                         <span>Continue</span>

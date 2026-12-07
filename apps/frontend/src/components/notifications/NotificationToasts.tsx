@@ -1,5 +1,5 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useContext } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Bell,
   BookOpen,
@@ -11,10 +11,15 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useNotification, ToastItem } from '../../context/NotificationContext';
+import { AuthContext } from '../../context/AuthContext';
+import { toStudentPortalUrl } from '../../utils/portalPaths';
 
 export const NotificationToasts: React.FC = () => {
   const { toasts, dismissToast, markAsRead } = useNotification();
   const navigate = useNavigate();
+  const location = useLocation();
+  const auth = useContext(AuthContext);
+  const userRole = auth?.user?.role;
 
   if (toasts.length === 0) return null;
 
@@ -98,7 +103,7 @@ export const NotificationToasts: React.FC = () => {
                 onClick={() => {
                   dismissToast(toast.id);
                   if (toast.actionUrl) {
-                    navigate(toast.actionUrl);
+                    navigate(toStudentPortalUrl(toast.actionUrl, userRole, location.pathname));
                   }
                 }}
                 className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-900 bg-studio-lime/40 hover:bg-studio-lime px-3 py-1.5 rounded-lg border border-studio-lime transition-all cursor-pointer"

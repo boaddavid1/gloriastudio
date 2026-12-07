@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useContext } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { Code2, Sparkles } from 'lucide-react';
 import { CodePlayground } from '../../components/playground/CodePlayground';
 import { StudentAiTutorDrawer } from '../../components/ai/StudentAiTutorDrawer';
 import { MobileBottomNav } from '../../components/layout/MobileBottomNav';
 import { CodeExercise } from '@elearning/shared';
+import { AuthContext } from '../../context/AuthContext';
+import { getCoursesCatalogPath, isStudentPortalContext } from '../../utils/portalPaths';
 
 const PRESET_TEMPLATES: Array<{
   id: string;
@@ -221,13 +223,17 @@ document.querySelectorAll('.card').forEach((card) => {
 export const PlaygroundPage: React.FC = () => {
   const [selectedTemplate, setSelectedTemplate] = useState(PRESET_TEMPLATES[0]);
   const [isTutorOpen, setIsTutorOpen] = useState(false);
+  const auth = useContext(AuthContext);
+  const location = useLocation();
+  const userRole = auth?.user?.role;
+  const inStudentPortal = isStudentPortalContext(userRole, location.pathname);
 
   return (
     <div className="cat-page font-tight selection:bg-studio-lime selection:text-studio-ink">
       <div className="cat-app">
         {/* Left Navigation Sidebar (Unified with Dashboard & Courses) */}
         <nav className="dash-nav" aria-label="Main">
-          <Link to="/" className="dash-logo">
+          <Link to={inStudentPortal ? '/student/dashboard' : '/'} className="dash-logo">
             <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
@@ -243,7 +249,7 @@ export const PlaygroundPage: React.FC = () => {
             <span>Dashboard</span>
           </Link>
           <Link
-            to="/courses"
+            to={getCoursesCatalogPath(userRole, location.pathname)}
             className="dash-nav-link"
           >
             <span>◫</span>

@@ -318,7 +318,7 @@ export const StudentDashboardPage: React.FC = () => {
     <div className="dash-app font-tight selection:bg-studio-lime selection:text-studio-ink">
       {/* Left Navigation Sidebar */}
       <nav className="dash-nav" aria-label="Main">
-        <Link to="/" className="dash-logo">
+        <Link to="/student/dashboard" className="dash-logo">
           <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
             <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
           </svg>
@@ -382,7 +382,7 @@ export const StudentDashboardPage: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => navigate('/profile')}
+          onClick={() => navigate('/student/profile')}
         >
           <span>👤</span>
           <span>My Profile &amp; Achievements</span>
@@ -395,7 +395,7 @@ export const StudentDashboardPage: React.FC = () => {
           <button
             type="button"
             className="w-full text-xs text-left px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
-            onClick={() => navigate('/playground')}
+            onClick={() => navigate('/student/playground')}
           >
             <span className="flex items-center gap-2">
               <Code2 className="w-3.5 h-3.5 text-studio-blue" />
@@ -502,7 +502,7 @@ export const StudentDashboardPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setIsUserMenuOpen(false);
-                      navigate('/profile');
+                      navigate('/student/profile');
                     }}
                     className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 text-left transition-colors font-medium cursor-pointer"
                   >
@@ -563,7 +563,7 @@ export const StudentDashboardPage: React.FC = () => {
                     className="dash-btn"
                     onClick={() =>
                       coursesData[0]?.id
-                        ? navigate(`/courses/${coursesData[0].id}`)
+                        ? navigate(`/student/courses/${coursesData[0].id}`)
                         : setActiveView('courses')
                     }
                   >
@@ -863,7 +863,7 @@ export const StudentDashboardPage: React.FC = () => {
                       className="dash-btn"
                       onClick={() =>
                         selectedCourse.id
-                          ? navigate(`/courses/${selectedCourse.id}`)
+                          ? navigate(`/student/courses/${selectedCourse.id}`)
                           : setActiveView('courses')
                       }
                     >
@@ -1170,7 +1170,7 @@ export const StudentDashboardPage: React.FC = () => {
                         <div className="p-2.5 bg-slate-100 rounded-lg text-[11px] font-mono text-slate-700 mb-4 select-all flex items-center justify-between">
                           <span>ID: {cert.certificateCode}</span>
                           <Link
-                            to={`/verify/${cert.certificateCode}`}
+                            to={`/student/verify/${cert.certificateCode}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-studio-blue hover:underline flex items-center gap-1 text-[10px]"
@@ -1191,7 +1191,7 @@ export const StudentDashboardPage: React.FC = () => {
                           <span>View &amp; Print</span>
                         </button>
                         <Link
-                          to={`/verify/${cert.certificateCode}`}
+                          to={`/student/verify/${cert.certificateCode}`}
                           className="text-xs py-2 px-3 border border-slate-300 hover:bg-slate-100 text-slate-700 font-medium rounded-lg transition-colors flex items-center justify-center gap-1"
                         >
                           <span>Public Page</span>

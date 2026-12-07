@@ -3,6 +3,12 @@ import { Link, useLocation } from 'react-router-dom';
 import { LogOut, Menu, X } from 'lucide-react';
 import { AuthContext } from '../../context/AuthContext';
 import { NotificationDropdown } from '../notifications/NotificationDropdown';
+import {
+  getCoursesCatalogPath,
+  getProfilePath,
+  getVerifyCertificatePath,
+  isStudentPortalContext,
+} from '../../utils/portalPaths';
 
 export interface MainNavbarProps {
   className?: string;
@@ -17,6 +23,11 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
   const location = useLocation();
   const currentPath = activePath || location.pathname;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const inStudentPortal = isStudentPortalContext(user?.role, location.pathname);
+  const coursesPath = getCoursesCatalogPath(user?.role, location.pathname);
+  const verifyPath = getVerifyCertificatePath(undefined, user?.role, location.pathname);
+  const profilePath = getProfilePath(user?.role, location.pathname);
+  const dashboardPath = inStudentPortal ? '/student/dashboard' : '/dashboard';
 
   return (
     <nav className={`w-full flex items-center justify-between gap-3 relative z-30 ${className}`} aria-label="Main Navigation">
@@ -40,9 +51,11 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
           Home
         </Link>
         <Link
-          to="/courses"
+          to={coursesPath}
           className={`transition-opacity hover:opacity-75 ${
-            currentPath.startsWith('/courses') ? 'underline underline-offset-8 font-bold text-studio-lime' : ''
+            currentPath.startsWith('/courses') || currentPath.startsWith('/student/courses')
+              ? 'underline underline-offset-8 font-bold text-studio-lime'
+              : ''
           }`}
         >
           Curriculum
@@ -54,9 +67,11 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
           Studio Labs
         </a>
         <Link
-          to="/verify"
+          to={verifyPath}
           className={`transition-opacity hover:opacity-75 ${
-            currentPath.startsWith('/verify') ? 'underline underline-offset-8 font-bold text-studio-lime' : ''
+            currentPath.startsWith('/verify') || currentPath.startsWith('/student/verify')
+              ? 'underline underline-offset-8 font-bold text-studio-lime'
+              : ''
           }`}
         >
           Verify
@@ -76,7 +91,7 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
 
             {/* Username & Profile link */}
             <Link
-              to="/profile"
+              to={profilePath}
               className="flex items-center space-x-2 py-1 px-2.5 sm:px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-white transition-colors"
               title="View your profile"
             >
@@ -97,7 +112,7 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
 
             {/* Dashboard Shortcut */}
             <Link
-              to="/dashboard"
+              to={dashboardPath}
               className="studio-btn dark hidden md:inline-flex text-xs py-1.5 px-3"
             >
               Dashboard
@@ -147,7 +162,7 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
             Home
           </Link>
           <Link
-            to="/courses"
+            to={coursesPath}
             onClick={() => setMobileMenuOpen(false)}
             className="block py-2 px-3 rounded-lg hover:bg-white/10 text-studio-lime font-bold"
           >
@@ -168,7 +183,7 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
             Studio Labs
           </a>
           <Link
-            to="/verify"
+            to={verifyPath}
             onClick={() => setMobileMenuOpen(false)}
             className="block py-2 px-3 rounded-lg hover:bg-white/10"
           >

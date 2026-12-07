@@ -1353,7 +1353,7 @@ export const PublicCourseExplorer: React.FC = () => {
                     </Link>
                     <Link
                       className="ael-btn alt"
-                      to={`/courses/${selectedCourse.id}/learn/les-1-1`}
+                      to={`/student/courses/${selectedCourse.id}/learn/les-1-1`}
                       onClick={() => setSelectedCourse(null)}
                     >
                       Resume Next Lesson

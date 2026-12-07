@@ -391,11 +391,11 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
       vi.spyOn(QuizService, 'getQuiz').mockRejectedValue(new Error('Not found'));
 
       render(
-        <MemoryRouter initialEntries={['/courses/rt34']}>
+        <MemoryRouter initialEntries={['/student/courses/rt34']}>
           <AuthContext.Provider value={mockAuth}>
             <Routes>
-              <Route path="/courses/:id" element={<CourseDetailPage />} />
-              <Route path="/courses/:courseId/learn/:lessonId" element={<LessonLearningPage />} />
+              <Route path="/student/courses/:id" element={<CourseDetailPage />} />
+              <Route path="/student/courses/:courseId/learn/:lessonId" element={<LessonLearningPage />} />
             </Routes>
           </AuthContext.Provider>
         </MemoryRouter>

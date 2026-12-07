@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef, useContext } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Bell,
   Award,
@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { NotificationDTO } from '@elearning/shared';
 import { useNotification } from '../../context/NotificationContext';
+import { AuthContext } from '../../context/AuthContext';
+import { getNotificationsPath, toStudentPortalUrl } from '../../utils/portalPaths';
 
 interface NotificationDropdownProps {
   buttonClassName?: string;
@@ -51,6 +53,9 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
   const [activeTab, setActiveTab] = useState<'all' | 'unread' | 'course' | 'announcement'>('all');
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const location = useLocation();
+  const auth = useContext(AuthContext);
+  const userRole = auth?.user?.role;
 
   const {
     notifications,
@@ -83,7 +88,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
     }
     setIsOpen(false);
     if (item.actionUrl) {
-      navigate(item.actionUrl);
+      navigate(toStudentPortalUrl(item.actionUrl, userRole, location.pathname));
     }
   };
 
@@ -371,7 +376,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
           {/* Footer */}
           <div className="p-2.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-[11px]">
             <Link
-              to="/notifications"
+              to={getNotificationsPath(userRole, location.pathname)}
               onClick={() => setIsOpen(false)}
               className="text-slate-900 hover:text-blue-600 font-bold px-2 py-1 rounded transition-colors flex items-center gap-1"
             >

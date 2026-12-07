@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, Link, useSearchParams, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   ChevronLeft,
@@ -29,6 +29,12 @@ import { LessonService } from '../../services/lessonService';
 import { CourseService } from '../../services/courseService';
 import { QuizService } from '../../services/quizService';
 import { ProgressService, CourseProgressResponse } from '../../services/progressService';
+import {
+  getCourseDetailPath,
+  getCoursesCatalogPath,
+  getLessonLearnPath,
+  isStudentPortalContext,
+} from '../../utils/portalPaths';
 import { InteractiveVideoPlayer } from '../../components/video/InteractiveVideoPlayer';
 import { CodePlayground } from '../../components/playground/CodePlayground';
 import { LessonQuizPanel } from '../../components/quiz/LessonQuizPanel';
@@ -140,7 +146,9 @@ export const LessonLearningPage: React.FC = () => {
     lessonId?: string;
   }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+  const inStudentPortal = isStudentPortalContext(user?.role, location.pathname);
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
 
@@ -518,11 +526,7 @@ export const LessonLearningPage: React.FC = () => {
       setSidebarOpen(false);
     }
     const navCourseId = paramCourseId || activeCourseId;
-    if (navCourseId) {
-      navigate(`/courses/${navCourseId}/learn/${targetLessonId}`);
-    } else {
-      navigate(`/lesson/${targetLessonId}`);
-    }
+    navigate(getLessonLearnPath(targetLessonId, navCourseId, user?.role, location.pathname));
   };
 
   if (isLoading && !lesson) {
@@ -558,7 +562,11 @@ export const LessonLearningPage: React.FC = () => {
           <p className="text-xs text-slate-600 leading-relaxed">{accessError}</p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
-              to={activeCourseId ? `/courses/${activeCourseId}` : '/courses'}
+              to={
+                activeCourseId
+                  ? getCourseDetailPath(activeCourseId, user?.role, location.pathname)
+                  : getCoursesCatalogPath(user?.role, location.pathname)
+              }
               className="px-4 py-2 rounded-full bg-[#0d0d0d] text-[#d4fb52] text-xs font-bold hover:bg-black transition-colors"
             >
               {activeCourseId
@@ -568,7 +576,7 @@ export const LessonLearningPage: React.FC = () => {
                 : 'Browse Courses'}
             </Link>
             <Link
-              to="/courses"
+              to={getCoursesCatalogPath(user?.role, location.pathname)}
               className="px-4 py-2 rounded-full border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
             >
               All Courses
@@ -582,7 +590,10 @@ export const LessonLearningPage: React.FC = () => {
   const courseTitle = course?.title || lesson?.courseTitle || 'Course';
   const moduleTitle = lesson?.moduleTitle || 'Module';
   const lessonTitle = lesson?.title || 'Lesson';
-  const resolvedCourseLink = paramCourseId || activeCourseId ? `/courses/${paramCourseId || activeCourseId}` : '/courses';
+  const resolvedCourseLink =
+    paramCourseId || activeCourseId
+      ? getCourseDetailPath(paramCourseId || activeCourseId, user?.role, location.pathname)
+      : getCoursesCatalogPath(user?.role, location.pathname);
   const hasVideo = Boolean(lesson?.videoUrl && lesson.videoUrl.trim().length > 0);
   const hasExercise = Boolean(lesson?.exercise) || effectiveLessonId === 'les-4-2';
   const hasQuiz = Boolean(quizDetail) || effectiveLessonId === 'les-4-2';
@@ -621,7 +632,10 @@ export const LessonLearningPage: React.FC = () => {
 
           <div className="h-4 w-px bg-slate-200 hidden sm:block" />
 
-          <Link to="/" className="flex items-center gap-2 hover:opacity-85 transition-opacity shrink-0">
+          <Link
+            to={inStudentPortal ? '/student/dashboard' : '/'}
+            className="flex items-center gap-2 hover:opacity-85 transition-opacity shrink-0"
+          >
             <svg width="20" height="16" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>

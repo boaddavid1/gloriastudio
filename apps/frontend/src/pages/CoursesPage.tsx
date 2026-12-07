@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useContext } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import { CourseService } from '../services/courseService';
 import { Course, CourseCategory, CourseLevel } from '../types/course';
@@ -13,6 +13,12 @@ import { UserRole } from '@elearning/shared';
 import { MainNavbar } from '../components/layout/MainNavbar';
 import { MainFooter } from '../components/layout/MainFooter';
 import { MobileBottomNav } from '../components/layout/MobileBottomNav';
+import {
+  getCourseDetailPath,
+  getCoursesCatalogPath,
+  getProfilePath,
+  isStudentPortalContext,
+} from '../utils/portalPaths';
 
 const CATEGORIES: ('All' | CourseCategory)[] = [
   'All',
@@ -27,6 +33,8 @@ export const CoursesPage: React.FC = () => {
   const user = auth?.user;
   const isAuthenticated = !!auth?.isAuthenticated;
   const navigate = useNavigate();
+  const location = useLocation();
+  const inStudentPortal = isStudentPortalContext(user?.role, location.pathname);
 
   const [viewMode, setViewMode] = useState<'portal' | 'public'>('portal');
   const [searchQuery, setSearchQuery] = useState('');
@@ -110,7 +118,7 @@ export const CoursesPage: React.FC = () => {
   const handleAction = (e: React.MouseEvent, course: Course) => {
     e.stopPropagation();
     showToast(`Opening ${course.title}`);
-    navigate(`/courses/${course.id}`);
+    navigate(getCourseDetailPath(course.id, user?.role, location.pathname));
   };
 
   const resetFilters = () => {
@@ -191,13 +199,13 @@ export const CoursesPage: React.FC = () => {
     <div className="cat-page">
       {/* Top Navbar matching Main Site */}
       <div className="bg-slate-900 px-4 py-3">
-        <MainNavbar activePath="/courses" />
+        <MainNavbar activePath={getCoursesCatalogPath(user?.role, location.pathname)} />
       </div>
 
       <div className="cat-app">
         {/* Left Navigation Sidebar (Same as Dashboard) */}
         <nav className="dash-nav" aria-label="Main">
-          <Link to="/" className="dash-logo">
+          <Link to={inStudentPortal ? '/student/dashboard' : '/'} className="dash-logo">
             <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
@@ -295,7 +303,12 @@ export const CoursesPage: React.FC = () => {
                 iconClassName="w-4 h-4 text-slate-700"
                 badgeClassName="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-studio-lime ring-2 ring-white"
               />
-              <Link to="/profile" className="cat-av" aria-label="Learner Profile" title={user?.fullName || 'Profile'}>
+              <Link
+                to={getProfilePath(user?.role, location.pathname)}
+                className="cat-av"
+                aria-label="Learner Profile"
+                title={user?.fullName || 'Profile'}
+              >
                 {userInitial}
               </Link>
             </div>
@@ -413,7 +426,7 @@ export const CoursesPage: React.FC = () => {
                   <article
                     key={course.id}
                     className={`cat-cc${variant} cursor-pointer`}
-                    onClick={() => navigate(`/courses/${course.id}`)}
+                    onClick={() => navigate(getCourseDetailPath(course.id, user?.role, location.pathname))}
                   >
                     <div className="top">
                       <div className="cat-ic">{course.icon || '▤'}</div>

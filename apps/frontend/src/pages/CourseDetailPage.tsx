@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useContext, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { Course } from '../types/course';
 import { CourseService } from '../services/courseService';
 import { ProgressService } from '../services/progressService';
@@ -9,6 +9,11 @@ import { getCourseById as getMockCourseById } from '../data/mockCourses';
 import { StudentAiTutorDrawer } from '../components/ai/StudentAiTutorDrawer';
 import { CourseTutorMessageDrawer } from '../components/tutor/CourseTutorMessageDrawer';
 import { StudioSkeleton, StudioBarLoader } from '../components/ui/StudioLoaders';
+import {
+  getCoursesCatalogPath,
+  getLessonLearnPath,
+  isStudentPortalContext,
+} from '../utils/portalPaths';
 
 interface LessonItem {
   id: string;
@@ -22,8 +27,11 @@ interface LessonItem {
 export const CourseDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const auth = useContext(AuthContext);
+  const userRole = auth?.user?.role;
   const isAuthenticated = Boolean(auth?.isAuthenticated);
+  const inStudentPortal = isStudentPortalContext(userRole, location.pathname);
 
   const [course, setCourse] = useState<Course | null>(() => (id ? getMockCourseById(id) : null));
   const [isLoadingCourse, setIsLoadingCourse] = useState<boolean>(true);
@@ -391,11 +399,7 @@ export const CourseDetailPage: React.FC = () => {
         // Proceed to workspace; role guard or enrollment handled there
       }
     }
-    if (targetCourseId) {
-      navigate(`/courses/${targetCourseId}/learn/${lesson.id}`);
-    } else {
-      navigate(`/lesson/${lesson.id}`);
-    }
+    navigate(getLessonLearnPath(lesson.id, targetCourseId, userRole, location.pathname));
   };
 
   const handleOpenQuiz = async (lessonId: string, moduleIndex: number) => {
@@ -415,7 +419,7 @@ export const CourseDetailPage: React.FC = () => {
         // Non-blocking
       }
     }
-    navigate(`/courses/${targetCourseId}/learn/${lessonId}?tab=quiz`);
+    navigate(getLessonLearnPath(lessonId, targetCourseId, userRole, location.pathname, '?tab=quiz'));
   };
 
   const handleResume = async () => {
@@ -432,7 +436,15 @@ export const CourseDetailPage: React.FC = () => {
       showToast(
         `Opening compulsory quiz for Module ${firstIncompleteModuleQuiz.moduleIndex + 1}`
       );
-      navigate(`/courses/${targetCourseId}/learn/${firstIncompleteModuleQuiz.lessonId}?tab=quiz`);
+      navigate(
+        getLessonLearnPath(
+          firstIncompleteModuleQuiz.lessonId,
+          targetCourseId,
+          userRole,
+          location.pathname,
+          '?tab=quiz'
+        )
+      );
       return;
     }
 
@@ -447,11 +459,7 @@ export const CourseDetailPage: React.FC = () => {
         }
       }
       showToast(nextLesson ? `Resuming "${targetLesson.title}"` : `Opening "${targetLesson.title}"`);
-      if (targetCourseId) {
-        navigate(`/courses/${targetCourseId}/learn/${targetLesson.id}`);
-      } else {
-        navigate(`/lesson/${targetLesson.id}`);
-      }
+      navigate(getLessonLearnPath(targetLesson.id, targetCourseId, userRole, location.pathname));
     } else {
       showToast('No lessons have been added to this course yet.');
     }
@@ -476,13 +484,13 @@ export const CourseDetailPage: React.FC = () => {
       <div className="course-wrap font-tight">
         {/* Top Navigation Bar matching Aeline Learn */}
         <nav className="course-nav" aria-label="Main Navigation">
-          <Link to="/" className="logo">
+          <Link to={inStudentPortal ? '/student/dashboard' : '/'} className="logo">
             <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
             <span className="font-extrabold tracking-tight">VANGUARD STUDIO</span>
           </Link>
-          <Link to="/courses" className="back mono" id="bk">
+          <Link to={getCoursesCatalogPath(userRole, location.pathname)} className="back mono" id="bk">
             ← Curriculum
           </Link>
         </nav>
@@ -857,7 +865,7 @@ export const CourseDetailPage: React.FC = () => {
           <p className="text-sm text-slate-500 mt-2 mb-6">
             The requested curriculum could not be retrieved from the catalog.
           </p>
-          <Link to="/courses" className="course-btn inline-flex">
+          <Link to={getCoursesCatalogPath(userRole, location.pathname)} className="course-btn inline-flex">
             <span>Browse Catalogue</span>
             <i>↗</i>
           </Link>

@@ -1,5 +1,5 @@
 import React, { useState, Component, ErrorInfo, ReactNode } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { UserRole } from '@elearning/shared';
@@ -59,6 +59,17 @@ const RoleBasedDashboardRedirect: React.FC = () => {
   return <Navigate to="/student/dashboard" replace />;
 };
 
+const StudentPrefixedRoute: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+
+  if (!isLoading && isAuthenticated && user?.role === UserRole.STUDENT && !location.pathname.startsWith('/student')) {
+    return <Navigate to={`/student${location.pathname}${location.search}${location.hash}`} replace />;
+  }
+
+  return <>{children}</>;
+};
+
 class AppErrorBoundary extends Component<
   { children: ReactNode },
   { hasError: boolean; errorMessage: string }
@@ -94,7 +105,7 @@ class AppErrorBoundary extends Component<
                 Reload Page
               </button>
               <a
-                href="/courses"
+                href={typeof window !== 'undefined' && window.location.pathname.startsWith('/student') ? '/student/courses' : '/courses'}
                 className="px-4 py-2 rounded-full border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
               >
                 Back to Courses
@@ -158,17 +169,21 @@ export const App: React.FC = () => {
           <Route
             path="/courses"
             element={
-              <PublicLayout>
-                <CoursesPage />
-              </PublicLayout>
+              <StudentPrefixedRoute>
+                <PublicLayout>
+                  <CoursesPage />
+                </PublicLayout>
+              </StudentPrefixedRoute>
             }
           />
           <Route
             path="/courses/:id"
             element={
-              <PublicLayout>
-                <CourseDetailPage />
-              </PublicLayout>
+              <StudentPrefixedRoute>
+                <PublicLayout>
+                  <CourseDetailPage />
+                </PublicLayout>
+              </StudentPrefixedRoute>
             }
           />
           <Route
@@ -212,14 +227,30 @@ export const App: React.FC = () => {
               </ProtectedRoute>
             }
           />
-          <Route path="/verify" element={<CertificateVerifyPage />} />
-          <Route path="/verify/:code" element={<CertificateVerifyPage />} />
+          <Route
+            path="/verify"
+            element={
+              <StudentPrefixedRoute>
+                <CertificateVerifyPage />
+              </StudentPrefixedRoute>
+            }
+          />
+          <Route
+            path="/verify/:code"
+            element={
+              <StudentPrefixedRoute>
+                <CertificateVerifyPage />
+              </StudentPrefixedRoute>
+            }
+          />
           <Route
             path="/playground"
             element={
-              <PublicLayout>
-                <PlaygroundPage />
-              </PublicLayout>
+              <StudentPrefixedRoute>
+                <PublicLayout>
+                  <PlaygroundPage />
+                </PublicLayout>
+              </StudentPrefixedRoute>
             }
           />
 
@@ -280,7 +311,9 @@ export const App: React.FC = () => {
             path="/lesson/:lessonId"
             element={
               <ProtectedRoute allowedRoles={[UserRole.STUDENT, UserRole.INSTRUCTOR, UserRole.ADMIN, UserRole.SUPER_ADMIN]}>
-                <LessonLearningPage />
+                <StudentPrefixedRoute>
+                  <LessonLearningPage />
+                </StudentPrefixedRoute>
               </ProtectedRoute>
             }
           />
@@ -288,17 +321,83 @@ export const App: React.FC = () => {
             path="/courses/:courseId/learn/:lessonId"
             element={
               <ProtectedRoute allowedRoles={[UserRole.STUDENT, UserRole.INSTRUCTOR, UserRole.ADMIN, UserRole.SUPER_ADMIN]}>
-                <LessonLearningPage />
+                <StudentPrefixedRoute>
+                  <LessonLearningPage />
+                </StudentPrefixedRoute>
               </ProtectedRoute>
             }
           />
 
-          {/* Protected Dashboard Routes - Strictly partitioned by assigned role */}
+          {/* Protected Student Portal Routes - All student navigation scoped under /student/ */}
           <Route
             path="/student/dashboard"
             element={
               <ProtectedRoute allowedRoles={[UserRole.STUDENT]}>
                 <StudentDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/courses"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.STUDENT]}>
+                <CoursesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/courses/:id"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.STUDENT]}>
+                <CourseDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/courses/:courseId/learn/:lessonId"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.STUDENT]}>
+                <LessonLearningPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/lesson/:lessonId"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.STUDENT]}>
+                <LessonLearningPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/playground"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.STUDENT]}>
+                <PlaygroundPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/notifications"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.STUDENT]}>
+                <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/verify"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.STUDENT]}>
+                <CertificateVerifyPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/verify/:code"
+            element={
+              <ProtectedRoute allowedRoles={[UserRole.STUDENT]}>
+                <CertificateVerifyPage />
               </ProtectedRoute>
             }
           />
@@ -330,7 +429,9 @@ export const App: React.FC = () => {
             path="/notifications"
             element={
               <ProtectedRoute allowedRoles={[UserRole.STUDENT, UserRole.INSTRUCTOR, UserRole.ADMIN, UserRole.SUPER_ADMIN]}>
-                <NotificationsPage />
+                <StudentPrefixedRoute>
+                  <NotificationsPage />
+                </StudentPrefixedRoute>
               </ProtectedRoute>
             }
           />
@@ -338,7 +439,9 @@ export const App: React.FC = () => {
             path="/profile"
             element={
               <ProtectedRoute allowedRoles={[UserRole.STUDENT, UserRole.INSTRUCTOR, UserRole.ADMIN, UserRole.SUPER_ADMIN]}>
-                <ProfilePage />
+                <StudentPrefixedRoute>
+                  <ProfilePage />
+                </StudentPrefixedRoute>
               </ProtectedRoute>
             }
           />

@@ -258,7 +258,7 @@ export const ProfilePage: React.FC = () => {
         {/* LEFT NAVIGATION SIDEBAR (ROLE DIFFERENTIATED & FIXED/SCROLLABLE) */}
         {/* ============================================================================ */}
         <nav className="dash-nav" aria-label="Main Navigation">
-          <Link to="/" className="dash-logo">
+          <Link to={!isSuperAdmin && !isInstructor ? '/student/dashboard' : '/'} className="dash-logo">
             <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
@@ -351,11 +351,11 @@ export const ProfilePage: React.FC = () => {
                 <span>★</span>
                 <span>Certificates</span>
               </Link>
-              <Link to="/playground" className="dash-nav-link">
+              <Link to="/student/playground" className="dash-nav-link">
                 <span>⚡</span>
                 <span>Code playground</span>
               </Link>
-              <Link to="/profile" className="dash-nav-link active" aria-current="page">
+              <Link to="/student/profile" className="dash-nav-link active" aria-current="page">
                 <span>👤</span>
                 <span>My Profile &amp; Achievements</span>
               </Link>

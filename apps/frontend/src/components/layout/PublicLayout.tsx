@@ -29,8 +29,8 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
 
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
   const isHomePage = location.pathname === '/';
-  const isCoursesPage = location.pathname.startsWith('/courses');
-  const isPlaygroundPage = location.pathname === '/playground';
+  const isCoursesPage = location.pathname.startsWith('/courses') || location.pathname.startsWith('/student/courses');
+  const isPlaygroundPage = location.pathname === '/playground' || location.pathname === '/student/playground';
 
   if (isAuthPage || isCoursesPage || isHomePage || isPlaygroundPage) {
     return <>{children}</>;

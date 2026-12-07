@@ -41,11 +41,11 @@ describe('Phase 8: Mobile Responsive & User Experience Suite', () => {
         </BrowserRouter>
       );
 
-      expect(screen.getByText('Overview')).toBeDefined();
-      expect(screen.getByText('Courses')).toBeDefined();
-      expect(screen.getByText('Playground')).toBeDefined();
+      expect(screen.getByText('Overview').closest('a')).toHaveAttribute('href', '/student/dashboard');
+      expect(screen.getByText('Courses').closest('a')).toHaveAttribute('href', '/student/courses');
+      expect(screen.getByText('Playground').closest('a')).toHaveAttribute('href', '/student/playground');
       expect(screen.getByText('AI Tutor')).toBeDefined();
-      expect(screen.getByText('Profile')).toBeDefined();
+      expect(screen.getByText('Profile').closest('a')).toHaveAttribute('href', '/student/profile');
 
       // Trigger AI Tutor action
       const tutorBtn = screen.getByTitle('Open Vanguard Studio AI Tutor');

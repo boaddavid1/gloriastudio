@@ -17,9 +17,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAiTutor 
   const pathname = location.pathname;
 
   const isDashboard = pathname.startsWith('/student/dashboard');
-  const isCourses = pathname.startsWith('/courses');
-  const isPlayground = pathname.startsWith('/playground');
-  const isProfile = pathname.startsWith('/profile');
+  const isCourses = pathname.startsWith('/student/courses') || pathname.startsWith('/courses');
+  const isPlayground = pathname.startsWith('/student/playground') || pathname.startsWith('/playground');
+  const isProfile = pathname.startsWith('/student/profile') || pathname.startsWith('/profile');
 
   return (
     <nav
@@ -47,7 +47,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAiTutor 
 
       {/* 2. Courses */}
       <Link
-        to="/courses"
+        to="/student/courses"
         className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] py-1 px-1 rounded-xl transition-colors ${
           isCourses
             ? 'text-[#0d0d0d] font-bold'
@@ -66,7 +66,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAiTutor 
 
       {/* 3. Code Playground */}
       <Link
-        to="/playground"
+        to="/student/playground"
         className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] py-1 px-1 rounded-xl transition-colors ${
           isPlayground
             ? 'text-[#0d0d0d] font-bold'
@@ -114,7 +114,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAiTutor 
 
       {/* 5. Profile */}
       <Link
-        to="/profile"
+        to="/student/profile"
         className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] py-1 px-1 rounded-xl transition-colors ${
           isProfile
             ? 'text-[#0d0d0d] font-bold'

@@ -8,6 +8,17 @@ import { certificateService } from '../services/certificateService';
 import { EnrollmentService } from '../services/enrollmentService';
 import { analyticsService } from '../services/analyticsService';
 import { CourseService } from '../services/courseService';
+import { UserRole } from '@elearning/shared';
+import {
+  getCourseDetailPath,
+  getCoursesCatalogPath,
+  getLessonLearnPath,
+  getNotificationsPath,
+  getPlaygroundPath,
+  getProfilePath,
+  getVerifyCertificatePath,
+  toStudentPortalUrl,
+} from '../utils/portalPaths';
 
 describe('Dashboards', () => {
   beforeEach(() => {
@@ -137,6 +148,23 @@ describe('Dashboards', () => {
       expect(mine).toHaveLength(1);
       expect(mine[0].issuedAt).toBe('2026-12-03T00:00:00.000Z');
       fetchSpy.mockRestore();
+    });
+
+    it('keeps all student portal navigation paths scoped under /student/', () => {
+      expect(getCoursesCatalogPath(UserRole.STUDENT)).toBe('/student/courses');
+      expect(getCourseDetailPath('ghm', UserRole.STUDENT)).toBe('/student/courses/ghm');
+      expect(getLessonLearnPath('les-1', 'ghm', UserRole.STUDENT, '', '?tab=quiz')).toBe(
+        '/student/courses/ghm/learn/les-1?tab=quiz'
+      );
+      expect(getLessonLearnPath('les-1', null, UserRole.STUDENT)).toBe('/student/lesson/les-1');
+      expect(getPlaygroundPath(UserRole.STUDENT)).toBe('/student/playground');
+      expect(getProfilePath(UserRole.STUDENT)).toBe('/student/profile');
+      expect(getNotificationsPath(UserRole.STUDENT)).toBe('/student/notifications');
+      expect(getVerifyCertificatePath('VANGUARD-1', UserRole.STUDENT)).toBe('/student/verify/VANGUARD-1');
+      expect(toStudentPortalUrl('/courses/ghm/learn/les-1', UserRole.STUDENT)).toBe(
+        '/student/courses/ghm/learn/les-1'
+      );
+      expect(toStudentPortalUrl('/courses/ghm', UserRole.INSTRUCTOR)).toBe('/courses/ghm');
     });
   });
 

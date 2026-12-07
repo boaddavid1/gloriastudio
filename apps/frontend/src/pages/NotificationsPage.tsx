@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useMemo, useContext } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Bell,
   BookOpen,
@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { NotificationDTO } from '@elearning/shared';
 import { useNotification } from '../context/NotificationContext';
+import { AuthContext } from '../context/AuthContext';
+import { toStudentPortalUrl } from '../utils/portalPaths';
 
 function formatFullDate(dateString: string): string {
   try {
@@ -67,6 +69,9 @@ export const NotificationsPage: React.FC = () => {
   } = useNotification();
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const auth = useContext(AuthContext);
+  const userRole = auth?.user?.role;
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'read'>('all');
@@ -412,7 +417,9 @@ export const NotificationsPage: React.FC = () => {
                         type="button"
                         onClick={async () => {
                           if (!item.isRead) await markAsRead(item.id);
-                          if (item.actionUrl) navigate(item.actionUrl);
+                          if (item.actionUrl) {
+                            navigate(toStudentPortalUrl(item.actionUrl, userRole, location.pathname));
+                          }
                         }}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-studio-lime/40 hover:bg-studio-lime text-slate-900 text-xs font-bold border border-studio-lime transition-all cursor-pointer"
                       >
