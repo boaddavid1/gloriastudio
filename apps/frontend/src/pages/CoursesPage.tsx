@@ -8,6 +8,7 @@ import { AuthContext } from '../context/AuthContext';
 import { StudentAiTutorDrawer } from '../components/ai/StudentAiTutorDrawer';
 import { StudioSkeleton, StudioBarLoader } from '../components/ui/StudioLoaders';
 import { PublicCourseExplorer } from '../components/courses/PublicCourseExplorer';
+import { CourseCard } from '../components/course/CourseCard';
 import { NotificationDropdown } from '../components/notifications/NotificationDropdown';
 import { UserRole } from '@elearning/shared';
 import { MainNavbar } from '../components/layout/MainNavbar';
@@ -405,75 +406,20 @@ export const CoursesPage: React.FC = () => {
             </div>
           ) : filteredAndSortedCourses.length > 0 ? (
             <div className="cat-grid" id="gr">
-              {filteredAndSortedCourses.map((course, idx) => {
+              {filteredAndSortedCourses.map((course) => {
                 const isEnrolled = enrolledState[course.id]?.enrolled ?? course.isEnrolled ?? false;
                 const progress = enrolledState[course.id]?.progress ?? course.progress ?? 0;
-                const enrolledCount =
-                  (course.enrolledCount || 0) + (enrolledState[course.id]?.addedCount || 0);
-                const variant = isEnrolled
-                  ? progress >= 90
-                    ? ' l'
-                    : idx === 0
-                    ? ' d'
-                    : ''
-                  : '';
-                const totalLessons =
-                  course.modules?.reduce((acc, m) => acc + (m.lessons?.length || 0), 0) ||
-                  course.durationHours ||
-                  12;
+                const targetPath = getCourseDetailPath(course.id, user?.role, location.pathname);
 
                 return (
-                  <article
+                  <CourseCard
                     key={course.id}
-                    className={`cat-cc${variant} cursor-pointer`}
-                    onClick={() => navigate(getCourseDetailPath(course.id, user?.role, location.pathname))}
-                  >
-                    <div className="top">
-                      <div className="cat-ic">{course.icon || '▤'}</div>
-                      {isEnrolled ? (
-                        <span className="cat-tag k">{progress >= 100 ? 'Completed' : 'Enrolled'}</span>
-                      ) : (
-                        <span className="cat-tag">{course.level}</span>
-                      )}
-                    </div>
-                    <div>
-                      <h3>{course.title}</h3>
-                      <small>
-                        {course.code} · {course.instructor?.name || (course as any).instructorName || 'Faculty Instructor'}
-                      </small>
-                    </div>
-                    <div className="cat-meta">
-                      <span>{totalLessons} lessons</span>
-                      <span>{course.durationHours}h</span>
-                      <span>★ {Number(course.rating ?? 5.0).toFixed(1)}</span>
-                    </div>
-                    {isEnrolled ? (
-                      <div>
-                        <div className="cat-pb">
-                          <i style={{ width: `${progress}%` }} />
-                        </div>
-                        <small style={{ display: 'block', marginTop: '6px' }}>
-                          {progress}% complete
-                        </small>
-                      </div>
-                    ) : (
-                      <small>
-                        {enrolledCount.toLocaleString()} students · {course.category}
-                      </small>
-                    )}
-                    <div className="cat-foot">
-                      <span />
-                      <button
-                        type="button"
-                        className={`cat-btn ${isEnrolled ? '' : 'o'}`}
-                        data-i={idx}
-                        onClick={(e) => handleAction(e, course)}
-                      >
-                        {isEnrolled ? (progress >= 100 ? 'Completed' : 'Continue') : 'Open Course'}{' '}
-                        <i>{isEnrolled && progress >= 100 ? '✓' : '↗'}</i>
-                      </button>
-                    </div>
-                  </article>
+                    course={course}
+                    to={targetPath}
+                    isEnrolled={isEnrolled}
+                    progress={progress}
+                    onAction={(e) => handleAction(e, course)}
+                  />
                 );
               })}
             </div>

@@ -5,6 +5,8 @@ import { UserRole } from '@elearning/shared';
 import { MainNavbar } from '../layout/MainNavbar';
 import { MainFooter } from '../layout/MainFooter';
 import { apiClient } from '../../services/apiClient';
+import { CourseCard } from '../course/CourseCard';
+import { Course } from '../../types/course';
 
 export interface PublicCourseItem {
   id: string;
@@ -20,6 +22,8 @@ export interface PublicCourseItem {
   icon: string;
   description: string;
   outcomes: string[];
+  thumbnailUrl?: string;
+  price?: number;
 }
 
 export const PUBLIC_COURSES: PublicCourseItem[] = [];
@@ -92,6 +96,8 @@ export const PublicCourseExplorer: React.FC = () => {
             icon: c.icon || '⌘',
             description: c.overview || c.description || c.tagline || '',
             outcomes: Array.isArray(c.learningOutcomes) ? c.learningOutcomes : [],
+            thumbnailUrl: c.thumbnailUrl || undefined,
+            price: typeof c.price === 'number' ? c.price : undefined,
           }));
           setCourses(mapped);
         }
@@ -472,7 +478,7 @@ export const PublicCourseExplorer: React.FC = () => {
         .ael-grid {
           display: grid;
           grid-template-columns: repeat(3, 1fr);
-          gap: 12px;
+          gap: 20px;
         }
         .ael-cc {
           background: var(--card);
@@ -1095,82 +1101,53 @@ export const PublicCourseExplorer: React.FC = () => {
           </div>
 
           <div className="ael-grid" id="gr">
-            {filteredAndSortedCourses.map(({ course }, n) => {
-              const isDefaultView = sortBy === 'pop' && selectedCategory === 'All' && !searchQuery.trim();
-              const variantClass = n === 0 && isDefaultView ? ' d' : n === 3 && isDefaultView ? ' l' : '';
+            {filteredAndSortedCourses.map(({ course }) => {
               const enrollment = enrolledMap[course.id];
               const isEnrolled = !!enrollment;
               const progress = enrollment?.progress ?? 0;
 
+              const mappedCourse = {
+                id: course.id,
+                code: course.code,
+                title: course.title,
+                tagline: course.description,
+                category: course.category as any,
+                level: course.level,
+                durationHours: course.hours,
+                weeklyCommitmentHours: 4,
+                totalModules: course.lessons,
+                rating: course.rating,
+                reviewCount: 0,
+                enrolledCount: course.students,
+                instructor: {
+                  id: 'instructor',
+                  name: course.tutor,
+                  title: 'Faculty Instructor',
+                  organization: 'Vanguard Studio',
+                  bio: '',
+                  verified: true,
+                },
+                overview: course.description,
+                learningOutcomes: course.outcomes,
+                prerequisites: [],
+                modules: [],
+                bannerGradient: '',
+                thumbnailUrl: course.thumbnailUrl,
+                icon: course.icon,
+                isEnrolled,
+                progress,
+                price: course.price,
+              } as Course & { price?: number };
+
               return (
-                <button
+                <CourseCard
                   key={course.id}
-                  type="button"
-                  className={`ael-cc${variantClass}`}
-                  onClick={() => setSelectedCourse(course)}
-                  aria-label={`Open details for ${course.title}`}
-                >
-                  <div className="top">
-                    <div className="ael-ic">{course.icon}</div>
-                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                      {isEnrolled && (
-                        <span
-                          className="ael-tag"
-                          style={{
-                            background: 'var(--lime)',
-                            color: 'var(--ink)',
-                            fontWeight: 700,
-                            border: '1px solid rgba(0,0,0,0.1)',
-                          }}
-                        >
-                          ✓ Enrolled · {progress}%
-                        </span>
-                      )}
-                      <span className="ael-tag">{course.level}</span>
-                    </div>
-                  </div>
-                  <div>
-                    <h3>{course.title}</h3>
-                    <small>{course.code} · {course.tutor}</small>
-                  </div>
-                  <div className="ael-meta">
-                    <span>{course.lessons} lessons</span>
-                    <span>{course.hours}h</span>
-                    <span>★ {course.rating}</span>
-                  </div>
-
-                  {isEnrolled && (
-                    <div style={{ marginTop: '2px' }}>
-                      <div className="ael-pbar">
-                        <i style={{ width: `${progress}%` }} />
-                      </div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          fontSize: '11px',
-                          color: '#64748b',
-                          marginTop: '4px',
-                        }}
-                      >
-                        <span>Dashboard: {progress}% completed</span>
-                        <span style={{ color: '#2563eb', fontWeight: 600 }}>In Progress</span>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="more">
-                    <small>{course.students.toLocaleString()} students · {course.category}</small>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {isEnrolled && (
-                        <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--ink)' }}>
-                          Dashboard
-                        </span>
-                      )}
-                      <i aria-hidden="true">↗</i>
-                    </span>
-                  </div>
-                </button>
+                  course={mappedCourse}
+                  isEnrolled={isEnrolled}
+                  progress={progress}
+                  onSelect={() => setSelectedCourse(course)}
+                  onAction={() => setSelectedCourse(course)}
+                />
               );
             })}
           </div>

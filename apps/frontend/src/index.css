@@ -2583,7 +2583,7 @@ html {
 .cat-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: 20px;
 }
 .cat-cc {
   background: var(--card);
