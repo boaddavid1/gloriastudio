@@ -134,6 +134,25 @@ body {
   font-size: 13px;
   margin: -6px -10px -6px 0;
 }
+.studio-btn.studio-nav-btn {
+  padding: 7px 12px;
+  font-size: 10px;
+  letter-spacing: .06em;
+  gap: 6px;
+}
+.studio-btn.studio-nav-btn .arr {
+  width: 19px;
+  height: 19px;
+  font-size: 11px;
+  margin: -2px -4px -2px 0;
+}
+@media (max-width: 640px) {
+  .studio-btn.studio-nav-btn {
+    padding: 5px 9px;
+    font-size: 9.5px;
+    gap: 5px;
+  }
+}
 
 .studio-hero h1 {
   text-align: center;

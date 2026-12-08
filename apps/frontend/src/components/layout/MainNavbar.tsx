@@ -168,10 +168,10 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
           </>
         ) : (
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <Link to="/login" className="studio-btn dark text-[11px] sm:text-xs py-2 px-3 sm:px-3.5">
+            <Link to="/login" className="studio-btn studio-nav-btn dark">
               Sign in
             </Link>
-            <Link to="/register" className="studio-btn buy text-xs py-2 px-3.5 hidden sm:inline-flex">
+            <Link to="/register" className="studio-btn studio-nav-btn buy hidden sm:inline-flex">
               Get started <span className="arr">↗</span>
             </Link>
           </div>
@@ -289,14 +289,14 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
               <Link
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex-1 text-center py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white"
+                className="flex-1 text-center py-1.5 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white"
               >
                 Sign In
               </Link>
               <Link
                 to="/register"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex-1 text-center py-2.5 rounded-xl bg-studio-lime text-studio-ink text-xs font-bold"
+                className="flex-1 text-center py-1.5 px-3 rounded-lg bg-studio-lime text-studio-ink text-[11px] font-bold"
               >
                 Get Started ↗
               </Link>
