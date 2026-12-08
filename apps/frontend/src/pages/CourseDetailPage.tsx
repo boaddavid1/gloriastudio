@@ -493,10 +493,15 @@ export const CourseDetailPage: React.FC = () => {
         {/* Top Navigation Bar matching Aeline Learn */}
         <nav className="course-nav" aria-label="Main Navigation">
           <Link to={inStudentPortal ? '/student/dashboard' : '/'} className="logo">
-            <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true">
+            <svg width="22" height="18" viewBox="0 0 22 18" fill="#0d0d0d" aria-hidden="true" className="shrink-0">
               <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
             </svg>
-            <span className="font-extrabold tracking-tight">VANGUARD STUDIO</span>
+            <span className="flex flex-col items-start sm:flex-row sm:items-center sm:gap-1.5 leading-none">
+              <span className="font-extrabold tracking-tight">VANGUARD</span>
+              <span className="mono text-[9px] sm:text-[10px] font-bold tracking-wider text-slate-600 sm:text-slate-900 mt-0.5 sm:mt-0">
+                STUDIO
+              </span>
+            </span>
           </Link>
           <Link to={getCoursesCatalogPath(userRole, location.pathname)} className="back mono" id="bk">
             ← Curriculum

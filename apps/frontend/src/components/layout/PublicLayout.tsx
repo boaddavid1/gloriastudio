@@ -67,9 +67,9 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
                 <BookOpen className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
               <div>
-                <span className="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center space-x-1.5">
+                <span className="text-base sm:text-xl font-extrabold tracking-tight text-white flex flex-col items-start sm:flex-row sm:items-center sm:space-x-1.5 leading-none">
                   <span>VANGUARD</span>
-                  <span className="text-electric-400 font-medium text-xs px-2 py-0.5 rounded bg-surface-800 border border-surface-700">
+                  <span className="text-electric-400 font-medium text-[9px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded bg-surface-800 border border-surface-700 mt-0.5 sm:mt-0">
                     STUDIO
                   </span>
                 </span>

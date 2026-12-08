@@ -76,11 +76,15 @@ export const MainNavbar: React.FC<MainNavbarProps> = ({ className = '', activePa
     >
       {/* Brand Logo & Name */}
       <Link to="/" className="studio-logo shrink-0" aria-label="Vanguard Studio home">
-        <svg width="22" height="18" viewBox="0 0 22 18" fill="#fff" aria-hidden="true">
+        <svg width="22" height="18" viewBox="0 0 22 18" fill="#fff" aria-hidden="true" className="shrink-0">
           <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
         </svg>
-        <span className="font-extrabold tracking-tight">VANGUARD</span>
-        <span className="mono text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded bg-white/20">STUDIO</span>
+        <span className="flex flex-col items-start sm:flex-row sm:items-center sm:gap-1.5 leading-none">
+          <span className="font-extrabold tracking-tight">VANGUARD</span>
+          <span className="mono text-[8px] sm:text-[10px] px-1 sm:px-1.5 py-0.5 rounded bg-white/20 mt-0.5 sm:mt-0">
+            STUDIO
+          </span>
+        </span>
       </Link>
 
       {/* Desktop Navigation Links */}
