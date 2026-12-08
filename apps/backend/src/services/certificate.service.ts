@@ -2,7 +2,14 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import crypto from 'crypto';
 import { executePrepared } from '../db/pool';
 import { AppError } from '../errors/app-error';
-import { Certificate, CertificateCriteriaMet, PublicCertificateVerification, UserRole } from '@elearning/shared';
+import {
+  Certificate,
+  CertificateCriteriaMet,
+  PublicCertificateVerification,
+  UserRole,
+  VerifiedCourseInfo,
+  VerifiedCourseModuleSummary,
+} from '@elearning/shared';
 
 export class CertificateService {
   /**
@@ -271,15 +278,46 @@ export class CertificateService {
 
   /**
    * Public verification endpoint that validates a certificate code.
-   * Protects student privacy by masking unnecessary private personal details.
+   * Returns verified student recipient name, course completion date, and full course metadata
+   * while omitting private internal identifiers (user ID, email).
    */
   public async verifyCertificate(code: string): Promise<PublicCertificateVerification> {
     const cleanCode = code.trim().toUpperCase();
 
     const [rows] = await executePrepared<RowDataPacket[]>(
-      `SELECT certificate_code, student_name, course_title, instructor_name, issuing_organization, status, issued_at
-       FROM certificates
-       WHERE certificate_code = ? LIMIT 1`,
+      `SELECT
+         cert.certificate_code,
+         cert.course_id,
+         cert.student_name,
+         cert.course_title,
+         cert.instructor_name,
+         cert.issuing_organization,
+         cert.status,
+         cert.issued_at,
+         cert.completion_criteria_met,
+         e.completed_at AS enrollment_completed_at,
+         e.enrolled_at AS enrollment_enrolled_at,
+         c.code AS course_code,
+         c.title AS db_course_title,
+         c.tagline AS course_tagline,
+         c.category AS course_category,
+         c.level AS course_level,
+         c.duration_hours AS course_duration_hours,
+         c.weekly_commitment_hours AS course_weekly_commitment_hours,
+         c.total_modules AS course_total_modules,
+         c.overview AS course_overview,
+         c.learning_outcomes AS course_learning_outcomes,
+         c.prerequisites AS course_prerequisites,
+         c.instructor_name AS course_instructor_name,
+         c.instructor_title AS course_instructor_title,
+         c.instructor_org AS course_instructor_org,
+         u.full_name AS course_instructor_full_name
+       FROM certificates cert
+       LEFT JOIN courses c ON cert.course_id = c.id
+       LEFT JOIN users u ON c.instructor_id = u.id
+       LEFT JOIN enrollments e ON e.user_id = cert.user_id AND e.course_id = cert.course_id
+       WHERE cert.certificate_code = ?
+       LIMIT 1`,
       [cleanCode]
     );
 
@@ -290,45 +328,113 @@ export class CertificateService {
         studentDisplayName: '',
         courseTitle: '',
         issuedAt: '',
+        completedAt: null,
+        enrolledAt: null,
         issuingOrganization: 'Vanguard Studio E-Learning Foundation',
         status: 'revoked',
+        completionCriteriaMet: null,
+        course: null,
       };
     }
 
     const cert = rows[0];
-    const rawName = cert.student_name || 'Learner';
-    // Format sanitized display name: "Amara O." (first name + last initial) to preserve privacy
-    const nameParts = rawName.split(' ');
-    const sanitizedDisplayName =
-      nameParts.length > 1
-        ? `${nameParts[0]} ${nameParts[nameParts.length - 1].charAt(0)}.`
-        : nameParts[0];
+    const issuedAtIso = new Date(cert.issued_at).toISOString();
+    const completedAtIso = cert.enrollment_completed_at
+      ? new Date(cert.enrollment_completed_at).toISOString()
+      : issuedAtIso;
+    const enrolledAtIso = cert.enrollment_enrolled_at
+      ? new Date(cert.enrollment_enrolled_at).toISOString()
+      : null;
+
+    const criteriaMet = this.parseCriteriaMet(cert.completion_criteria_met);
+    const instructorName =
+      cert.instructor_name || cert.course_instructor_full_name || cert.course_instructor_name || null;
+
+    let modules: VerifiedCourseModuleSummary[] = [];
+    if (cert.course_id) {
+      const [moduleRows] = await executePrepared<RowDataPacket[]>(
+        `SELECT id, module_order, title, duration_hours, description
+         FROM course_modules
+         WHERE course_id = ?
+         ORDER BY module_order ASC`,
+        [cert.course_id]
+      );
+      modules = moduleRows.map((m) => ({
+        id: String(m.id),
+        moduleOrder: Number(m.module_order),
+        title: String(m.title),
+        durationHours: Number(m.duration_hours || 0),
+        description: m.description ? String(m.description) : undefined,
+      }));
+    }
+
+    const courseInfo: VerifiedCourseInfo | null =
+      cert.course_id || cert.db_course_title || cert.course_code
+        ? {
+            id: String(cert.course_id || ''),
+            code: String(cert.course_code || cert.course_id || ''),
+            title: String(cert.db_course_title || cert.course_title || ''),
+            tagline: cert.course_tagline ? String(cert.course_tagline) : undefined,
+            category: cert.course_category ? String(cert.course_category) : undefined,
+            level: cert.course_level ? String(cert.course_level) : undefined,
+            durationHours:
+              cert.course_duration_hours != null ? Number(cert.course_duration_hours) : undefined,
+            weeklyCommitmentHours:
+              cert.course_weekly_commitment_hours != null
+                ? Number(cert.course_weekly_commitment_hours)
+                : undefined,
+            totalModules:
+              modules.length > 0
+                ? modules.length
+                : cert.course_total_modules != null
+                  ? Number(cert.course_total_modules)
+                  : undefined,
+            overview: cert.course_overview ? String(cert.course_overview) : undefined,
+            learningOutcomes: this.parseJsonStringArray(cert.course_learning_outcomes),
+            prerequisites: this.parseJsonStringArray(cert.course_prerequisites),
+            instructorName,
+            instructorTitle: cert.course_instructor_title ? String(cert.course_instructor_title) : null,
+            instructorOrg: cert.course_instructor_org ? String(cert.course_instructor_org) : null,
+            modules,
+          }
+        : null;
 
     return {
       isValid: cert.status === 'active',
       certificateCode: cert.certificate_code,
-      studentDisplayName: sanitizedDisplayName,
-      courseTitle: cert.course_title,
-      issuedAt: new Date(cert.issued_at).toISOString(),
+      studentDisplayName: cert.student_name || 'Learner',
+      courseTitle: cert.course_title || cert.db_course_title || '',
+      issuedAt: issuedAtIso,
+      completedAt: completedAtIso,
+      enrolledAt: enrolledAtIso,
       issuingOrganization: cert.issuing_organization || 'Vanguard Studio E-Learning Foundation',
-      instructorName: cert.instructor_name || null,
+      instructorName,
       status: cert.status,
+      completionCriteriaMet: criteriaMet,
+      course: courseInfo,
     };
   }
 
-  private mapCertificateRow(row: RowDataPacket): Certificate {
-    let criteriaMet: CertificateCriteriaMet | null = null;
-    if (row.completion_criteria_met) {
-      try {
-        criteriaMet =
-          typeof row.completion_criteria_met === 'string'
-            ? JSON.parse(row.completion_criteria_met)
-            : row.completion_criteria_met;
-      } catch {
-        criteriaMet = null;
-      }
+  private parseCriteriaMet(raw: unknown): CertificateCriteriaMet | null {
+    if (!raw) return null;
+    try {
+      return (typeof raw === 'string' ? JSON.parse(raw) : raw) as CertificateCriteriaMet;
+    } catch {
+      return null;
     }
+  }
 
+  private parseJsonStringArray(raw: unknown): string[] {
+    if (!raw) return [];
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return Array.isArray(parsed) ? parsed.map((item) => String(item)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private mapCertificateRow(row: RowDataPacket): Certificate {
     return {
       id: row.id,
       certificateCode: row.certificate_code,
@@ -342,7 +448,7 @@ export class CertificateService {
       revocationReason: row.revocation_reason,
       issuedAt: new Date(row.issued_at).toISOString(),
       revokedAt: row.revoked_at ? new Date(row.revoked_at).toISOString() : null,
-      completionCriteriaMet: criteriaMet,
+      completionCriteriaMet: this.parseCriteriaMet(row.completion_criteria_met),
     };
   }
 }

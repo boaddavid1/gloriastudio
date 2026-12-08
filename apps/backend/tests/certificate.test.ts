@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { certificateService } from '../src/services/certificate.service';
+import { pool } from '../src/db/pool';
 import { authService } from '../src/services/auth.service';
 import { UserRole } from '@elearning/shared';
 import { AppError } from '../src/errors/app-error';
@@ -182,6 +183,86 @@ describe('Certificate Endpoints (/api/v1/certificates)', () => {
       expect(res.status).toBe(403);
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+  });
+
+  describe('CertificateService.verifyCertificate', () => {
+    it('returns completion date, course metadata, and modules for an active certificate', async () => {
+      const executeSpy = vi
+        .spyOn(pool, 'execute')
+        .mockResolvedValueOnce([
+          [
+            {
+              certificate_code: 'VANGUARD-2026-ABCD-EF01',
+              course_id: 'ghm-101',
+              student_name: 'Kwame Boateng',
+              course_title: 'Global Health Metrics',
+              instructor_name: 'Dr. Mensah',
+              issuing_organization: 'Vanguard Studio E-Learning Foundation',
+              status: 'active',
+              issued_at: '2026-12-08T10:30:00.000Z',
+              completion_criteria_met: JSON.stringify({
+                totalLessons: 8,
+                completedLessons: 8,
+                totalQuizzes: 2,
+                passedQuizzes: 2,
+                completionPercentage: 100,
+                averagePerformanceScore: 95,
+              }),
+              enrollment_completed_at: '2026-12-07T16:45:00.000Z',
+              enrollment_enrolled_at: '2026-11-01T09:00:00.000Z',
+              course_code: 'GHM101',
+              db_course_title: 'Global Health Metrics',
+              course_tagline: 'Population health analytics and clinical measurement',
+              course_category: 'Applied AI & Data',
+              course_level: 'Intermediate',
+              course_duration_hours: 24,
+              course_weekly_commitment_hours: 6,
+              course_total_modules: 2,
+              course_overview: 'Detailed methodology for health indicators.',
+              course_learning_outcomes: JSON.stringify(['Analyze DALYs', 'Audit survey data']),
+              course_prerequisites: JSON.stringify(['Basic statistics']),
+              course_instructor_name: 'Dr. Mensah',
+              course_instructor_title: 'Lead Epidemiologist',
+              course_instructor_org: 'Vanguard Studio Academy',
+              course_instructor_full_name: 'Dr. Mensah',
+            },
+          ] as any,
+          [],
+        ])
+        .mockResolvedValueOnce([
+          [
+            {
+              id: 'm1',
+              module_order: 1,
+              title: 'Mortality & Morbidity Rates',
+              duration_hours: 12,
+              description: 'Core measurement techniques.',
+            },
+          ] as any,
+          [],
+        ]);
+
+      const result = await certificateService.verifyCertificate('vanguard-2026-abcd-ef01');
+
+      expect(executeSpy).toHaveBeenCalledTimes(2);
+      expect(result.isValid).toBe(true);
+      expect(result.studentDisplayName).toBe('Kwame Boateng');
+      expect(result.completedAt).toBe('2026-12-07T16:45:00.000Z');
+      expect(result.enrolledAt).toBe('2026-11-01T09:00:00.000Z');
+      expect(result.completionCriteriaMet?.averagePerformanceScore).toBe(95);
+      expect(result.course).toMatchObject({
+        id: 'ghm-101',
+        code: 'GHM101',
+        title: 'Global Health Metrics',
+        category: 'Applied AI & Data',
+        level: 'Intermediate',
+        durationHours: 24,
+        totalModules: 1,
+        learningOutcomes: ['Analyze DALYs', 'Audit survey data'],
+        prerequisites: ['Basic statistics'],
+      });
+      expect(result.course?.modules).toHaveLength(1);
     });
   });
 });

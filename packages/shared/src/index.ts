@@ -62,6 +62,8 @@ export type {
 export type {
   CertificateCriteriaMet,
   Certificate,
+  VerifiedCourseModuleSummary,
+  VerifiedCourseInfo,
   PublicCertificateVerification,
 } from './types/certificate';
 
