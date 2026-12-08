@@ -10,6 +10,9 @@ import {
   Award,
   Zap,
   Globe,
+  ArrowRight,
+  Compass,
+  Layers,
 } from 'lucide-react';
 import { CourseCard } from '../components/course/CourseCard';
 import { CourseService } from '../services/courseService';
@@ -616,100 +619,126 @@ export const HomePage: React.FC = () => {
        * HOW THE PLATFORM WORKS (Studio Learning Lifecycle Rail)
        * ==================================================================== */}
       <section className="studio-framework-wrap studio-reveal">
-        <div className="max-w-7xl mx-auto space-y-3">
-          <div className="max-w-2xl space-y-2">
-            <div className="studio-badge">
-              <span className="dot"></span>
-              <span>Studio Learning Lifecycle // How You Build &amp; Ship</span>
+        <div className="max-w-7xl mx-auto space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="max-w-2xl space-y-2">
+              <div className="studio-badge">
+                <span className="dot"></span>
+                <span>Studio Learning Lifecycle // How You Build &amp; Ship</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                From First Line of Code to Verified Production Delivery
+              </h2>
+              <p className="text-sm text-slate-600">
+                A high-throughput four-stage engineering lifecycle engineered to transition learners from foundational system deconstruction to cryptographically verified production delivery.
+              </p>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-              From First Line of Code to Verified Production Delivery
-            </h2>
-            <p className="text-sm text-slate-600">
-              A high-throughput four-stage engineering lifecycle engineered to transition learners from foundational system deconstruction to cryptographically verified production delivery.
-            </p>
+
+            <div className="hidden lg:flex items-center gap-2 bg-[#0d0d0d] text-white px-4 py-2.5 rounded-2xl border border-slate-800 shadow-sm shrink-0">
+              <span className="w-2 h-2 rounded-full bg-[#d4fb52] animate-pulse" />
+              <span className="font-mono text-[11px] tracking-wide text-slate-200">
+                01 Explore <span className="text-[#d4fb52] mx-1">&rarr;</span> 02 Build{' '}
+                <span className="text-[#d4fb52] mx-1">&rarr;</span> 03 Ship{' '}
+                <span className="text-[#d4fb52] mx-1">&rarr;</span> 04 Verify
+              </span>
+            </div>
           </div>
 
           <div className="studio-flow-grid">
-            {/* Step 1 */}
-            <div className="studio-flow-step group">
-              <div className="studio-flow-node">01</div>
-              <div className="space-y-2">
-                <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                  STEP 01
+            {[
+              {
+                num: '01',
+                stepLabel: 'STEP 01',
+                title: 'Guided Exploration',
+                description:
+                  'Deconstruct real production systems and architectural patterns with expert instructors.',
+                stage: 'Stage 1',
+                tag: 'Architecture',
+                tagClass: 'text-blue-600',
+                accentColor: '#0d0d0d',
+                isLead: true,
+                icon: <Compass className="w-4 h-4" />,
+              },
+              {
+                num: '02',
+                stepLabel: 'STEP 02',
+                title: 'Interactive Sandbox Labs',
+                description:
+                  'Apply code and media techniques directly in browser-based environments with instant automated tests.',
+                stage: 'Stage 2',
+                tag: 'Test-Driven',
+                tagClass: 'text-emerald-600',
+                accentColor: '#2f8cf0',
+                isLead: false,
+                icon: <Code2 className="w-4 h-4" />,
+              },
+              {
+                num: '03',
+                stepLabel: 'STEP 03',
+                title: 'Studio Capstones',
+                description:
+                  'Assemble cohesive end-to-end applications, media series, or NLP pipelines evaluated by peers and mentors.',
+                stage: 'Stage 3',
+                tag: 'Peer Evaluation',
+                tagClass: 'text-purple-600',
+                accentColor: '#8b5cf6',
+                isLead: false,
+                icon: <Layers className="w-4 h-4" />,
+              },
+              {
+                num: '04',
+                stepLabel: 'STEP 04',
+                title: 'Verified Portfolio',
+                description:
+                  'Earn cryptographically verifiable credentials backed by public code repositories and media deliverables.',
+                stage: 'Stage 4',
+                tag: 'SHA-256 Proof',
+                tagClass: 'text-emerald-600',
+                accentColor: '#10b981',
+                isLead: false,
+                icon: <ShieldCheck className="w-4 h-4" />,
+              },
+            ].map((item, idx) => (
+              <div
+                key={item.num}
+                className={`studio-flow-step group${item.isLead ? ' is-lead' : ''}`}
+                style={{ '--stage-accent': item.accentColor } as React.CSSProperties}
+              >
+                <span className="studio-flow-watermark" aria-hidden="true">
+                  {item.num}
                 </span>
-                <h4 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
-                  Guided Exploration
-                </h4>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Deconstruct real production systems and architectural patterns with expert instructors.
-                </p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 text-[10px] font-mono text-slate-400 flex items-center justify-between">
-                <span>Stage 1</span>
-                <span className="text-blue-600 font-bold">Architecture</span>
-              </div>
-            </div>
+                {idx < 3 && (
+                  <span className="studio-flow-connector" aria-hidden="true">
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                )}
 
-            {/* Step 2 */}
-            <div className="studio-flow-step group">
-              <div className="studio-flow-node">02</div>
-              <div className="space-y-2">
-                <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                  STEP 02
-                </span>
-                <h4 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
-                  Interactive Sandbox Labs
-                </h4>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Apply code and media techniques directly in browser-based environments with instant automated tests.
-                </p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 text-[10px] font-mono text-slate-400 flex items-center justify-between">
-                <span>Stage 2</span>
-                <span className="text-emerald-600 font-bold">Test-Driven</span>
-              </div>
-            </div>
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="studio-flow-node">{item.icon}</div>
+                    <span className="studio-flow-step-pill font-mono text-[10px] font-bold px-2 py-0.5 rounded border">
+                      {item.stepLabel}
+                    </span>
+                  </div>
 
-            {/* Step 3 */}
-            <div className="studio-flow-step group">
-              <div className="studio-flow-node">03</div>
-              <div className="space-y-2">
-                <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                  STEP 03
-                </span>
-                <h4 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
-                  Studio Capstones
-                </h4>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Assemble cohesive end-to-end applications, media series, or NLP pipelines evaluated by peers and mentors.
-                </p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 text-[10px] font-mono text-slate-400 flex items-center justify-between">
-                <span>Stage 3</span>
-                <span className="text-purple-600 font-bold">Peer Evaluation</span>
-              </div>
-            </div>
+                  <div className="space-y-1.5">
+                    <h4 className="studio-flow-title text-sm sm:text-base font-bold transition-colors">
+                      {item.title}
+                    </h4>
+                    <p className="studio-flow-desc text-[11.5px] sm:text-xs leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
 
-            {/* Step 4 */}
-            <div className="studio-flow-step group">
-              <div className="studio-flow-node">04</div>
-              <div className="space-y-2">
-                <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                  STEP 04
-                </span>
-                <h4 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
-                  Verified Portfolio
-                </h4>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Earn cryptographically verifiable credentials backed by public code repositories and media deliverables.
-                </p>
+                <div className="studio-flow-foot mt-4 pt-3 text-[10px] font-mono flex items-center justify-between gap-1">
+                  <span>{item.stage}</span>
+                  <span className={`font-bold ${item.isLead ? 'lead-tag' : ''} ${item.tagClass}`}>
+                    {item.tag}
+                  </span>
+                </div>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 text-[10px] font-mono text-slate-400 flex items-center justify-between">
-                <span>Stage 4</span>
-                <span className="text-emerald-600 font-bold">SHA-256 Proof</span>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>
