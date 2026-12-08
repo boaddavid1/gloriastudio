@@ -102,7 +102,7 @@ export const HomePage: React.FC = () => {
 
         {/* Hero Title & Subtitle */}
         <h1>
-          Building the future with<br />
+          Build &amp; ship for the future.<br />
           <span>Master Full-Stack Engineering, Applied AI &amp; Digital Media</span>
         </h1>
 
@@ -121,15 +121,15 @@ export const HomePage: React.FC = () => {
         </div>
 
         {/* Dynamic Sky View Selector (Supports user-uploaded Cloudscapes) */}
-        <div className="flex items-center justify-center gap-2 mt-4 text-[10px] mono text-white/80 select-none">
+        <div className="flex flex-wrap items-center justify-center gap-2 mt-4 text-[10px] mono text-white/85 select-none">
           <span className="opacity-70 tracking-wider">Atmosphere:</span>
           <button
             type="button"
             onClick={() => setSkyTheme('cumulus')}
-            className={`px-3 py-1 rounded-full transition-all border ${
+            className={`px-3 py-1 rounded-full transition-all border cursor-pointer ${
               skyTheme === 'cumulus'
                 ? 'bg-white/25 border-white text-white font-bold shadow-sm'
-                : 'bg-black/20 border-white/20 text-white/70 hover:text-white'
+                : 'bg-black/20 border-white/20 text-white/75 hover:text-white'
             }`}
           >
             Azure Sky
@@ -137,15 +137,19 @@ export const HomePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setSkyTheme('aerial')}
-            className={`px-3 py-1 rounded-full transition-all border ${
+            className={`px-3 py-1 rounded-full transition-all border cursor-pointer ${
               skyTheme === 'aerial'
                 ? 'bg-white/25 border-white text-white font-bold shadow-sm'
-                : 'bg-black/20 border-white/20 text-white/70 hover:text-white'
+                : 'bg-black/20 border-white/20 text-white/75 hover:text-white'
             }`}
           >
             Stratosphere Clouds
           </button>
         </div>
+
+        <p className="md:hidden text-center text-[10px] mono text-white/75 mt-5 -mb-2 tracking-wider">
+          Swipe studio tracks &rarr;
+        </p>
 
         {/* Smile Curve 3D Card Carousel (Matching Napkin Sketch) */}
         <div className="studio-smile-wrap" aria-hidden="true">
@@ -841,26 +845,26 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-center">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 text-center">
               <div className="studio-metric-tile">
-                <Zap className="w-6 h-6 text-amber-400 mx-auto mb-2" />
-                <span className="text-xl sm:text-2xl font-bold text-white block">Low-Bandwidth</span>
-                <span className="text-xs text-slate-400 block mt-1">Offline-tolerant sandbox</span>
+                <Zap className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 mx-auto mb-1.5 sm:mb-2" />
+                <span className="text-base sm:text-2xl font-bold text-white block">Low-Bandwidth</span>
+                <span className="text-[11px] sm:text-xs text-slate-400 block mt-1">Offline-tolerant sandbox</span>
               </div>
               <div className="studio-metric-tile">
-                <ShieldCheck className="w-6 h-6 text-emerald-400 mx-auto mb-2" />
-                <span className="text-xl sm:text-2xl font-bold text-white block">Defense in Depth</span>
-                <span className="text-xs text-slate-400 block mt-1">SQL migration safety</span>
+                <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400 mx-auto mb-1.5 sm:mb-2" />
+                <span className="text-base sm:text-2xl font-bold text-white block">Defense in Depth</span>
+                <span className="text-[11px] sm:text-xs text-slate-400 block mt-1">SQL migration safety</span>
               </div>
               <div className="studio-metric-tile">
-                <Award className="w-6 h-6 text-studio-lime mx-auto mb-2" />
-                <span className="text-xl sm:text-2xl font-bold text-white block">Portfolio Proofs</span>
-                <span className="text-xs text-slate-400 block mt-1">Cryptographic credentials</span>
+                <Award className="w-5 h-5 sm:w-6 sm:h-6 text-studio-lime mx-auto mb-1.5 sm:mb-2" />
+                <span className="text-base sm:text-2xl font-bold text-white block">Portfolio Proofs</span>
+                <span className="text-[11px] sm:text-xs text-slate-400 block mt-1">Cryptographic credentials</span>
               </div>
               <div className="studio-metric-tile">
-                <Sparkles className="w-6 h-6 text-electric-400 mx-auto mb-2" />
-                <span className="text-xl sm:text-2xl font-bold text-white block">Applied AI</span>
-                <span className="text-xs text-slate-400 block mt-1">Contextual code mentor</span>
+                <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-electric-400 mx-auto mb-1.5 sm:mb-2" />
+                <span className="text-base sm:text-2xl font-bold text-white block">Applied AI</span>
+                <span className="text-[11px] sm:text-xs text-slate-400 block mt-1">Contextual code mentor</span>
               </div>
             </div>
           </div>

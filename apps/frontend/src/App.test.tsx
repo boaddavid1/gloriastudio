@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import App from './App';
 
 beforeEach(() => {
@@ -51,5 +51,19 @@ describe('Frontend Application Shell & Public Homepage', () => {
     expect(screen.getByText('STEP 01')).toBeInTheDocument();
     expect(screen.getByText('Guided Exploration')).toBeInTheDocument();
     expect(screen.getByText('Interactive Sandbox Labs')).toBeInTheDocument();
+  });
+
+  it('toggles mobile navigation drawer and closes on Escape key', () => {
+    render(<App />);
+    const toggleBtn = screen.getByRole('button', { name: /Toggle navigation menu/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('dialog', { name: /Mobile navigation drawer/i })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog', { name: /Mobile navigation drawer/i })).not.toBeInTheDocument();
   });
 });
