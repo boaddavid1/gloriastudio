@@ -9,7 +9,6 @@ import {
   Sparkles,
   Award,
   Zap,
-  Globe,
   ArrowRight,
   Compass,
   Layers,
@@ -314,68 +313,75 @@ export const HomePage: React.FC = () => {
       </div>
 
       {/* ====================================================================
-       * ABOUT US SECTION (Elevated Pan-African Studio Vision)
+       * ABOUT US SECTION
        * ==================================================================== */}
-      <section className="studio-about-wrap studio-reveal" id="about">
-        <div className="studio-badge">
-          <span className="dot"></span>
-          <span>About us • System Vision</span>
+      <section className="studio-reveal max-w-[1160px] mx-auto px-5 sm:px-8 py-12 sm:py-16" id="about">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-start mb-10 sm:mb-12">
+          <div className="lg:col-span-6 space-y-5">
+            <span className="inline-block text-xs sm:text-[13px] font-semibold tracking-wide text-[#008f5d]">
+              About Us
+            </span>
+            <h2 className="text-3xl sm:text-[38px] font-bold leading-[1.15] tracking-[-0.03em] text-[#0d1117]">
+              Empower Your Technical
+              <br className="hidden sm:inline" /> Future Effortlessly
+            </h2>
+            <div>
+              <Link
+                to="/register"
+                className="inline-flex items-center justify-center rounded-full bg-[#008f5d] hover:bg-[#00764c] text-white text-xs sm:text-sm font-semibold px-6 py-2.5 shadow-sm transition-colors"
+              >
+                Get Started
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 lg:pt-7">
+            <p className="text-sm sm:text-[15px] leading-[1.65] text-slate-600 max-w-xl">
+              Take control of your engineering and creative growth with structured, hands-on training built for lasting mastery. Empower your learning with interactive browser sandboxes, real-time AI mentorship, and verifiable credentials—focusing on what matters most: building real systems.
+            </p>
+          </div>
         </div>
-        <h2>
-          A Pan-African interactive studio dedicated to building{' '}
-          <span className="studio-ic" style={{ background: 'var(--sky)', color: '#fff' }}>
-            ◔
-          </span>{' '}
-          smarter{' '}
-          <span className="g">
-            and{' '}
-            <span className="studio-ic" style={{ background: 'var(--lime)', color: '#0d0d0d' }}>
-              ●
-            </span>{' '}
-            more adaptive
-          </span>{' '}
-          software engineers, systems architects, and digital creators.
-        </h2>
 
-        {/* Studio Ribbon - Micro Core Pillars */}
-        <div className="studio-ribbon studio-reveal delay-1" aria-hidden="true">
-          <div className="studio-ribbon-item">
-            <div className="studio-ribbon-icon bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-              <Zap className="w-4 h-4" />
-            </div>
-            <div className="text-left">
-              <strong className="block text-slate-900 font-semibold text-[11px] uppercase tracking-wider">Zero-Toy Sandboxes</strong>
-              <span className="text-[11px] text-slate-500">100% browser-native WASM</span>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left Story Image Card */}
+          <div className="lg:col-span-7 relative min-h-[340px] sm:min-h-[420px] rounded-2xl overflow-hidden shadow-sm group bg-slate-900 flex flex-col justify-end">
+            <img
+              src="/about-story.jpg"
+              alt="Engineers and creators collaborating at Vanguard Studio"
+              className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.02]"
+            />
+            <div
+              className="absolute inset-0 bg-gradient-to-t from-[#07110d]/90 via-[#07110d]/35 to-transparent"
+              aria-hidden="true"
+            />
+            <div className="relative z-10 mt-auto p-6 sm:p-8">
+              <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight mb-2">
+                Our Story
+              </h3>
+              <p className="text-xs sm:text-sm text-white/90 leading-relaxed max-w-lg">
+                Vanguard Studio equips builders, creators, and engineering teams across Africa with browser-native code labs, applied AI tutoring, and production capstones—driving innovation and technical excellence worldwide.
+              </p>
             </div>
           </div>
 
-          <div className="studio-ribbon-item">
-            <div className="studio-ribbon-icon bg-blue-500/10 text-blue-500 border border-blue-500/20">
-              <Globe className="w-4 h-4" />
+          {/* Right Mission & Vision Stacked Cards */}
+          <div className="lg:col-span-5 flex flex-col gap-5">
+            <div className="flex-1 rounded-2xl bg-[#d5fbe3] p-6 sm:p-8 flex flex-col justify-end min-h-[195px]">
+              <h3 className="text-lg sm:text-xl font-bold text-[#0f172a] tracking-tight mb-2">
+                Our Mission
+              </h3>
+              <p className="text-xs sm:text-sm text-[#1e3a2f]/85 leading-relaxed">
+                To deliver interactive software, applied AI, and media training that empowers learners and teams.
+              </p>
             </div>
-            <div className="text-left">
-              <strong className="block text-slate-900 font-semibold text-[11px] uppercase tracking-wider">Pan-African Edge</strong>
-              <span className="text-[11px] text-slate-500">24+ interconnected tech hubs</span>
-            </div>
-          </div>
 
-          <div className="studio-ribbon-item">
-            <div className="studio-ribbon-icon bg-amber-500/10 text-amber-500 border border-amber-500/20">
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-            <div className="text-left">
-              <strong className="block text-slate-900 font-semibold text-[11px] uppercase tracking-wider">Verifiable Proofs</strong>
-              <span className="text-[11px] text-slate-500">Cryptographic skill credentials</span>
-            </div>
-          </div>
-
-          <div className="studio-ribbon-item">
-            <div className="studio-ribbon-icon bg-purple-500/10 text-purple-500 border border-purple-500/20">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div className="text-left">
-              <strong className="block text-slate-900 font-semibold text-[11px] uppercase tracking-wider">Applied AI Tutor</strong>
-              <span className="text-[11px] text-slate-500">Sub-150ms contextual critiques</span>
+            <div className="flex-1 rounded-2xl bg-[#007a52] p-6 sm:p-8 flex flex-col justify-end min-h-[195px]">
+              <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight mb-2">
+                Our Vision
+              </h3>
+              <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+                To lead in technical education and shape a smarter, more connected digital future.
+              </p>
             </div>
           </div>
         </div>
