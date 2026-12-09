@@ -108,16 +108,26 @@ export const CourseCard: React.FC<CourseCardProps> = ({
     }
   };
 
+  const ctaButtonClasses =
+    'inline-flex items-center justify-center gap-1 sm:gap-2 rounded-full bg-[#F47340] hover:bg-[#E5622F] text-white font-semibold text-[11px] sm:text-[13px] px-2.5 sm:px-5 py-1.5 sm:py-2.5 shadow-[0_8px_20px_-6px_rgba(244,115,64,0.55)] hover:shadow-[0_12px_24px_-6px_rgba(244,115,64,0.65)] transition-all whitespace-nowrap shrink-0 cursor-pointer';
+
+  const ctaIcon =
+    isEnrolled && progress >= 100 ? (
+      <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+    ) : (
+      <ExternalLink className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 stroke-[2.2]" />
+    );
+
   return (
     <article
-      className={`group relative bg-white rounded-[28px] p-2.5 border border-slate-100 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.12)] hover:shadow-[0_22px_48px_-14px_rgba(15,23,42,0.18)] hover:-translate-y-1 transition-all duration-300 flex flex-col ${
+      className={`group relative bg-white rounded-[20px] sm:rounded-[28px] p-1.5 sm:p-2.5 border border-slate-100 shadow-[0_14px_38px_-14px_rgba(15,23,42,0.12)] hover:shadow-[0_22px_48px_-14px_rgba(15,23,42,0.18)] hover:-translate-y-1 transition-all duration-300 flex flex-col ${
         onSelect ? 'cursor-pointer' : ''
       } ${className}`}
       onClick={onSelect ? handleCardSurfaceClick : undefined}
     >
       {/* Top Artwork Container with Slanted Stepped Cutout */}
       <div
-        className={`relative h-48 sm:h-52 w-full rounded-[22px] overflow-hidden bg-gradient-to-br ${paletteGradient} shrink-0`}
+        className={`relative h-28 sm:h-48 md:h-52 w-full rounded-[16px] sm:rounded-[22px] overflow-hidden bg-gradient-to-br ${paletteGradient} shrink-0`}
       >
         {onSelect ? (
           <div className="w-full h-full">
@@ -155,10 +165,10 @@ export const CourseCard: React.FC<CourseCardProps> = ({
           onClick={toggleSave}
           aria-pressed={isSaved}
           aria-label={isSaved ? `Remove ${course.title} from saved courses` : `Save ${course.title}`}
-          className="absolute top-3 right-3 z-20 w-9 h-9 rounded-full bg-white shadow-[0_6px_16px_rgba(15,23,42,0.12)] flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+          className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white shadow-[0_6px_16px_rgba(15,23,42,0.12)] flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer"
         >
           <Heart
-            className={`w-4 h-4 transition-colors ${
+            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-colors ${
               isSaved
                 ? 'text-[#F25C54] fill-[#F25C54]'
                 : 'text-[#F25C54] fill-[#F25C54]/20 hover:fill-[#F25C54]/45'
@@ -167,18 +177,18 @@ export const CourseCard: React.FC<CourseCardProps> = ({
         </button>
 
         {/* Bottom-Left Floating Rating Pill */}
-        <div className="absolute bottom-2.5 left-3 z-20 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 shadow-[0_6px_16px_rgba(15,23,42,0.1)]">
-          <span className="text-[12px] font-bold text-slate-900 leading-none">
+        <div className="absolute bottom-1.5 left-2 sm:bottom-2.5 sm:left-3 z-20 inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 sm:px-2.5 sm:py-1 shadow-[0_6px_16px_rgba(15,23,42,0.1)]">
+          <span className="text-[10px] sm:text-[12px] font-bold text-slate-900 leading-none">
             {ratingVal}
           </span>
-          <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
+          <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400 fill-amber-400 shrink-0" />
         </div>
 
         {/* Signature Diagonal Stepped White Shelf */}
         <svg
           viewBox="0 0 400 46"
           preserveAspectRatio="none"
-          className="absolute -bottom-px left-0 right-0 w-full h-[46px] pointer-events-none z-10"
+          className="absolute -bottom-px left-0 right-0 w-full h-[28px] sm:h-[46px] pointer-events-none z-10"
           aria-hidden="true"
         >
           <path
@@ -189,24 +199,24 @@ export const CourseCard: React.FC<CourseCardProps> = ({
       </div>
 
       {/* Card Body */}
-      <div className="flex-1 flex flex-col px-3.5 sm:px-4 pt-1 pb-3.5 sm:pb-4">
+      <div className="flex-1 flex flex-col px-2 sm:px-4 pt-1 pb-2.5 sm:pb-4">
         {onSelect ? (
-          <h3 className="text-[17px] sm:text-[18px] font-bold text-[#EE723F] group-hover:text-[#DC5F2C] transition-colors leading-snug line-clamp-2">
+          <h3 className="text-[13px] sm:text-[18px] font-bold text-[#EE723F] group-hover:text-[#DC5F2C] transition-colors leading-snug line-clamp-2">
             {course.title}
           </h3>
         ) : (
-          <h3 className="text-[17px] sm:text-[18px] font-bold text-[#EE723F] group-hover:text-[#DC5F2C] transition-colors leading-snug line-clamp-2">
+          <h3 className="text-[13px] sm:text-[18px] font-bold text-[#EE723F] group-hover:text-[#DC5F2C] transition-colors leading-snug line-clamp-2">
             <Link to={targetPath}>{course.title}</Link>
           </h3>
         )}
 
-        <div className="mt-0.5 flex items-center justify-between gap-2">
-          <span className="text-[13px] font-semibold text-slate-600">
+        <div className="mt-0.5 flex items-center justify-between gap-1.5 flex-wrap">
+          <span className="text-[11px] sm:text-[13px] font-semibold text-slate-600">
             {course.level}
           </span>
           {isEnrolled && (
             <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              className={`text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full ${
                 progress >= 100
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                   : 'bg-orange-50 text-[#EE723F] border border-orange-200'
@@ -217,12 +227,12 @@ export const CourseCard: React.FC<CourseCardProps> = ({
           )}
         </div>
 
-        <p className="mt-2 text-xs sm:text-[13px] text-slate-500 leading-relaxed line-clamp-3">
+        <p className="mt-1.5 sm:mt-2 text-[11px] sm:text-[13px] text-slate-500 leading-relaxed line-clamp-2 sm:line-clamp-3">
           {descriptionText}
         </p>
 
         {isEnrolled && (
-          <div className="mt-3 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div className="mt-2 sm:mt-3 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-300 ${
                 progress >= 100 ? 'bg-emerald-500' : 'bg-[#F47340]'
@@ -233,8 +243,8 @@ export const CourseCard: React.FC<CourseCardProps> = ({
         )}
 
         {/* Footer: Price + Pill CTA */}
-        <div className="mt-auto pt-4 flex items-center justify-between gap-3">
-          <span className="text-xl sm:text-[22px] font-bold text-slate-950 tracking-tight leading-none">
+        <div className="mt-auto pt-2.5 sm:pt-4 flex items-center justify-between gap-1.5 sm:gap-3 flex-wrap">
+          <span className="text-sm sm:text-[22px] font-bold text-slate-950 tracking-tight leading-none">
             {formattedPrice}
           </span>
 
@@ -245,14 +255,10 @@ export const CourseCard: React.FC<CourseCardProps> = ({
                 e.stopPropagation();
                 onAction(e);
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#F47340] hover:bg-[#E5622F] text-white font-semibold text-xs sm:text-[13px] px-4 sm:px-5 py-2 sm:py-2.5 shadow-[0_8px_20px_-6px_rgba(244,115,64,0.55)] hover:shadow-[0_12px_24px_-6px_rgba(244,115,64,0.65)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className={ctaButtonClasses}
             >
               <span>{ctaText}</span>
-              {isEnrolled && progress >= 100 ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              ) : (
-                <ExternalLink className="w-3.5 h-3.5 shrink-0 stroke-[2.2]" />
-              )}
+              {ctaIcon}
             </button>
           ) : onSelect ? (
             <button
@@ -261,26 +267,15 @@ export const CourseCard: React.FC<CourseCardProps> = ({
                 e.stopPropagation();
                 onSelect();
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#F47340] hover:bg-[#E5622F] text-white font-semibold text-xs sm:text-[13px] px-4 sm:px-5 py-2 sm:py-2.5 shadow-[0_8px_20px_-6px_rgba(244,115,64,0.55)] hover:shadow-[0_12px_24px_-6px_rgba(244,115,64,0.65)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className={ctaButtonClasses}
             >
               <span>{ctaText}</span>
-              {isEnrolled && progress >= 100 ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              ) : (
-                <ExternalLink className="w-3.5 h-3.5 shrink-0 stroke-[2.2]" />
-              )}
+              {ctaIcon}
             </button>
           ) : (
-            <Link
-              to={targetPath}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#F47340] hover:bg-[#E5622F] text-white font-semibold text-xs sm:text-[13px] px-4 sm:px-5 py-2 sm:py-2.5 shadow-[0_8px_20px_-6px_rgba(244,115,64,0.55)] hover:shadow-[0_12px_24px_-6px_rgba(244,115,64,0.65)] transition-all whitespace-nowrap shrink-0"
-            >
+            <Link to={targetPath} className={ctaButtonClasses}>
               <span>{ctaText}</span>
-              {isEnrolled && progress >= 100 ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              ) : (
-                <ExternalLink className="w-3.5 h-3.5 shrink-0 stroke-[2.2]" />
-              )}
+              {ctaIcon}
             </Link>
           )}
         </div>
@@ -290,10 +285,10 @@ export const CourseCard: React.FC<CourseCardProps> = ({
 };
 
 const FallbackStudioArtwork: React.FC = () => (
-  <div className="w-full h-full flex items-center justify-center p-4 pb-8 select-none pointer-events-none">
+  <div className="w-full h-full flex items-center justify-center p-2 sm:p-4 pb-5 sm:pb-8 select-none pointer-events-none">
     <svg
       viewBox="0 0 280 160"
-      className="w-full max-w-[230px] h-auto drop-shadow-[0_12px_18px_rgba(99,102,241,0.16)]"
+      className="w-full max-w-[135px] sm:max-w-[230px] h-auto drop-shadow-[0_12px_18px_rgba(99,102,241,0.16)]"
       aria-hidden="true"
     >
       {/* Curved Bezier Arch */}

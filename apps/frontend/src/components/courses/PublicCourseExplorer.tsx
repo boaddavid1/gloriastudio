@@ -844,20 +844,26 @@ export const PublicCourseExplorer: React.FC = () => {
           to { opacity: 1; transform: translateY(0); }
         }
         @media(max-width:900px){
-          .ael-strip { grid-template-columns: repeat(2, 1fr); }
-          .ael-grid { grid-template-columns: repeat(2, 1fr); }
-          .ael-cta { grid-template-columns: 1fr; }
+          .ael-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .ael-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+          .ael-cta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
           .ael-links { display: none; }
-          .ael-hub-pills { grid-template-columns: repeat(2, 1fr); }
+          .ael-hub-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media(max-width:600px){
-          .ael-grid { grid-template-columns: 1fr; }
+          .ael-wrap { padding: 0 12px; }
+          .ael-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
           .ael-hero { padding-bottom: 30px; }
           .ael-btn.dk { display: none; }
-          .ael-hub-pills { grid-template-columns: 1fr; }
+          .ael-hub-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+          .ael-cta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 36px; }
+          .ael-cta > div { padding: 18px 14px; min-height: 170px; border-radius: 18px; }
+          .ael-c1 h2 { font-size: clamp(18px, 4.8vw, 26px); }
         }
         @media(max-width:440px){
-          .ael-strip { grid-template-columns: 1fr; }
+          .ael-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+          .ael-s { min-height: 92px; padding: 14px; }
+          .ael-s big { font-size: 26px; }
           .ael-hero h1 { font-size: clamp(26px, 7vw, 36px); }
           .ael-sbox { flex-direction: column; border-radius: 20px; padding: 6px; }
           .ael-sbox button { width: 100%; padding: 10px 0; border-radius: 14px; min-height: 44px; }
