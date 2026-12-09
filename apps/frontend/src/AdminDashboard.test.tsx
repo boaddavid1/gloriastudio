@@ -9,6 +9,7 @@ import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { UserRole, UserProfile } from '@elearning/shared';
 import { AuthContext } from './context/AuthContext';
 import { AdminApiService } from './services/adminService';
+import { analyticsService } from './services/analyticsService';
 
 // Mock AuthContext user
 const mockSuperAdminUser: UserProfile = {
@@ -282,6 +283,43 @@ describe('Super Admin Dashboard Integration', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Administrative Security & Audit Trail/i)).toBeInTheDocument();
+    });
+  });
+
+  it('renders analytics tab using backend AdminAnalytics response shape without crashing', async () => {
+    vi.spyOn(analyticsService, 'getAdminAnalytics').mockResolvedValue({
+      usersByRole: {
+        student: 24,
+        instructor: 4,
+        admin: 2,
+        super_admin: 1,
+      },
+      totalCourses: 9,
+      publishedCoursesCount: 7,
+      draftCoursesCount: 2,
+      totalEnrollments: 68,
+      totalCertificatesIssued: 19,
+      recentActivity: [],
+      operationalHealth: {
+        status: 'healthy',
+        databaseUptimeSeconds: 7380,
+        activeConnections: 6,
+        errorCountLast24h: 0,
+        recentErrors: [],
+      },
+    });
+
+    window.history.pushState({}, '', '/admin/dashboard?tab=analytics');
+    renderAdminDashboard();
+
+    await waitFor(() => {
+      expect(screen.getByText(/Institutional Learning Analytics & Platform Health/i)).toBeInTheDocument();
+      expect(screen.getByText('31')).toBeInTheDocument(); // 24 + 4 + 2 + 1
+      expect(screen.getByText('7 Published')).toBeInTheDocument();
+      expect(screen.getByText('68')).toBeInTheDocument();
+      expect(screen.getByText('19')).toBeInTheDocument();
+      expect(screen.getByText('HEALTHY')).toBeInTheDocument();
+      expect(screen.getByText('2h 3m')).toBeInTheDocument();
     });
   });
 });

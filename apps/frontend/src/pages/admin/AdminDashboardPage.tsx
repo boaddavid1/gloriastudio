@@ -1797,30 +1797,37 @@ export const AdminDashboardPage: React.FC = () => {
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                     <span className="text-xs text-slate-500 font-mono">Total Users</span>
                     <p className="text-2xl font-extrabold text-slate-900">
-                      {adminAnalytics ? adminAnalytics.platformTotals.totalUsers : usersList.length}
+                      {adminAnalytics?.usersByRole
+                        ? Object.values(adminAnalytics.usersByRole).reduce(
+                            (sum, count) => sum + Number(count || 0),
+                            0
+                          )
+                        : usersList.length}
                     </p>
                     <span className="text-[11px] text-slate-500">Across all roles</span>
                   </div>
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                     <span className="text-xs text-slate-500 font-mono">Catalog Courses</span>
                     <p className="text-2xl font-extrabold text-slate-900">
-                      {adminAnalytics ? adminAnalytics.platformTotals.totalCourses : coursesList.length}
+                      {adminAnalytics?.totalCourses ?? coursesList.length}
                     </p>
                     <span className="text-[11px] text-emerald-600 font-medium">
-                      {adminAnalytics ? `${adminAnalytics.coursesByStatus.published} Published` : 'Active'}
+                      {adminAnalytics?.publishedCoursesCount !== undefined
+                        ? `${adminAnalytics.publishedCoursesCount} Published`
+                        : 'Active'}
                     </span>
                   </div>
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                     <span className="text-xs text-slate-500 font-mono">Course Enrollments</span>
                     <p className="text-2xl font-extrabold text-slate-900">
-                      {adminAnalytics ? adminAnalytics.platformTotals.totalEnrollments : enrollmentsList.length}
+                      {adminAnalytics?.totalEnrollments ?? enrollmentsList.length}
                     </p>
                     <span className="text-[11px] text-slate-500">Active enrollments</span>
                   </div>
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                     <span className="text-xs text-slate-500 font-mono">Certificates Issued</span>
                     <p className="text-2xl font-extrabold text-emerald-700">
-                      {adminAnalytics ? adminAnalytics.platformTotals.totalCertificatesIssued : certificatesList.length}
+                      {adminAnalytics?.totalCertificatesIssued ?? certificatesList.length}
                     </p>
                     <span className="text-[11px] text-emerald-600 font-medium">Verified credentials</span>
                   </div>
@@ -1837,19 +1844,19 @@ export const AdminDashboardPage: React.FC = () => {
                       <div className="space-y-2 text-xs">
                         <div className="flex justify-between items-center py-1 border-b border-slate-100">
                           <span className="text-slate-600">Students</span>
-                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole.student}</span>
+                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole?.student ?? 0}</span>
                         </div>
                         <div className="flex justify-between items-center py-1 border-b border-slate-100">
                           <span className="text-slate-600">Instructors</span>
-                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole.instructor}</span>
+                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole?.instructor ?? 0}</span>
                         </div>
                         <div className="flex justify-between items-center py-1 border-b border-slate-100">
                           <span className="text-slate-600">Administrators</span>
-                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole.admin}</span>
+                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole?.admin ?? 0}</span>
                         </div>
                         <div className="flex justify-between items-center py-1">
                           <span className="text-slate-600">Super Administrators</span>
-                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole.super_admin}</span>
+                          <span className="font-bold text-slate-900">{adminAnalytics.usersByRole?.super_admin ?? 0}</span>
                         </div>
                       </div>
                     </div>
@@ -1862,23 +1869,36 @@ export const AdminDashboardPage: React.FC = () => {
                       <div className="space-y-2 text-xs">
                         <div className="flex justify-between items-center py-1 border-b border-slate-100">
                           <span className="text-slate-600">MySQL Database Status</span>
-                          <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                            {adminAnalytics.systemHealth.databaseStatus.toUpperCase()}
+                          <span
+                            className={`font-semibold px-2 py-0.5 rounded border ${
+                              adminAnalytics.operationalHealth?.status === 'critical'
+                                ? 'text-rose-700 bg-rose-50 border-rose-200'
+                                : adminAnalytics.operationalHealth?.status === 'degraded'
+                                ? 'text-amber-700 bg-amber-50 border-amber-200'
+                                : 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                            }`}
+                          >
+                            {(adminAnalytics.operationalHealth?.status ?? 'healthy').toUpperCase()}
                           </span>
                         </div>
                         <div className="flex justify-between items-center py-1 border-b border-slate-100">
-                          <span className="text-slate-600">Connection Pool Utilization</span>
-                          <span className="font-mono text-slate-800">{adminAnalytics.systemHealth.dbConnectionPoolUsage}</span>
+                          <span className="text-slate-600">Active DB Connections</span>
+                          <span className="font-mono text-slate-800">
+                            {adminAnalytics.operationalHealth?.activeConnections ?? 0}
+                          </span>
                         </div>
                         <div className="flex justify-between items-center py-1 border-b border-slate-100">
-                          <span className="text-slate-600">AI Tutor Engine</span>
-                          <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                            {adminAnalytics.systemHealth.aiServiceStatus.toUpperCase()}
+                          <span className="text-slate-600">Database Uptime</span>
+                          <span className="font-mono text-slate-800">
+                            {Math.floor((adminAnalytics.operationalHealth?.databaseUptimeSeconds ?? 0) / 3600)}h{' '}
+                            {Math.floor(((adminAnalytics.operationalHealth?.databaseUptimeSeconds ?? 0) % 3600) / 60)}m
                           </span>
                         </div>
                         <div className="flex justify-between items-center py-1">
                           <span className="text-slate-600">Recorded System Faults (24h)</span>
-                          <span className="font-mono text-slate-800">{adminAnalytics.systemHealth.totalErrorsLast24h} faults</span>
+                          <span className="font-mono text-slate-800">
+                            {adminAnalytics.operationalHealth?.errorCountLast24h ?? 0} faults
+                          </span>
                         </div>
                       </div>
                     </div>
