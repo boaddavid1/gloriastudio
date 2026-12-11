@@ -603,9 +603,6 @@ export const LessonLearningPage: React.FC = () => {
       (/\.pdf($|\?)/i.test(lesson.documentUrl) || /\.pdf$/i.test(lesson.documentName || ''))
   );
   const extractedDocumentText = lesson?.documentContent?.trim() || '';
-  const hasSeparateDocumentContent = Boolean(
-    extractedDocumentText && extractedDocumentText !== (lesson?.content || '').trim()
-  );
   const readableMaterialText = extractedDocumentText || lesson?.content?.trim() || '';
   const readableWordCount = readableMaterialText
     ? readableMaterialText.split(/\s+/).filter(Boolean).length
@@ -963,7 +960,9 @@ export const LessonLearningPage: React.FC = () => {
                   )}
 
                   {/* Transcribed Lecture Notes Preview when available */}
-                  {lesson?.content && effectiveLessonId !== 'les-4-2' && (
+                  {lesson?.content &&
+                    effectiveLessonId !== 'les-4-2' &&
+                    (!extractedDocumentText || lesson.content.trim() !== extractedDocumentText) && (
                     <div className="mt-2 p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -1083,7 +1082,7 @@ export const LessonLearningPage: React.FC = () => {
                       </div>
                     ) : null}
 
-                    {isPdfMaterial && (
+                    {!extractedDocumentText && isPdfMaterial && (
                       <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
                         <iframe
                           src={lesson.documentUrl}
@@ -1095,27 +1094,29 @@ export const LessonLearningPage: React.FC = () => {
                   </div>
                 )}
 
-                {lesson?.content && (!extractedDocumentText || hasSeparateDocumentContent) ? (
+                {!extractedDocumentText && lesson?.content && (
                   <div className="space-y-4">
                     {renderStructuredNotes(lesson.content)}
-
-                    {hasVideo && lesson.subtitles && lesson.subtitles.length > 0 && (
-                      <div className="mt-6 pt-5 border-t border-slate-200 space-y-2">
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-                          <Captions className="w-4 h-4 text-sky-600" />
-                          <span>Timed WebVTT Captions ({lesson.subtitles[0].label})</span>
-                        </div>
-                        <pre className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600 overflow-x-auto max-h-64 whitespace-pre-wrap">
-                          {lesson.subtitles[0].vttContent}
-                        </pre>
-                      </div>
-                    )}
                   </div>
-                ) : !lesson?.content && !lesson?.documentUrl && !lesson?.description ? (
+                )}
+
+                {hasVideo && lesson?.subtitles && lesson.subtitles.length > 0 && (
+                  <div className="mt-6 pt-5 border-t border-slate-200 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+                      <Captions className="w-4 h-4 text-sky-600" />
+                      <span>Timed WebVTT Captions ({lesson.subtitles[0].label})</span>
+                    </div>
+                    <pre className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600 overflow-x-auto max-h-64 whitespace-pre-wrap">
+                      {lesson.subtitles[0].vttContent}
+                    </pre>
+                  </div>
+                )}
+
+                {!lesson?.content && !lesson?.documentUrl && !lesson?.description && (
                   <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
                     No material content has been added for this module yet.
                   </div>
-                ) : null}
+                )}
               </div>
             )}
 

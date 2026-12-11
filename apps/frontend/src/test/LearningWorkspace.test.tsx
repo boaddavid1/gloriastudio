@@ -827,9 +827,10 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
         title: 'Consensus & Replication Guide',
         durationMinutes: 30,
         type: 'reading',
-        documentUrl: '/uploads/consensus-handbook.docx',
-        documentName: 'consensus-handbook.docx',
+        documentUrl: '/uploads/consensus-handbook.pdf',
+        documentName: 'consensus-handbook.pdf',
         documentContent: `${longSection1}\n\n${longSection2}\n\n${longSection3}`,
+        content: `Stored summary duplicate\n\n${longSection2}\n\n${longSection3}`,
         description: 'Comprehensive module reading pack.',
         isPublished: true,
         isCompleted: false,
@@ -870,7 +871,7 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
       });
       vi.spyOn(QuizService, 'getQuiz').mockRejectedValue(new Error('Not found'));
 
-      render(
+      const { container } = render(
         <MemoryRouter initialEntries={['/courses/sys-301/learn/mod3-doc-1']}>
           <AuthContext.Provider value={mockAuth}>
             <Routes>
@@ -885,6 +886,10 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
         expect(screen.getAllByText('Chapter One: Distributed Foundations').length).toBeGreaterThan(0);
         expect(screen.getByText(/Distributed node sentence 1 /i)).toBeInTheDocument();
       });
+
+      // Must NOT render duplicate PDF iframe or duplicate stored content below Extracted Document Reader
+      expect(container.querySelector('iframe')).toBeNull();
+      expect(screen.queryByText(/Stored summary duplicate/i)).not.toBeInTheDocument();
 
       // Must NOT display subsequent chapters all at once
       expect(screen.queryByText(/Consensus protocol sentence 1 /i)).not.toBeInTheDocument();
