@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Play, RotateCcw, Copy, Check, Terminal, Code2 } from 'lucide-react';
 import { CodeExercise } from '@elearning/shared';
 import { StudioBarLoader } from '../ui/StudioLoaders';
+import { MonacoCodeEditor } from './MonacoCodeEditor';
 
 export interface CodePlaygroundProps {
   exercise?: CodeExercise;
@@ -31,6 +32,8 @@ export const CodePlayground: React.FC<CodePlaygroundProps> = ({
   const [consoleLogs, setConsoleLogs] = useState<Array<{ type: 'log' | 'error'; text: string; time: string }>>([]);
   const [copied, setCopied] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
+  const [wordWrap, setWordWrap] = useState<'on' | 'off'>('on');
+  const [showMinimap, setShowMinimap] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const runTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -249,39 +252,74 @@ export const CodePlayground: React.FC<CodePlaygroundProps> = ({
             activeTab === 'preview' ? 'hidden lg:flex' : 'flex'
           }`}
         >
-          <div className="flex items-center justify-between px-3 py-1.5 bg-[#141416] text-[10px] font-mono text-slate-400 border-b border-white/10">
-            <span className="uppercase tracking-wider font-semibold">
-              {activeTab === 'html' ? 'Index.html' : activeTab === 'css' ? 'Styles.css' : 'App.js'}
-            </span>
-            <span>Tab size: 2 spaces</span>
+          <div className="flex items-center justify-between px-3 py-1.5 bg-[#141416] text-[10px] font-mono text-slate-400 border-b border-white/10 gap-2">
+            <div className="flex items-center gap-2">
+              <span className="uppercase tracking-wider font-semibold text-slate-200">
+                {activeTab === 'html' ? 'Index.html' : activeTab === 'css' ? 'Styles.css' : 'App.js'}
+              </span>
+              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white/5 text-[#d4fb52] border border-white/10">
+                Monaco IDE
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setWordWrap((prev) => (prev === 'on' ? 'off' : 'on'))}
+                className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 text-slate-300 cursor-pointer transition-colors"
+                title="Toggle line wrapping"
+              >
+                Wrap: {wordWrap === 'on' ? 'On' : 'Off'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowMinimap((prev) => !prev)}
+                className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 text-slate-300 cursor-pointer transition-colors"
+                title="Toggle code minimap"
+              >
+                Minimap: {showMinimap ? 'On' : 'Off'}
+              </button>
+              <span className="hidden md:inline text-slate-500">Ctrl+Enter to Run</span>
+            </div>
           </div>
 
-          <div className="flex-1 relative min-h-[300px]">
+          <div className="flex-1 relative min-h-[340px]">
             {activeTab === 'html' && (
-              <textarea
+              <MonacoCodeEditor
+                language="html"
+                path="index.html"
                 value={htmlCode}
-                onChange={(e) => setHtmlCode(e.target.value)}
-                className="w-full h-full p-4 font-mono text-xs md:text-sm bg-transparent text-slate-100 resize-none focus:outline-none leading-relaxed selection:bg-[#d4fb52]/30 selection:text-white"
-                spellCheck="false"
-                aria-label="HTML Code Editor"
+                onChange={setHtmlCode}
+                ariaLabel="HTML Code Editor"
+                minimap={showMinimap}
+                wordWrap={wordWrap}
+                minHeight={340}
+                onRunShortcut={() => compilePreview(true)}
               />
             )}
             {activeTab === 'css' && (
-              <textarea
+              <MonacoCodeEditor
+                language="css"
+                path="styles.css"
                 value={cssCode}
-                onChange={(e) => setCssCode(e.target.value)}
-                className="w-full h-full p-4 font-mono text-xs md:text-sm bg-transparent text-slate-100 resize-none focus:outline-none leading-relaxed selection:bg-[#d4fb52]/30 selection:text-white"
-                spellCheck="false"
-                aria-label="CSS Code Editor"
+                onChange={setCssCode}
+                ariaLabel="CSS Code Editor"
+                minimap={showMinimap}
+                wordWrap={wordWrap}
+                minHeight={340}
+                onRunShortcut={() => compilePreview(true)}
               />
             )}
             {(activeTab === 'js' || activeTab === 'preview') && (
-              <textarea
+              <MonacoCodeEditor
+                language="javascript"
+                path="app.js"
                 value={jsCode}
-                onChange={(e) => setJsCode(e.target.value)}
-                className="w-full h-full p-4 font-mono text-xs md:text-sm bg-transparent text-slate-100 resize-none focus:outline-none leading-relaxed selection:bg-[#d4fb52]/30 selection:text-white"
-                spellCheck="false"
-                aria-label="JavaScript Code Editor"
+                onChange={setJsCode}
+                ariaLabel="JavaScript Code Editor"
+                minimap={showMinimap}
+                wordWrap={wordWrap}
+                minHeight={340}
+                onRunShortcut={() => compilePreview(true)}
               />
             )}
           </div>

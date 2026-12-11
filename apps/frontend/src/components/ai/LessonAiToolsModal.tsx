@@ -17,6 +17,7 @@ import {
   AiCodeExplanation,
 } from '@elearning/shared';
 import { aiService } from '../../services/aiService';
+import { MonacoCodeEditor } from '../playground/MonacoCodeEditor';
 
 interface LessonAiToolsModalProps {
   isOpen: boolean;
@@ -527,14 +528,21 @@ export const LessonAiToolsModal: React.FC<LessonAiToolsModalProps> = ({
                 </button>
               </div>
 
-              <div>
-                <textarea
-                  rows={5}
-                  value={codeSnippet}
-                  onChange={(e) => setCodeSnippet(e.target.value)}
-                  placeholder="Paste or write code snippet here for pedagogical review..."
-                  className="w-full rounded-xl bg-slate-950 font-mono text-xs text-emerald-300 border border-slate-700 p-3 focus:border-violet-500 focus:outline-none"
-                />
+              <div className="space-y-1.5">
+                <div className="rounded-xl overflow-hidden border border-slate-700">
+                  <MonacoCodeEditor
+                    language={codeLanguage}
+                    path={`explainer.${codeLanguage === 'javascript' ? 'js' : codeLanguage}`}
+                    value={codeSnippet}
+                    onChange={setCodeSnippet}
+                    ariaLabel="Code Snippet Editor"
+                    placeholder="Paste or write code snippet here for pedagogical review..."
+                    height={190}
+                    minHeight={190}
+                    fontSize={12}
+                    onRunShortcut={handleExplainCode}
+                  />
+                </div>
                 <span className="text-[11px] text-slate-400">
                   Zero server execution: Analyzed statically as text for syntax, security, and best practices.
                 </span>
