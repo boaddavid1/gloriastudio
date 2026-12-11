@@ -446,6 +446,9 @@ export const PublicCourseExplorer: React.FC = () => {
           border-radius: 999px;
           flex-wrap: wrap;
         }
+        .ael-tabs::-webkit-scrollbar {
+          display: none;
+        }
         .ael-tabs button {
           border: 0;
           background: none;
@@ -455,21 +458,41 @@ export const PublicCourseExplorer: React.FC = () => {
           font-size: 13px;
           font-weight: 500;
           color: var(--ink);
-          transition: background 0.15s, color 0.15s;
+          transition: background 0.15s, color 0.15s, border-color 0.15s;
         }
         .ael-tabs button[aria-pressed="true"] {
           background: var(--ink);
           color: #fff;
         }
+        .ael-sort-wrap {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .ael-sort-label {
+          display: none;
+          font-size: 11px;
+          font-weight: 600;
+          color: #64748b;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+          white-space: nowrap;
+        }
         .ael-select {
           background: var(--card);
-          border: 0;
+          border: 1px solid transparent;
           border-radius: 999px;
-          padding: 10px 14px;
+          padding: 10px 34px 10px 14px;
           cursor: pointer;
           font-size: 13px;
+          font-weight: 500;
           color: var(--ink);
           outline: none;
+          appearance: none;
+          -webkit-appearance: none;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+          background-repeat: no-repeat;
+          background-position: right 12px center;
         }
         .ael-cnt {
           color: var(--mute);
@@ -859,6 +882,63 @@ export const PublicCourseExplorer: React.FC = () => {
           .ael-cta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 36px; }
           .ael-cta > div { padding: 18px 14px; min-height: 170px; border-radius: 18px; }
           .ael-c1 h2 { font-size: clamp(18px, 4.8vw, 26px); }
+          .ael-tools {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+            margin: 16px 0 12px;
+            padding: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+          }
+          .ael-tabs {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            gap: 6px;
+            padding: 0;
+            background: transparent;
+            border-radius: 0;
+            width: 100%;
+          }
+          .ael-tabs button {
+            flex: 0 0 auto;
+            white-space: nowrap;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            padding: 8px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+          }
+          .ael-tabs button[aria-pressed="true"] {
+            background: var(--ink);
+            color: #fff;
+            border-color: var(--ink);
+            box-shadow: 0 4px 10px rgba(13, 13, 13, 0.14);
+          }
+          .ael-sort-wrap {
+            justify-content: space-between;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 10px;
+            width: 100%;
+          }
+          .ael-sort-label {
+            display: inline-block;
+          }
+          .ael-select {
+            flex: 1;
+            max-width: 210px;
+            min-height: 38px;
+            padding: 8px 32px 8px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1;
+          }
         }
         @media(max-width:440px){
           .ael-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -867,9 +947,6 @@ export const PublicCourseExplorer: React.FC = () => {
           .ael-hero h1 { font-size: clamp(26px, 7vw, 36px); }
           .ael-sbox { flex-direction: column; border-radius: 20px; padding: 6px; }
           .ael-sbox button { width: 100%; padding: 10px 0; border-radius: 14px; min-height: 44px; }
-          .ael-tools { flex-direction: column; align-items: stretch; }
-          .ael-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; width: 100%; }
-          .ael-select { width: 100%; min-height: 44px; }
           .ael-hub-top { flex-direction: column; align-items: flex-start; }
         }
       `}</style>
@@ -1087,18 +1164,21 @@ export const PublicCourseExplorer: React.FC = () => {
               )}
             </div>
 
-            <select
-              id="so"
-              className="ael-select"
-              aria-label="Sort"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-            >
-              <option value="pop">Most popular</option>
-              <option value="new">Newest</option>
-              <option value="short">Shortest</option>
-              <option value="rate">Top rated</option>
-            </select>
+            <div className="ael-sort-wrap">
+              <span className="ael-sort-label ael-mono">Sort by</span>
+              <select
+                id="so"
+                className="ael-select"
+                aria-label="Sort"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+              >
+                <option value="pop">Most popular</option>
+                <option value="new">Newest</option>
+                <option value="short">Shortest</option>
+                <option value="rate">Top rated</option>
+              </select>
+            </div>
           </div>
 
           <div className="ael-cnt ael-mono" id="rc" role="status">

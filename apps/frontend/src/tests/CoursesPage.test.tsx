@@ -68,12 +68,15 @@ describe('Courses Page (Public & Authenticated)', () => {
       expect(screen.getByText(/Administrators can log in to create and publish new courses/i)).toBeInTheDocument();
     });
 
-    it('keeps courses, highlights, and CTA cards in a multi-column grid on mobile viewports', () => {
+    it('keeps courses, highlights, and CTA cards in a multi-column grid and styles mobile filters', () => {
       const { container } = renderPublicPage();
       const styleText = container.querySelector('style')?.textContent || '';
       expect(styleText).toContain('.ael-grid { grid-template-columns: repeat(2, minmax(0, 1fr))');
       expect(styleText).toContain('.ael-strip { grid-template-columns: repeat(2, minmax(0, 1fr))');
       expect(styleText).toContain('.ael-cta { grid-template-columns: repeat(2, minmax(0, 1fr))');
+      expect(styleText).toContain('flex-wrap: nowrap;');
+      expect(styleText).toContain('.ael-sort-wrap');
+      expect(screen.getByText('Sort by')).toBeInTheDocument();
       expect(styleText).not.toMatch(/@media\(max-width:600px\)\{[^}]*\.ael-grid\s*\{\s*grid-template-columns:\s*1fr/);
     });
   });
