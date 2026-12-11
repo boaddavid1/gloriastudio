@@ -18,7 +18,11 @@ import {
 } from 'lucide-react';
 import { CourseService } from '../../services/courseService';
 import { apiClient } from '../../services/apiClient';
-import { CourseModuleDetail } from '@elearning/shared';
+import {
+  CourseModuleDetail,
+  QuizDifficultyLevel,
+  parseQuizQuestionMetadata,
+} from '@elearning/shared';
 
 export interface CourseCurriculumSummary {
   id: string;
@@ -826,6 +830,19 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
                           >
                             <Eye className="w-4 h-4" />
                           </button>
+                          <button
+                            type="button"
+                            disabled={isGeneratingThis}
+                            onClick={() => handleGenerateAiQuiz(mod)}
+                            className="p-1.5 text-slate-500 hover:text-blue-700 rounded-lg hover:bg-blue-50 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            title={
+                              mod.isFinalModule
+                                ? 'Regenerate 20-Q Final Exam across all modules & difficulty levels'
+                                : 'Regenerate Module Quiz'
+                            }
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${isGeneratingThis ? 'animate-spin text-blue-600' : ''}`} />
+                          </button>
                         </div>
                       ) : (
                         <button
@@ -1065,17 +1082,38 @@ export const CourseCurriculumWorkspace: React.FC<CourseCurriculumWorkspaceProps>
               </div>
             ) : previewQuiz.questions && previewQuiz.questions.length > 0 ? (
               previewQuiz.questions.map((q: any, i: number) => {
-                const cleanQuestionText = String(q.questionText || q.question_text || '')
-                  .replace(/^\[Final Exam Q\d+\]\s*(?:Regarding\s+.+?\s+principles:\s*)?/i, '')
-                  .replace(/^\[Module Question \d+\]\s*/i, '');
+                const parsedMeta = parseQuizQuestionMetadata(String(q.questionText || q.question_text || ''));
+                const cleanQuestionText = parsedMeta.questionText;
+                const resolvedLevel = (q.difficultyLevel || parsedMeta.difficultyLevel) as
+                  | QuizDifficultyLevel
+                  | undefined;
+                const resolvedModule = q.moduleTitle || parsedMeta.moduleTitle;
                 const optionsList = Array.isArray(q.options) ? q.options : [];
+                const levelBadgeStyle =
+                  resolvedLevel === 'Beginner'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : resolvedLevel === 'Intermediate'
+                    ? 'bg-sky-50 text-sky-700 border-sky-200'
+                    : resolvedLevel === 'Advanced'
+                    ? 'bg-violet-50 text-violet-700 border-violet-200'
+                    : '';
 
                 return (
                 <div key={q.id || i} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
-                  <div className="flex items-start gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-xs font-mono font-bold text-slate-500">Q{i + 1}.</span>
-                    <p className="text-xs font-semibold text-slate-900 flex-1">{cleanQuestionText}</p>
+                    {resolvedLevel && (
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${levelBadgeStyle}`}>
+                        {resolvedLevel}
+                      </span>
+                    )}
+                    {resolvedModule && (
+                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
+                        {resolvedModule}
+                      </span>
+                    )}
                   </div>
+                  <p className="text-xs font-semibold text-slate-900">{cleanQuestionText}</p>
 
                   {optionsList.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">

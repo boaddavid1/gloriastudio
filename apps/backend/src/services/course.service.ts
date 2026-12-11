@@ -6,6 +6,7 @@ import {
   CreateModuleRequest,
   UpdateModuleRequest,
   UserRole,
+  parseQuizQuestionMetadata,
 } from '@elearning/shared';
 import { executePrepared, pool } from '../db/pool';
 import { AppError } from '../errors/app-error';
@@ -337,15 +338,16 @@ export class CourseService {
           for (const q of questionRows) {
             const quizKey = Number(q.quiz_id);
             const qKey = Number(q.id);
+            const parsed = parseQuizQuestionMetadata(String(q.question_text || ''));
             const list = questionsByQuiz.get(quizKey) || [];
             list.push({
               id: qKey,
               quizId: quizKey,
-              questionText: String(q.question_text || '')
-                .replace(/^\[Final Exam Q\d+\]\s*(?:Regarding\s+.+?\s+principles:\s*)?/i, '')
-                .replace(/^\[Module Question \d+\]\s*/i, ''),
+              questionText: parsed.questionText,
               questionType: q.question_type,
               displayOrder: Number(q.display_order),
+              difficultyLevel: parsed.difficultyLevel,
+              moduleTitle: parsed.moduleTitle,
               explanation: q.explanation,
               options: optionsByQuestion.get(qKey) || [],
             });

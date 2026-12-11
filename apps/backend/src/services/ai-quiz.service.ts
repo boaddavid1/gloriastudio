@@ -2,7 +2,16 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { executePrepared, pool } from '../db/pool';
 import { AppError } from '../errors/app-error';
 import { AiProviderFactory } from '../ai/provider.factory';
-import { QuizDetail, QuizQuestion, QuizOption, UserRole } from '@elearning/shared';
+import {
+  QuizDetail,
+  QuizDifficultyLevel,
+  QuizQuestion,
+  QuizOption,
+  UserRole,
+  normalizeQuizDifficultyLevel,
+  formatQuizQuestionWithMetadata,
+  parseQuizQuestionMetadata,
+} from '@elearning/shared';
 
 interface GeneratedOption {
   optionText: string;
@@ -15,6 +24,8 @@ interface GeneratedQuestion {
   questionType?: 'single_choice' | 'multiple_choice';
   displayOrder: number;
   explanation: string;
+  difficultyLevel?: QuizDifficultyLevel;
+  moduleTitle?: string;
   options: GeneratedOption[];
 }
 
@@ -25,11 +36,118 @@ interface GeneratedQuizPayload {
   questions: GeneratedQuestion[];
 }
 
+export interface CourseModuleRow {
+  id: string;
+  title: string;
+  description: string | null;
+  lab_project: string | null;
+  module_order: number;
+  is_final: number | boolean;
+  document_name: string | null;
+  lesson_content: string | null;
+}
+
+export interface QuestionBlueprint {
+  difficultyLevel: QuizDifficultyLevel;
+  moduleTitle: string;
+  moduleData: CourseModuleRow;
+}
+
+const LEVEL_RANK: Record<QuizDifficultyLevel, number> = {
+  Beginner: 0,
+  Intermediate: 1,
+  Advanced: 2,
+};
+
+export function getLevelDistributionCounts(
+  targetCount: number,
+  courseLevel?: string | null
+): Record<QuizDifficultyLevel, number> {
+  const normalized = normalizeQuizDifficultyLevel(courseLevel);
+  let weights: [number, number, number] = [0.35, 0.35, 0.3];
+
+  if (normalized === 'Beginner') {
+    weights = [0.45, 0.35, 0.2];
+  } else if (normalized === 'Intermediate') {
+    weights = [0.3, 0.4, 0.3];
+  } else if (normalized === 'Advanced') {
+    weights = [0.2, 0.35, 0.45];
+  }
+
+  const beginnerCount = Math.max(1, Math.round(targetCount * weights[0]));
+  const intermediateCount = Math.max(1, Math.round(targetCount * weights[1]));
+  const advancedCount = Math.max(1, targetCount - beginnerCount - intermediateCount);
+
+  const total = beginnerCount + intermediateCount + advancedCount;
+  if (total !== targetCount) {
+    const diff = targetCount - total;
+    return {
+      Beginner: beginnerCount,
+      Intermediate: Math.max(1, intermediateCount + diff),
+      Advanced: advancedCount,
+    };
+  }
+
+  return {
+    Beginner: beginnerCount,
+    Intermediate: intermediateCount,
+    Advanced: advancedCount,
+  };
+}
+
+export function buildQuestionBlueprints(
+  syllabusModules: CourseModuleRow[],
+  targetCount: number,
+  isFinal: boolean,
+  courseLevel?: string | null
+): QuestionBlueprint[] {
+  const counts = getLevelDistributionCounts(targetCount, courseLevel);
+  const levelSequence: QuizDifficultyLevel[] = [
+    ...Array<QuizDifficultyLevel>(counts.Beginner).fill('Beginner'),
+    ...Array<QuizDifficultyLevel>(counts.Intermediate).fill('Intermediate'),
+    ...Array<QuizDifficultyLevel>(counts.Advanced).fill('Advanced'),
+  ].slice(0, targetCount);
+
+  while (levelSequence.length < targetCount) {
+    levelSequence.push('Intermediate');
+  }
+
+  const blueprints: QuestionBlueprint[] = [];
+  for (let i = 0; i < targetCount; i++) {
+    const sourceMod = syllabusModules[i % syllabusModules.length];
+    const moduleLabel = isFinal
+      ? `Module ${sourceMod.module_order || (i % syllabusModules.length) + 1}: ${sourceMod.title}`
+      : sourceMod.title;
+    blueprints.push({
+      difficultyLevel: levelSequence[i],
+      moduleTitle: moduleLabel,
+      moduleData: sourceMod,
+    });
+  }
+
+  return blueprints;
+}
+
+function summarizeModuleTopics(mod: CourseModuleRow): string {
+  const raw = [mod.description, mod.lab_project, mod.lesson_content]
+    .filter(Boolean)
+    .join(' ')
+    .replace(/[#*_`>\[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!raw) {
+    return mod.title || 'Core Concepts';
+  }
+  return raw.slice(0, 140);
+}
+
 export class AiQuizService {
   /**
    * Generates multiple-choice quiz questions using Gemini AI:
-   * - 5 to 10 questions for regular modules
-   * - 20 questions for the final course assessment module
+   * - 5 to 10 questions for regular modules (spanning Beginner -> Intermediate -> Advanced)
+   * - 20 questions for the final course assessment module, sweeping ALL course modules
+   *   and organizing questions across Beginner, Intermediate, and Advanced levels.
    */
   public async generateModuleQuiz(
     courseId: string,
@@ -60,47 +178,97 @@ export class AiQuizService {
       throw AppError.forbidden('You are only authorized to generate assessments for your own courses.');
     }
 
-    // 2. Fetch module details
-    const [moduleRows] = await executePrepared<RowDataPacket[]>(
-      `SELECT id, title, description, lab_project, module_order, is_final, video_url, document_url, document_name 
-       FROM course_modules 
-       WHERE id = ? AND course_id = ? LIMIT 1`,
-      [moduleId, courseId]
+    // 2. Fetch ALL modules for this course so final assessments synthesize the complete curriculum
+    const [allModuleRows] = await executePrepared<RowDataPacket[]>(
+      `SELECT cm.id, cm.title, cm.description, cm.lab_project, cm.module_order, cm.is_final,
+              cm.document_name,
+              (SELECT cl.content FROM course_lessons cl WHERE cl.module_id = cm.id ORDER BY cl.lesson_order ASC LIMIT 1) AS lesson_content
+       FROM course_modules cm
+       WHERE cm.course_id = ?
+       ORDER BY cm.module_order ASC`,
+      [courseId]
     );
-    if (moduleRows.length === 0) {
+
+    const allModules = allModuleRows as unknown as CourseModuleRow[];
+    const mod = allModules.find((m) => m.id === moduleId);
+    if (!mod) {
       throw AppError.notFound(`Module '${moduleId}' not found in course '${courseId}'`);
     }
-    const mod = moduleRows[0];
 
     const isFinal = Boolean(options?.isFinalModule || mod.is_final);
-    // 20 questions for final module; 5 to 10 for normal module (default 8)
     const targetCount = isFinal ? 20 : Math.min(10, Math.max(5, options?.questionCount || 8));
 
-    // 3. Prepare AI Prompt
+    // Cover every instructional module in the final exam (falling back to [mod] if none exist yet)
+    const nonFinalModules = allModules.filter((m) => !Boolean(m.is_final) && m.id !== moduleId);
+    const syllabusModules = isFinal
+      ? nonFinalModules.length > 0
+        ? nonFinalModules
+        : [mod]
+      : [mod];
+
+    const blueprints = buildQuestionBlueprints(syllabusModules, targetCount, isFinal, course.level);
+    const levelCounts = getLevelDistributionCounts(targetCount, course.level);
+
+    // 3. Prepare AI Prompt covering all relevant modules and explicit difficulty tiers
+    const syllabusDigest = syllabusModules
+      .map((m) => {
+        const parts = [`- Module ${m.module_order}: "${m.title}"`];
+        if (m.description) parts.push(`  Overview: ${m.description}`);
+        if (m.lab_project) parts.push(`  Practical Lab: ${m.lab_project}`);
+        if (m.document_name) parts.push(`  Reading Material: ${m.document_name}`);
+        if (m.lesson_content) {
+          const snippet = String(m.lesson_content).replace(/\s+/g, ' ').trim().slice(0, 260);
+          if (snippet) parts.push(`  Notes Excerpt: ${snippet}`);
+        }
+        return parts.join('\n');
+      })
+      .join('\n\n');
+
+    const slotMatrix = blueprints
+      .map((bp, idx) => `Q${idx + 1}: Level="${bp.difficultyLevel}", Module="${bp.moduleTitle}"`)
+      .join('\n');
+
     const systemPrompt = `You are an elite academic curriculum designer and pedagogical assessment expert for the Vanguard Studio E-Learning platform.
 Your task is to generate rigorous, technically authentic multiple-choice quiz questions to evaluate student comprehension.
 Every question must have exactly 4 choices with exactly 1 correct answer.
+Every question MUST declare its difficultyLevel ("Beginner", "Intermediate", or "Advanced") and moduleTitle.
 Provide a clear, educational explanation for each question explaining why the correct answer is right.`;
 
     const userPrompt = `Generate a ${targetCount}-question multiple choice assessment for:
 Course: ${course.title} (${course.code})
-Category: ${course.category} | Level: ${course.level}
-Module Order: ${mod.module_order}
+Category: ${course.category} | Course Level: ${course.level}
+${
+  isFinal
+    ? `ASSESSMENT TYPE: COMPREHENSIVE FINAL COURSE EXAMINATION (20 Questions)
+You MUST go through ALL ${syllabusModules.length} curriculum module(s) listed below and assign questions across progressive difficulty levels:
+- Beginner (${levelCounts.Beginner} Qs): Foundational concepts, definitions, and core principles
+- Intermediate (${levelCounts.Intermediate} Qs): Applied workflows, debugging, and scenario implementation
+- Advanced (${levelCounts.Advanced} Qs): System architecture, trade-offs, security hardening, and cross-module synthesis
+
+CURRICULUM MODULES TO ASSESS:
+${syllabusDigest}`
+    : `Module Order: ${mod.module_order}
 Module Title: ${mod.title}
 Module Overview: ${mod.description}
-${mod.labProject ? `Practical Lab Project: ${mod.labProject}` : ''}
-${mod.documentName ? `Module Reading Material: ${mod.documentName}` : ''}
-${isFinal ? 'NOTE: This is the FINAL CAPSTONE ASSESSMENT for the entire course. Synthesize concepts across all curriculum modules and require 20 comprehensive questions.' : `Generate ${targetCount} focused questions testing this specific module's core concepts.`}
+${mod.lab_project ? `Practical Lab Project: ${mod.lab_project}` : ''}
+${mod.document_name ? `Module Reading Material: ${mod.document_name}` : ''}
+Organize the ${targetCount} questions progressively across Beginner (${levelCounts.Beginner}), Intermediate (${levelCounts.Intermediate}), and Advanced (${levelCounts.Advanced}) levels.`
+}
+
+REQUIRED QUESTION SLOT BLUEPRINT (follow this exact order, level, and module mapping):
+${slotMatrix}
 
 Return strictly a valid JSON object matching this schema:
 {
   "title": "${isFinal ? 'Comprehensive Final Course Examination' : `${mod.title} - Module Quiz`}",
-  "instructions": "Achieve at least 80% to demonstrate proficiency. Complete all questions carefully.",
+  "instructions": "Achieve at least 80% to demonstrate proficiency across Beginner, Intermediate, and Advanced modules.",
   "passingScore": 80,
   "questions": [
     {
       "questionText": "Question description...",
       "questionType": "single_choice",
+      "difficultyLevel": "Beginner",
+      "moduleTitle": "${blueprints[0]?.moduleTitle || mod.title}",
       "displayOrder": 1,
       "explanation": "Why this answer is correct...",
       "options": [
@@ -121,11 +289,10 @@ Return strictly a valid JSON object matching this schema:
         systemPrompt,
         responseFormat: 'json',
         temperature: 0.6,
-        maxTokens: isFinal ? 4500 : 2500,
+        maxTokens: isFinal ? 5200 : 2600,
         timeoutMs: 25000,
       });
 
-      // Parse JSON response
       let cleanText = result.text.trim();
       if (cleanText.startsWith('```json')) {
         cleanText = cleanText.replace(/^```json\s*/, '').replace(/\s*```$/, '');
@@ -138,8 +305,9 @@ Return strictly a valid JSON object matching this schema:
         throw new Error('AI returned empty questions array');
       }
 
-      // Normalize AI response shape so options are always valid non-empty strings
-      parsedPayload.questions = parsedPayload.questions.map((q: any, idx: number) => {
+      // Normalize AI response shape, enforce valid options, difficulty levels, and module coverage
+      const normalizedQuestions: GeneratedQuestion[] = parsedPayload.questions.map((q: any, idx: number) => {
+        const bp = blueprints[idx % blueprints.length];
         const rawOptions = Array.isArray(q.options)
           ? q.options
           : Array.isArray(q.choices)
@@ -168,21 +336,47 @@ Return strictly a valid JSON object matching this schema:
           throw new Error(`AI returned insufficient options for question ${idx + 1}`);
         }
 
+        const parsedMeta = parseQuizQuestionMetadata(
+          String(q.questionText || q.question_text || q.question || '').trim()
+        );
+        const resolvedLevel =
+          normalizeQuizDifficultyLevel(q.difficultyLevel || q.difficulty || q.level) ||
+          parsedMeta.difficultyLevel ||
+          bp.difficultyLevel;
+        const resolvedModuleTitle =
+          String(q.moduleTitle || q.moduleName || q.module || '').trim() ||
+          parsedMeta.moduleTitle ||
+          bp.moduleTitle;
+
         return {
-          questionText: String(q.questionText || q.question_text || q.question || '').trim(),
+          questionText: parsedMeta.questionText,
           questionType: q.questionType || 'single_choice',
-          displayOrder: Number(q.displayOrder || idx + 1),
+          displayOrder: idx + 1,
           explanation: String(q.explanation || '').trim(),
+          difficultyLevel: resolvedLevel,
+          moduleTitle: resolvedModuleTitle,
           options: normalizedOptions,
         };
       });
 
-      if (parsedPayload.questions.some((q) => !q.questionText)) {
+      if (normalizedQuestions.some((q) => !q.questionText)) {
         throw new Error('AI returned empty question text');
       }
+
+      // Sort cleanly by progressive level (Beginner -> Intermediate -> Advanced)
+      normalizedQuestions.sort(
+        (a, b) =>
+          LEVEL_RANK[a.difficultyLevel || 'Intermediate'] -
+          LEVEL_RANK[b.difficultyLevel || 'Intermediate']
+      );
+      normalizedQuestions.forEach((q, idx) => {
+        q.displayOrder = idx + 1;
+      });
+
+      parsedPayload.questions = normalizedQuestions;
     } catch (err) {
-      console.warn('Gemini AI generation encountered an issue, deploying authoritative pedagogical generator fallback:', err);
-      parsedPayload = this.generateFallbackQuestions(course, mod, targetCount, isFinal);
+      console.warn('Gemini AI generation encountered an issue, deploying authoritative multi-module generator fallback:', err);
+      parsedPayload = this.generateFallbackQuestions(course, mod, blueprints, isFinal);
     }
 
     // 4. Persist quiz and questions to database
@@ -190,7 +384,7 @@ Return strictly a valid JSON object matching this schema:
   }
 
   /**
-   * Persists generated questions and options into relational database.
+   * Persists generated questions (with level and module metadata) and options into relational database.
    */
   private async saveGeneratedQuiz(
     courseId: string,
@@ -199,7 +393,9 @@ Return strictly a valid JSON object matching this schema:
     payload: GeneratedQuizPayload
   ): Promise<QuizDetail> {
     const quizTitle = payload.title || `${moduleData.title} Quiz`;
-    const instructions = payload.instructions || 'Achieve at least 80% to demonstrate proficiency.';
+    const instructions =
+      payload.instructions ||
+      'Achieve at least 80% across Beginner, Intermediate, and Advanced assessment items to earn credit.';
     const passingScore = payload.passingScore ?? 80;
 
     // Check if a default lesson exists for this module; if not, create one
@@ -235,7 +431,6 @@ Return strictly a valid JSON object matching this schema:
         `UPDATE quizzes SET title = ?, instructions = ?, passing_score = ?, module_id = ?, course_id = ? WHERE id = ?`,
         [quizTitle, instructions, passingScore, moduleId, courseId, quizId]
       );
-      // Remove old questions/options to refresh with new AI questions
       await executePrepared(`DELETE FROM quiz_questions WHERE quiz_id = ?`, [quizId]);
     } else {
       const [insertRes] = await executePrepared<ResultSetHeader>(
@@ -246,14 +441,13 @@ Return strictly a valid JSON object matching this schema:
       quizId = insertRes.insertId;
     }
 
-    // Batch insert questions and options (4 queries total instead of 100+ sequential round-trips)
     const savedQuestions: QuizQuestion[] = [];
 
     if (payload.questions.length > 0) {
       const qPlaceholders = payload.questions.map(() => '(?, ?, ?, ?, ?)').join(', ');
       const qParams = payload.questions.flatMap((q, qIdx) => [
         quizId,
-        q.questionText,
+        formatQuizQuestionWithMetadata(q.questionText, q.difficultyLevel, q.moduleTitle),
         q.questionType || 'single_choice',
         qIdx + 1,
         q.explanation || '',
@@ -338,19 +532,21 @@ Return strictly a valid JSON object matching this schema:
         const questionId = questionIdByOrder.get(qOrder);
         if (!questionId) continue;
 
+        const { questionText: cleanText } = parseQuizQuestionMetadata(q.questionText);
         savedQuestions.push({
           id: questionId,
           quizId,
-          questionText: q.questionText,
+          questionText: cleanText,
           questionType: (q.questionType as any) || 'single_choice',
           displayOrder: qOrder,
           explanation: q.explanation,
+          difficultyLevel: q.difficultyLevel,
+          moduleTitle: q.moduleTitle,
           options: optionsByQuestion.get(questionId) || [],
         });
       }
     }
 
-    // Link module to quiz only after questions and options are persisted
     await executePrepared(`UPDATE course_modules SET quiz_id = ? WHERE id = ?`, [quizId, moduleId]);
 
     return {
@@ -365,89 +561,121 @@ Return strictly a valid JSON object matching this schema:
   }
 
   /**
-   * Deterministic high-quality pedagogical question generator for offline/resilience.
+   * Deterministic multi-module & multi-level question generator for offline/resilience.
+   * Covers every module in blueprints across Beginner, Intermediate, and Advanced tiers.
    */
-  private generateFallbackQuestions(
+  public generateFallbackQuestions(
     course: any,
-    mod: any,
-    count: number,
+    _targetMod: CourseModuleRow,
+    blueprints: QuestionBlueprint[],
     isFinal: boolean
   ): GeneratedQuizPayload {
-    const questions: GeneratedQuestion[] = [];
-    const modTitle = mod.title || 'Core Engineering Principles';
+    const levelTemplates: Record<
+      QuizDifficultyLevel,
+      Array<{
+        stem: (modTitle: string, summary: string) => string;
+        correct: (modTitle: string) => string;
+        distractors: (modTitle: string) => [string, string, string];
+        explanation: (modTitle: string, summary: string) => string;
+      }>
+    > = {
+      Beginner: [
+        {
+          stem: (modTitle, summary) =>
+            `In "${modTitle}", what foundational objective guides work around ${summary}?`,
+          correct: (modTitle) =>
+            `Establishing clear structural fundamentals and clean component boundaries for ${modTitle}`,
+          distractors: () => [
+            'Skipping input validation and mixing all application layers into one file',
+            'Hardcoding production credentials directly in client-side views',
+            'Bypassing baseline setup checks to deploy unverified drafts',
+          ],
+          explanation: (modTitle, summary) =>
+            `At the Beginner level, "${modTitle}" establishes foundational structure (${summary}) before introducing scaling or optimization complexity.`,
+        },
+        {
+          stem: (modTitle) =>
+            `Which core practice is essential when first implementing concepts from "${modTitle}"?`,
+          correct: () =>
+            'Decomposing requirements into small, verifiable units with clear naming and documentation',
+          distractors: () => [
+            'Relying on implicit global state across unrelated subsystems',
+            'Ignoring edge-case inputs during initial implementation',
+            'Disabling automated checks until final release day',
+          ],
+          explanation: (modTitle) =>
+            `Clear modular decomposition and documented contracts form the entry-level baseline of "${modTitle}".`,
+        },
+      ],
+      Intermediate: [
+        {
+          stem: (modTitle, summary) =>
+            `When applying "${modTitle}" in a live scenario (${summary}), how should recurring workflow errors be diagnosed and handled?`,
+          correct: (modTitle) =>
+            `Validate state boundaries with structured error handling and targeted tests scoped to ${modTitle}`,
+          distractors: () => [
+            'Suppress exceptions silently so users never see warning telemetry',
+            'Restart the application container manually on every unexpected payload',
+            'Bypass schema checks whenever incoming payload formats change',
+          ],
+          explanation: (modTitle) =>
+            `Intermediate practice in "${modTitle}" requires isolating failing boundaries, handling errors explicitly, and verifying fixes with reproducible tests.`,
+        },
+        {
+          stem: (modTitle) =>
+            `How do you maintain reliable data flow and maintainability when integrating "${modTitle}" with adjacent modules?`,
+          correct: () =>
+            'Enforce typed interface contracts, clean state transitions, and bounded retries at integration points',
+          distractors: () => [
+            'Duplicate stateful logic independently inside every consumer view',
+            'Poll shared storage continuously in an unbounded synchronous loop',
+            'Hardcode environment-specific URLs inside reusable library modules',
+          ],
+          explanation: (modTitle) =>
+            `Typed contracts and explicit state boundaries keep "${modTitle}" dependable as multiple modules collaborate.`,
+        },
+      ],
+      Advanced: [
+        {
+          stem: (modTitle, summary) =>
+            `At production scale, what architectural trade-off best strengthens "${modTitle}" (${summary}) under high concurrency and security scrutiny?`,
+          correct: () =>
+            'Combining parameterized boundary enforcement, idempotent state transitions, and observability instrumentation',
+          distractors: () => [
+            'Removing database isolation and cache invalidation to reduce lock contention',
+            'Running unsanitized dynamic expressions for faster prototyping in production',
+            'Coupling critical-path background tasks synchronously inside user HTTP requests',
+          ],
+          explanation: (modTitle) =>
+            `Advanced mastery of "${modTitle}" balances throughput, defensive security boundaries, and observable failure recovery at production scale.`,
+        },
+        {
+          stem: (modTitle) =>
+            `When evaluating end-to-end resilience for "${modTitle}" across the full system lifecycle, which strategy prevents cascading degradation?`,
+          correct: () =>
+            'Applying circuit breakers, backpressure controls, and atomic persistence boundaries',
+          distractors: () => [
+            'Retrying failed downstream calls immediately in tight infinite loops',
+            'Sharing unpooled database connections across unauthenticated endpoints',
+            'Disabling audit logging and rate limiting during peak traffic spikes',
+          ],
+          explanation: (modTitle) =>
+            `Production-grade design in "${modTitle}" pairs bounded backpressure with atomic persistence to isolate faults cleanly.`,
+        },
+      ],
+    };
 
-    const baseTopics = [
-      {
-        concept: `${modTitle} Architectural Patterns`,
-        detail: 'decoupling subsystems and maximizing throughput',
-        correct: 'Separation of concerns using asynchronous message channels and event queues',
-        distractors: [
-          'Tight in-process procedural coupling with shared global states',
-          'Polling database tables synchronously on every user action',
-          'Hardcoding IP routes and bypassing security headers',
-        ],
-        explanation: 'Asynchronous event channels decouple components, preventing bottlenecks and cascading failures under heavy traffic.',
-      },
-      {
-        concept: `${modTitle} Error Handling and Fault Tolerance`,
-        detail: 'mitigating service failures gracefully',
-        correct: 'Implementing exponential backoff, circuit breakers, and structured retries',
-        distractors: [
-          'Suppressing all exceptions silently to prevent process exit',
-          'Immediately terminating the entire cluster on the first error',
-          'Infinite synchronous loops without timeouts',
-        ],
-        explanation: 'Circuit breakers prevent cascading system exhaustion by failing fast when downstream services degrade.',
-      },
-      {
-        concept: `${modTitle} Data Validation and Security`,
-        detail: 'preventing malformed inputs and data corruption',
-        correct: 'Strict schema validation at boundaries combined with parameterized SQL queries',
-        distractors: [
-          'Direct string concatenation of user input into database commands',
-          'Trusting client-side form controls without server-side validation',
-          'Disabling CORS and TLS to minimize latency',
-        ],
-        explanation: 'Defensive boundary validation and parameterized queries eliminate SQL injection and payload corruption.',
-      },
-      {
-        concept: `${modTitle} Performance Optimization`,
-        detail: 'reducing latency and resource footprint',
-        correct: 'Strategic caching with cache invalidation policies and connection pooling',
-        distractors: [
-          'Creating a new database connection on every single HTTP request',
-          'Running expensive unindexed full table scans for each read operation',
-          'Storing multi-gigabyte media buffers directly in relational tables',
-        ],
-        explanation: 'Connection pooling reuses open sockets, drastically reducing TCP handshake overhead and database connection exhaustion.',
-      },
-      {
-        concept: `${modTitle} State Management and Consistency`,
-        detail: 'ensuring accurate state across concurrent requests',
-        correct: 'ACID transaction isolation levels and atomic database commits',
-        distractors: [
-          'Unsynchronized filesystem writes without mutexes or locks',
-          'Eventually updating records without any revision locks or checks',
-          'Relying solely on in-memory JavaScript variables across instances',
-        ],
-        explanation: 'ACID transactions guarantee that concurrent writes remain consistent without dirty reads or partial updates.',
-      },
-    ];
-
-    for (let i = 0; i < count; i++) {
-      const topic = baseTopics[i % baseTopics.length];
-      const qNum = i + 1;
-      const questionText = isFinal
-        ? `In the context of ${topic.concept}, what is the industry-standard approach for ${topic.detail}?`
-        : `In ${modTitle}, what is the primary best practice for ${topic.detail}?`;
+    const questions: GeneratedQuestion[] = blueprints.map((bp, i) => {
+      const modTitle = bp.moduleData.title || 'Core Engineering Principles';
+      const summary = summarizeModuleTopics(bp.moduleData);
+      const templatesForLevel = levelTemplates[bp.difficultyLevel];
+      const tpl = templatesForLevel[i % templatesForLevel.length];
 
       const rawChoices = [
-        { optionText: topic.correct, isCorrect: true },
-        { optionText: topic.distractors[0], isCorrect: false },
-        { optionText: topic.distractors[1], isCorrect: false },
-        { optionText: topic.distractors[2], isCorrect: false },
+        { optionText: tpl.correct(modTitle), isCorrect: true },
+        ...tpl.distractors(modTitle).map((text) => ({ optionText: text, isCorrect: false })),
       ];
-      // Rotate option placement across questions so the correct answer is not always A
+
       const shift = i % rawChoices.length;
       const rotated = rawChoices.map((_, idx) => {
         const chosen = rawChoices[(idx + shift) % rawChoices.length];
@@ -458,18 +686,23 @@ Return strictly a valid JSON object matching this schema:
         };
       });
 
-      questions.push({
-        questionText,
+      return {
+        questionText: tpl.stem(modTitle, summary),
         questionType: 'single_choice',
-        displayOrder: qNum,
-        explanation: topic.explanation,
+        displayOrder: i + 1,
+        explanation: tpl.explanation(modTitle, summary),
+        difficultyLevel: bp.difficultyLevel,
+        moduleTitle: bp.moduleTitle,
         options: rotated,
-      });
-    }
+      };
+    });
 
     return {
-      title: isFinal ? `Comprehensive Final Course Examination (${course.code})` : `${modTitle} - Module Quiz`,
-      instructions: 'You must achieve 80% or higher to earn course credit and qualify for certification.',
+      title: isFinal
+        ? `Comprehensive Final Course Examination (${course.code})`
+        : `${blueprints[0]?.moduleData.title || 'Module'} - Module Quiz`,
+      instructions:
+        'Questions span all course modules and progress across Beginner, Intermediate, and Advanced levels. Achieve 80% or higher to pass.',
       passingScore: 80,
       questions,
     };
@@ -477,4 +710,3 @@ Return strictly a valid JSON object matching this schema:
 }
 
 export const aiQuizService = new AiQuizService();
-

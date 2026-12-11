@@ -1,5 +1,11 @@
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
-import { QuizDetail, QuizAttemptResult, QuizQuestionResult, UserRole } from '@elearning/shared';
+import {
+  QuizDetail,
+  QuizAttemptResult,
+  QuizQuestionResult,
+  UserRole,
+  parseQuizQuestionMetadata,
+} from '@elearning/shared';
 import { executePrepared, pool } from '../db/pool';
 import { AppError } from '../errors/app-error';
 import { syncCourseProgressToEnrollment } from './progress.helper';
@@ -151,18 +157,21 @@ export class QuizService {
       instructions: quiz.instructions,
       passingScore: quiz.passing_score,
       totalQuestions: questions.length,
-      questions: questions.map((q) => ({
-        id: Number(q.id),
-        quizId: Number(q.quiz_id),
-        questionText: String(q.question_text || '')
-          .replace(/^\[Final Exam Q\d+\]\s*(?:Regarding\s+.+?\s+principles:\s*)?/i, '')
-          .replace(/^\[Module Question \d+\]\s*/i, ''),
-        questionType: q.question_type,
-        displayOrder: Number(q.display_order),
-        options: optionsByQuestion.get(Number(q.id)) || [],
-        // Explanation only exposed if student already attempted
-        explanation: latestAttempt ? q.explanation || undefined : undefined,
-      })),
+      questions: questions.map((q) => {
+        const parsed = parseQuizQuestionMetadata(String(q.question_text || ''));
+        return {
+          id: Number(q.id),
+          quizId: Number(q.quiz_id),
+          questionText: parsed.questionText,
+          questionType: q.question_type,
+          displayOrder: Number(q.display_order),
+          difficultyLevel: parsed.difficultyLevel,
+          moduleTitle: parsed.moduleTitle,
+          options: optionsByQuestion.get(Number(q.id)) || [],
+          // Explanation only exposed if student already attempted
+          explanation: latestAttempt ? q.explanation || undefined : undefined,
+        };
+      }),
       latestAttempt,
     };
   }

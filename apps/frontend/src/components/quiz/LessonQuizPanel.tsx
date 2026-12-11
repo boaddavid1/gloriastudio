@@ -9,8 +9,19 @@ import {
   Send,
   Loader2,
 } from 'lucide-react';
-import { QuizDetail, QuizAttemptResult } from '@elearning/shared';
+import {
+  QuizDetail,
+  QuizAttemptResult,
+  QuizDifficultyLevel,
+  parseQuizQuestionMetadata,
+} from '@elearning/shared';
 import { QuizService } from '../../services/quizService';
+
+const LEVEL_BADGE_CLASSES: Record<QuizDifficultyLevel, string> = {
+  Beginner: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Intermediate: 'bg-sky-50 text-sky-700 border-sky-200',
+  Advanced: 'bg-violet-50 text-violet-700 border-violet-200',
+};
 
 export interface LessonQuizPanelProps {
   quiz: QuizDetail;
@@ -166,6 +177,25 @@ export const LessonQuizPanel: React.FC<LessonQuizPanelProps> = ({
     return map;
   }, [attemptResult, isRetrying]);
 
+  const levelBreakdown = React.useMemo(() => {
+    const counts: Record<QuizDifficultyLevel, number> = {
+      Beginner: 0,
+      Intermediate: 0,
+      Advanced: 0,
+    };
+    for (const q of quiz.questions) {
+      const parsed = parseQuizQuestionMetadata(String(q.questionText || ''));
+      const level = q.difficultyLevel || parsed.difficultyLevel;
+      if (level) {
+        counts[level] += 1;
+      }
+    }
+    return counts;
+  }, [quiz.questions]);
+
+  const hasLevelBreakdown =
+    levelBreakdown.Beginner + levelBreakdown.Intermediate + levelBreakdown.Advanced > 0;
+
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl p-6 md:p-8 shadow-xs text-slate-900">
       {/* Header */}
@@ -176,6 +206,20 @@ export const LessonQuizPanel: React.FC<LessonQuizPanelProps> = ({
             <h2 className="text-xl font-bold text-slate-900 tracking-tight">{quiz.title}</h2>
           </div>
           <p className="text-xs md:text-sm text-slate-600">{quiz.instructions}</p>
+          {hasLevelBreakdown && (
+            <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+              {(['Beginner', 'Intermediate', 'Advanced'] as QuizDifficultyLevel[]).map((lvl) =>
+                levelBreakdown[lvl] > 0 ? (
+                  <span
+                    key={lvl}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${LEVEL_BADGE_CLASSES[lvl]}`}
+                  >
+                    {lvl}: {levelBreakdown[lvl]}
+                  </span>
+                ) : null
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-3 text-xs font-semibold">
@@ -251,6 +295,9 @@ export const LessonQuizPanel: React.FC<LessonQuizPanelProps> = ({
           const evalResult = activeResultMap.get(question.id);
           const hasEvaluated = !!evalResult;
           const isCorrect = evalResult?.isCorrect;
+          const parsedMeta = parseQuizQuestionMetadata(String(question.questionText || ''));
+          const resolvedLevel = question.difficultyLevel || parsedMeta.difficultyLevel;
+          const resolvedModule = question.moduleTitle || parsedMeta.moduleTitle;
 
           return (
             <div
@@ -263,10 +310,24 @@ export const LessonQuizPanel: React.FC<LessonQuizPanelProps> = ({
                   : 'border-slate-200 bg-slate-50/60'
               }`}
             >
-              <div className="flex items-start justify-between gap-3 mb-3">
-                <span className="mono text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 uppercase">
-                  Question {qIdx + 1}
-                </span>
+              <div className="flex items-start justify-between gap-3 mb-3 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="mono text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 uppercase">
+                    Question {qIdx + 1}
+                  </span>
+                  {resolvedLevel && (
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${LEVEL_BADGE_CLASSES[resolvedLevel]}`}
+                    >
+                      {resolvedLevel}
+                    </span>
+                  )}
+                  {resolvedModule && (
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
+                      {resolvedModule}
+                    </span>
+                  )}
+                </div>
                 {hasEvaluated && (
                   <span
                     className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full ${
@@ -289,9 +350,7 @@ export const LessonQuizPanel: React.FC<LessonQuizPanelProps> = ({
               </div>
 
               <h3 className="text-sm md:text-base font-semibold text-slate-900 mb-4 leading-relaxed">
-                {String(question.questionText || '')
-                  .replace(/^\[Final Exam Q\d+\]\s*(?:Regarding\s+.+?\s+principles:\s*)?/i, '')
-                  .replace(/^\[Module Question \d+\]\s*/i, '')}
+                {parsedMeta.questionText}
               </h3>
 
               {/* Options */}

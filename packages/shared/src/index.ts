@@ -51,12 +51,18 @@ export type {
 } from './types/video';
 
 export type {
+  QuizDifficultyLevel,
   QuizOption,
   QuizQuestion,
   QuizSummary,
   QuizDetail,
   QuizQuestionResult,
   QuizAttemptResult,
+} from './types/quiz';
+export {
+  normalizeQuizDifficultyLevel,
+  parseQuizQuestionMetadata,
+  formatQuizQuestionWithMetadata,
 } from './types/quiz';
 
 export type {
