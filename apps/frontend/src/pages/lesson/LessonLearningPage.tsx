@@ -38,6 +38,7 @@ import {
 import { InteractiveVideoPlayer } from '../../components/video/InteractiveVideoPlayer';
 import { CodePlayground } from '../../components/playground/CodePlayground';
 import { LessonQuizPanel } from '../../components/quiz/LessonQuizPanel';
+import { ExtractedDocumentReader } from '../../components/lesson/ExtractedDocumentReader';
 import { StudentAiTutorDrawer } from '../../components/ai/StudentAiTutorDrawer';
 import { LessonAiToolsModal } from '../../components/ai/LessonAiToolsModal';
 import { StudioBarLoader, StudioSkeleton } from '../../components/ui/StudioLoaders';
@@ -946,33 +947,13 @@ export const LessonLearningPage: React.FC = () => {
                       </div>
 
                       {extractedDocumentText ? (
-                        <div className="p-5 rounded-2xl bg-white border border-slate-200/90 space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                            <div className="flex items-center gap-2">
-                              <BookOpen className="w-4 h-4 text-indigo-600" />
-                              <span className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                                Document Content ({lesson.documentName || 'Reading Material'})
-                              </span>
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">
-                                {extractedDocumentText.split(/\s+/).filter(Boolean).length} words
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard.writeText(extractedDocumentText);
-                                showToast('Extracted document content copied to clipboard');
-                              }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer transition-colors"
-                            >
-                              <Copy className="w-3 h-3" />
-                              <span>Copy Document Text</span>
-                            </button>
-                          </div>
-                          <div className="space-y-3">
-                            {renderStructuredNotes(extractedDocumentText)}
-                          </div>
-                        </div>
+                        <ExtractedDocumentReader
+                          key={`video-doc-${effectiveLessonId}`}
+                          content={extractedDocumentText}
+                          documentName={lesson.documentName || undefined}
+                          title={`Document Content (${lesson.documentName || 'Reading Material'})`}
+                          onCopy={() => showToast('Extracted document content copied to clipboard')}
+                        />
                       ) : !lesson?.content ? (
                         <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-800">
                           No selectable text was found inside {lesson.documentName || 'this document'}. Use <strong>Open Material</strong> above to view or download the original file.
@@ -1089,22 +1070,13 @@ export const LessonLearningPage: React.FC = () => {
                     </div>
 
                     {extractedDocumentText ? (
-                      <div className="p-5 md:p-6 rounded-2xl bg-slate-50/70 border border-slate-200/90 space-y-4">
-                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
-                          <div className="flex items-center gap-2">
-                            <BookOpen className="w-4 h-4 text-indigo-600" />
-                            <span className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                              Extracted Document Reader
-                            </span>
-                          </div>
-                          <span className="text-[11px] font-mono text-slate-500">
-                            {extractedDocumentText.split(/\s+/).filter(Boolean).length.toLocaleString()} words
-                          </span>
-                        </div>
-                        <div className="space-y-4">
-                          {renderStructuredNotes(extractedDocumentText)}
-                        </div>
-                      </div>
+                      <ExtractedDocumentReader
+                        key={`notes-doc-${effectiveLessonId}`}
+                        content={extractedDocumentText}
+                        documentName={lesson.documentName || undefined}
+                        title="Extracted Document Reader"
+                        onCopy={() => showToast('Extracted document content copied to clipboard')}
+                      />
                     ) : !lesson?.content ? (
                       <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-800">
                         No selectable text was found inside {lesson.documentName || 'this document'} (it may be blank or image-only). Use <strong>Open / Download File</strong> above to inspect the original file.

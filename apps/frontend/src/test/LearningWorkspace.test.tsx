@@ -805,5 +805,108 @@ describe('Phase 4: Frontend Interactive Components & Security', () => {
         expect(screen.getByText(/Use header, main, and footer landmarks/i)).toBeInTheDocument();
       });
     });
+
+    it('paginates long extracted documents in Extracted Document Reader with a Continue button instead of displaying all at once', async () => {
+      const longSection1 =
+        '## Chapter One: Distributed Foundations\n\n' +
+        Array.from({ length: 18 }, (_, i) => `Distributed node sentence ${i + 1} explains deterministic replication across cloud regions.`).join(' ');
+      const longSection2 =
+        '## Chapter Two: Consensus & Durability\n\n' +
+        Array.from({ length: 18 }, (_, i) => `Consensus protocol sentence ${i + 1} covers quorum commits and leader election.`).join(' ');
+      const longSection3 =
+        '## Chapter Three: Observability Pipelines\n\n' +
+        Array.from({ length: 18 }, (_, i) => `Telemetry metric sentence ${i + 1} tracks tail latency percentiles cleanly.`).join(' ');
+
+      vi.spyOn(LessonService, 'getLesson').mockResolvedValue({
+        id: 'mod3-doc-1',
+        moduleId: 'mod-3',
+        courseId: 'sys-301',
+        courseTitle: 'Distributed Systems',
+        moduleTitle: 'Module 3: Consensus',
+        lessonOrder: 1,
+        title: 'Consensus & Replication Guide',
+        durationMinutes: 30,
+        type: 'reading',
+        documentUrl: '/uploads/consensus-handbook.docx',
+        documentName: 'consensus-handbook.docx',
+        documentContent: `${longSection1}\n\n${longSection2}\n\n${longSection3}`,
+        description: 'Comprehensive module reading pack.',
+        isPublished: true,
+        isCompleted: false,
+        subtitles: [],
+        markers: [],
+      });
+      vi.spyOn(CourseService, 'getCourse').mockResolvedValue({
+        id: 'sys-301',
+        code: 'SYS301',
+        slug: 'sys-301',
+        title: 'Distributed Systems',
+        tagline: 'Consensus & Reliability',
+        category: 'Software Engineering',
+        level: 'Advanced',
+        durationHours: 16,
+        weeklyCommitmentHours: 4,
+        totalModules: 3,
+        rating: 5,
+        reviewCount: 0,
+        enrolledCount: 1,
+        instructor: {
+          name: 'Prof. Mensah',
+          title: 'Lecturer',
+          organization: 'Vanguard Studio',
+          verified: true,
+        },
+        overview: 'Overview',
+        learningOutcomes: [],
+        prerequisites: [],
+        modules: [],
+      });
+      vi.spyOn(ProgressService, 'getCourseProgress').mockResolvedValue({
+        courseId: 'sys-301',
+        totalLessons: 3,
+        completedLessonsCount: 0,
+        progressPercentage: 0,
+        completedLessonIds: [],
+      });
+      vi.spyOn(QuizService, 'getQuiz').mockRejectedValue(new Error('Not found'));
+
+      render(
+        <MemoryRouter initialEntries={['/courses/sys-301/learn/mod3-doc-1']}>
+          <AuthContext.Provider value={mockAuth}>
+            <Routes>
+              <Route path="/courses/:courseId/learn/:lessonId" element={<LessonLearningPage />} />
+            </Routes>
+          </AuthContext.Provider>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('Extracted Document Reader')).toBeInTheDocument();
+        expect(screen.getAllByText('Chapter One: Distributed Foundations').length).toBeGreaterThan(0);
+        expect(screen.getByText(/Distributed node sentence 1 /i)).toBeInTheDocument();
+      });
+
+      // Must NOT display subsequent chapters all at once
+      expect(screen.queryByText(/Consensus protocol sentence 1 /i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Telemetry metric sentence 1 /i)).not.toBeInTheDocument();
+
+      // Click Continue to move to Section 2
+      const continueBtn = screen.getByTestId('reader-continue-button');
+      expect(continueBtn).toHaveTextContent('Continue');
+      fireEvent.click(continueBtn);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Consensus protocol sentence 1 /i)).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/Distributed node sentence 1 /i)).not.toBeInTheDocument();
+
+      // Click Continue to move to final section
+      fireEvent.click(screen.getByTestId('reader-continue-button'));
+
+      await waitFor(() => {
+        expect(screen.getByText(/Telemetry metric sentence 1 /i)).toBeInTheDocument();
+        expect(screen.getByText('Document Complete')).toBeInTheDocument();
+      });
+    });
   });
 });
