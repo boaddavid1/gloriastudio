@@ -1,9 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import { createApp } from '../src/app';
 import { authService } from '../src/services/auth.service';
+import { googleOAuthService } from '../src/services/google-oauth.service';
 import { enrollmentService } from '../src/services/enrollment.service';
+import { env } from '../src/config/env';
 import { UserRole } from '@elearning/shared';
 import { AppError } from '../src/errors/app-error';
 
@@ -390,6 +392,164 @@ describe('Auth & RBAC Endpoints (/api/v1/auth & /api/v1/users)', () => {
       }
 
       expect(lastStatus).toBe(429);
+    });
+  });
+
+  describe('Google OAuth Endpoints (/api/v1/auth/providers, /google, /google/callback)', () => {
+    const originalClientId = env.GOOGLE_CLIENT_ID;
+    const originalClientSecret = env.GOOGLE_CLIENT_SECRET;
+
+    afterEach(() => {
+      env.GOOGLE_CLIENT_ID = originalClientId;
+      env.GOOGLE_CLIENT_SECRET = originalClientSecret;
+    });
+
+    it('GET /api/v1/auth/providers reports disabled when Google credentials are absent', async () => {
+      env.GOOGLE_CLIENT_ID = '';
+      env.GOOGLE_CLIENT_SECRET = '';
+
+      const res = await request(app).get('/api/v1/auth/providers');
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.googleEnabled).toBe(false);
+      expect(res.body.data.googleRedirectEnabled).toBe(false);
+      expect(res.body.data.googleClientId).toBeUndefined();
+    });
+
+    it('GET /api/v1/auth/providers reports enabled when Google credentials are configured', async () => {
+      env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+      env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
+
+      const res = await request(app).get('/api/v1/auth/providers');
+      expect(res.status).toBe(200);
+      expect(res.body.data.googleEnabled).toBe(true);
+      expect(res.body.data.googleRedirectEnabled).toBe(true);
+      expect(res.body.data.googleClientId).toBe('test-client-id.apps.googleusercontent.com');
+    });
+
+    it('GET /api/v1/auth/google redirects back to /login with auth_error when unconfigured', async () => {
+      env.GOOGLE_CLIENT_ID = '';
+      env.GOOGLE_CLIENT_SECRET = '';
+
+      const res = await request(app).get('/api/v1/auth/google?mode=login&origin=http://localhost:5173');
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toContain('http://localhost:5173/login');
+      expect(res.headers.location).toContain('auth_error=');
+    });
+
+    it('GET /api/v1/auth/google redirects to Google consent screen and sets state cookie when configured', async () => {
+      env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+      env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
+
+      const res = await request(app).get('/api/v1/auth/google?mode=register&origin=http://localhost:5173');
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toContain('https://accounts.google.com/o/oauth2/v2/auth');
+      expect(res.headers.location).toContain('client_id=test-client-id.apps.googleusercontent.com');
+
+      const cookies = res.headers['set-cookie'] as unknown as string[];
+      expect(cookies.some((c: string) => c.includes('google_oauth_state') && c.includes('HttpOnly'))).toBe(true);
+    });
+
+    it('GET /api/v1/auth/google/callback exchanges code, sets auth cookies, and redirects back to origin', async () => {
+      env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+      env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
+
+      const startRes = await request(app).get('/api/v1/auth/google?mode=register&origin=http://localhost:5173');
+      const authLocation = new URL(startRes.headers.location);
+      const state = authLocation.searchParams.get('state')!;
+      const startCookies = startRes.headers['set-cookie'] as unknown as string[];
+      const stateCookie = startCookies.find((c) => c.startsWith('google_oauth_state='))!.split(';')[0];
+
+      vi.spyOn(googleOAuthService, 'exchangeCodeForProfile').mockResolvedValue({
+        googleId: 'google-sub-123',
+        email: 'ama.google@student.org',
+        fullName: 'Ama Google',
+        avatarUrl: 'https://lh3.googleusercontent.com/avatar.png',
+        emailVerified: true,
+      });
+
+      vi.spyOn(authService, 'authenticateWithGoogle').mockResolvedValue({
+        user: {
+          id: 42,
+          email: 'ama.google@student.org',
+          fullName: 'Ama Google',
+          role: UserRole.STUDENT,
+          accountStatus: 'active',
+          authProvider: 'google',
+          avatarUrl: 'https://lh3.googleusercontent.com/avatar.png',
+          createdAt: new Date().toISOString(),
+        },
+        tokens: {
+          accessToken: 'google_jwt_access_token',
+          refreshToken: 'google_refresh_token',
+          expiresInSeconds: 900,
+        },
+      });
+
+      const callbackRes = await request(app)
+        .get(`/api/v1/auth/google/callback?code=mock_auth_code&state=${encodeURIComponent(state)}`)
+        .set('Cookie', [stateCookie]);
+
+      expect(callbackRes.status).toBe(302);
+      expect(callbackRes.headers.location).toBe('http://localhost:5173/register?google_auth=success');
+
+      const cookies = callbackRes.headers['set-cookie'] as unknown as string[];
+      expect(cookies.some((c: string) => c.includes('accessToken=google_jwt_access_token') && c.includes('HttpOnly'))).toBe(true);
+      expect(cookies.some((c: string) => c.includes('XSRF-TOKEN='))).toBe(true);
+    });
+
+    it('GET /api/v1/auth/google/callback rejects mismatched state cookie and redirects with auth_error', async () => {
+      const callbackRes = await request(app)
+        .get('/api/v1/auth/google/callback?code=mock_code&state=invalid_state')
+        .set('Cookie', ['google_oauth_state=different_nonce']);
+
+      expect(callbackRes.status).toBe(302);
+      expect(callbackRes.headers.location).toContain('/login?auth_error=');
+    });
+
+    it('POST /api/v1/auth/google verifies ID token credential and sets session cookies', async () => {
+      env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+
+      vi.spyOn(googleOAuthService, 'verifyGoogleIdToken').mockResolvedValue({
+        googleId: 'google-sub-456',
+        email: 'kwame.google@student.org',
+        fullName: 'Kwame Google',
+        avatarUrl: null,
+        emailVerified: true,
+      });
+
+      vi.spyOn(authService, 'authenticateWithGoogle').mockResolvedValue({
+        user: {
+          id: 43,
+          email: 'kwame.google@student.org',
+          fullName: 'Kwame Google',
+          role: UserRole.STUDENT,
+          accountStatus: 'active',
+          authProvider: 'google',
+          createdAt: new Date().toISOString(),
+        },
+        tokens: {
+          accessToken: 'google_id_token_jwt',
+          refreshToken: 'google_id_refresh_token',
+          expiresInSeconds: 900,
+        },
+      });
+
+      const res = await request(app)
+        .post('/api/v1/auth/google')
+        .send({ credential: 'valid.google.id_token_payload' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.email).toBe('kwame.google@student.org');
+      const cookies = res.headers['set-cookie'] as unknown as string[];
+      expect(cookies.some((c: string) => c.includes('accessToken=google_id_token_jwt') && c.includes('HttpOnly'))).toBe(true);
+    });
+
+    it('POST /api/v1/auth/google validates credential payload', async () => {
+      const res = await request(app).post('/api/v1/auth/google').send({ credential: '' });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
   });
 });

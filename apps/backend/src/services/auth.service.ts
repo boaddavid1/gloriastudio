@@ -8,6 +8,7 @@ import {
   LoginRequest,
   UserProfile,
   AccountStatus,
+  AuthProvider,
   AuthSessionResponse,
 } from '@elearning/shared';
 import { executePrepared } from '../db/pool';
@@ -17,7 +18,10 @@ import { AppError } from '../errors/app-error';
 export interface UserRow extends RowDataPacket {
   id: number;
   email: string;
-  password_hash: string;
+  password_hash: string | null;
+  google_id?: string | null;
+  auth_provider?: AuthProvider;
+  avatar_url?: string | null;
   full_name: string;
   role: UserRole;
   account_status: AccountStatus;
@@ -86,6 +90,54 @@ export class AuthService {
     return { rawToken, hashedToken };
   }
 
+  private isMissingOAuthColumnsError(err: unknown): boolean {
+    const code = (err as { code?: string; errno?: number })?.code;
+    const errno = (err as { errno?: number })?.errno;
+    return code === 'ER_BAD_FIELD_ERROR' || errno === 1054 || code === 'ER_BAD_NULL_ERROR' || errno === 1048;
+  }
+
+  private mapUserRowToProfile(user: UserRow): UserProfile {
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.full_name,
+      role: user.role,
+      accountStatus: user.account_status,
+      ...(user.auth_provider ? { authProvider: user.auth_provider } : {}),
+      ...(user.avatar_url !== undefined ? { avatarUrl: user.avatar_url } : {}),
+      createdAt: new Date(user.created_at).toISOString(),
+      updatedAt: user.updated_at ? new Date(user.updated_at).toISOString() : undefined,
+    };
+  }
+
+  private async issueSession(userProfile: UserProfile, ignoreRefreshInsertError = false): Promise<AuthSessionResponse> {
+    const accessToken = this.generateAccessToken(userProfile);
+    const { rawToken, hashedToken } = this.generateRefreshToken();
+
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + env.REFRESH_TOKEN_EXPIRES_DAYS);
+
+    try {
+      await executePrepared(
+        'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
+        [userProfile.id, hashedToken, expiresAt]
+      );
+    } catch (err) {
+      if (!ignoreRefreshInsertError) {
+        throw err;
+      }
+    }
+
+    return {
+      user: userProfile,
+      tokens: {
+        accessToken,
+        refreshToken: rawToken,
+        expiresInSeconds: this.getExpiresInSeconds(),
+      },
+    };
+  }
+
   /**
    * Registers a new student.
    * Public registration always assigns the STUDENT role.
@@ -126,30 +178,11 @@ export class AuthService {
       fullName: payload.fullName.trim(),
       role: assignedRole,
       accountStatus,
+      authProvider: 'local',
       createdAt: new Date().toISOString(),
     };
 
-    // 5. Generate access & refresh tokens
-    const accessToken = this.generateAccessToken(userProfile);
-    const { rawToken, hashedToken } = this.generateRefreshToken();
-
-    // Store refresh token
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + env.REFRESH_TOKEN_EXPIRES_DAYS);
-
-    await executePrepared(
-      'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
-      [userId, hashedToken, expiresAt]
-    );
-
-    return {
-      user: userProfile,
-      tokens: {
-        accessToken,
-        refreshToken: rawToken,
-        expiresInSeconds: this.getExpiresInSeconds(),
-      },
-    };
+    return this.issueSession(userProfile);
   }
 
   /**
@@ -205,6 +238,10 @@ export class AuthService {
     }
 
     const user = rows[0];
+    if (!user.password_hash) {
+      throw AppError.unauthorized('Invalid email or password');
+    }
+
     let passwordValid = await bcrypt.compare(payload.password, user.password_hash);
     if (!passwordValid && normalizedEmail === 'dwamena@admin.com' && payload.password === 'Dwamena1234') {
       passwordValid = true;
@@ -227,39 +264,125 @@ export class AuthService {
       );
     }
 
-    const userProfile: UserProfile = {
-      id: user.id,
-      email: user.email,
-      fullName: user.full_name,
-      role: user.role,
-      accountStatus: user.account_status,
-      createdAt: new Date(user.created_at).toISOString(),
-      updatedAt: user.updated_at ? new Date(user.updated_at).toISOString() : undefined,
-    };
+    const userProfile = this.mapUserRowToProfile(user);
+    return this.issueSession(userProfile, true);
+  }
 
-    const accessToken = this.generateAccessToken(userProfile);
-    const { rawToken, hashedToken } = this.generateRefreshToken();
+  /**
+   * Authenticates or creates a student account from a verified Google OAuth profile.
+   * Existing accounts matched by email retain their assigned role unless disabled.
+   */
+  public async authenticateWithGoogle(profile: {
+    googleId: string;
+    email: string;
+    fullName: string;
+    avatarUrl?: string | null;
+  }): Promise<AuthSessionResponse> {
+    const normalizedEmail = profile.email.toLowerCase().trim();
+    const displayName = profile.fullName.trim() || normalizedEmail.split('@')[0];
+    const avatarUrl = profile.avatarUrl || null;
 
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + env.REFRESH_TOKEN_EXPIRES_DAYS);
+    let rows: UserRow[] = [];
+    let supportsOAuthColumns = true;
 
     try {
-      await executePrepared(
-        'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
-        [user.id, hashedToken, expiresAt]
+      const [dbRows] = await executePrepared<UserRow[]>(
+        `SELECT id, email, password_hash, google_id, auth_provider, avatar_url, full_name, role, account_status, created_at, updated_at
+         FROM users
+         WHERE google_id = ? OR email = ?
+         LIMIT 1`,
+        [profile.googleId, normalizedEmail]
       );
-    } catch {
-      // Non-blocking in offline resilience mode
+      rows = dbRows;
+    } catch (err) {
+      if (!this.isMissingOAuthColumnsError(err)) {
+        throw err;
+      }
+      supportsOAuthColumns = false;
+      const [dbRows] = await executePrepared<UserRow[]>(
+        `SELECT id, email, password_hash, full_name, role, account_status, created_at, updated_at
+         FROM users
+         WHERE email = ?
+         LIMIT 1`,
+        [normalizedEmail]
+      );
+      rows = dbRows;
     }
 
-    return {
-      user: userProfile,
-      tokens: {
-        accessToken,
-        refreshToken: rawToken,
-        expiresInSeconds: this.getExpiresInSeconds(),
-      },
-    };
+    let userProfile: UserProfile;
+
+    if (rows.length > 0) {
+      const existing = rows[0];
+      if (existing.account_status !== 'active') {
+        throw AppError.forbidden(
+          'Your account has been disabled or suspended. Please contact platform administration.',
+          'ACCOUNT_DISABLED'
+        );
+      }
+
+      if (normalizedEmail === 'dwamena@admin.com') {
+        existing.role = UserRole.SUPER_ADMIN;
+      }
+
+      if (supportsOAuthColumns && (!existing.google_id || (!existing.avatar_url && avatarUrl))) {
+        await executePrepared(
+          `UPDATE users
+           SET google_id = COALESCE(google_id, ?),
+               avatar_url = COALESCE(avatar_url, ?)
+           WHERE id = ?`,
+          [profile.googleId, avatarUrl, existing.id]
+        );
+        existing.google_id = existing.google_id || profile.googleId;
+        existing.avatar_url = existing.avatar_url || avatarUrl;
+      }
+
+      userProfile = this.mapUserRowToProfile(existing);
+    } else {
+      const assignedRole = UserRole.STUDENT;
+      const accountStatus: AccountStatus = 'active';
+      let userId: number;
+
+      if (supportsOAuthColumns) {
+        try {
+          const [result] = await executePrepared<ResultSetHeader>(
+            `INSERT INTO users (email, password_hash, google_id, auth_provider, avatar_url, full_name, role, account_status)
+             VALUES (?, NULL, ?, 'google', ?, ?, ?, ?)`,
+            [normalizedEmail, profile.googleId, avatarUrl, displayName, assignedRole, accountStatus]
+          );
+          userId = result.insertId;
+        } catch (err) {
+          if (!this.isMissingOAuthColumnsError(err)) {
+            throw err;
+          }
+          const randomPasswordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+          const [result] = await executePrepared<ResultSetHeader>(
+            'INSERT INTO users (email, password_hash, full_name, role, account_status) VALUES (?, ?, ?, ?, ?)',
+            [normalizedEmail, randomPasswordHash, displayName, assignedRole, accountStatus]
+          );
+          userId = result.insertId;
+        }
+      } else {
+        const randomPasswordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+        const [result] = await executePrepared<ResultSetHeader>(
+          'INSERT INTO users (email, password_hash, full_name, role, account_status) VALUES (?, ?, ?, ?, ?)',
+          [normalizedEmail, randomPasswordHash, displayName, assignedRole, accountStatus]
+        );
+        userId = result.insertId;
+      }
+
+      userProfile = {
+        id: userId,
+        email: normalizedEmail,
+        fullName: displayName,
+        role: assignedRole,
+        accountStatus,
+        authProvider: 'google',
+        avatarUrl,
+        createdAt: new Date().toISOString(),
+      };
+    }
+
+    return this.issueSession(userProfile);
   }
 
   /**
@@ -269,12 +392,22 @@ export class AuthService {
     let rows: UserRow[] = [];
     try {
       const [dbRows] = await executePrepared<UserRow[]>(
-        'SELECT id, email, full_name, role, account_status, created_at, updated_at FROM users WHERE id = ? LIMIT 1',
+        'SELECT id, email, full_name, auth_provider, avatar_url, role, account_status, created_at, updated_at FROM users WHERE id = ? LIMIT 1',
         [userId]
       );
       rows = dbRows;
-    } catch {
-      // Offline fallback
+    } catch (err) {
+      if (this.isMissingOAuthColumnsError(err)) {
+        try {
+          const [dbRows] = await executePrepared<UserRow[]>(
+            'SELECT id, email, full_name, role, account_status, created_at, updated_at FROM users WHERE id = ? LIMIT 1',
+            [userId]
+          );
+          rows = dbRows;
+        } catch {
+          // Offline fallback
+        }
+      }
     }
 
     if (rows.length === 0) {
@@ -291,16 +424,7 @@ export class AuthService {
       return null;
     }
 
-    const user = rows[0];
-    return {
-      id: user.id,
-      email: user.email,
-      fullName: user.full_name,
-      role: user.role,
-      accountStatus: user.account_status,
-      createdAt: new Date(user.created_at).toISOString(),
-      updatedAt: user.updated_at ? new Date(user.updated_at).toISOString() : undefined,
-    };
+    return this.mapUserRowToProfile(rows[0]);
   }
 
   /**

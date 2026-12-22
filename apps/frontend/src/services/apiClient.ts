@@ -10,7 +10,7 @@ export function unwrapApiData<T>(payload: T | ApiSuccessResponse<T>): T {
   return payload as T;
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 const STORAGE_TOKEN_KEY = 'gloria_auth_token';
 

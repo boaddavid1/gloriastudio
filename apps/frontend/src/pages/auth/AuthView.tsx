@@ -1,15 +1,28 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { AuthService } from '../../services/authService';
 
 export interface AuthViewProps {
   initialMode?: 'login' | 'register';
 }
 
+function getDashboardRouteForUser(role?: string, email?: string): string {
+  if (role === 'admin' || role === 'super_admin' || email?.toLowerCase() === 'dwamena@admin.com') {
+    return '/admin/dashboard';
+  }
+  if (role === 'instructor') {
+    return '/instructor/dashboard';
+  }
+  return '/student/dashboard';
+}
+
 export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => {
   const navigate = useNavigate();
-  const { login, register } = useAuth();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { user, isLoading: isAuthLoading, login, register, refreshSession } = useAuth();
   const [isRegister, setIsRegister] = useState(initialMode === 'register');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -20,7 +33,120 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleRedirecting, setIsGoogleRedirecting] = useState(false);
+  const [googleRedirectEnabled, setGoogleRedirectEnabled] = useState<boolean | null>(null);
   const [loggedInRole, setLoggedInRole] = useState<string>('student');
+  const handledGoogleCallbackRef = useRef(false);
+
+  useEffect(() => {
+    setIsRegister(initialMode === 'register');
+  }, [initialMode]);
+
+  useEffect(() => {
+    let active = true;
+    AuthService.getProviders()
+      .then((status) => {
+        if (active) {
+          setGoogleRedirectEnabled(Boolean(status.googleRedirectEnabled));
+        }
+      })
+      .catch(() => {
+        // Ignore if backend is unreachable on mount
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const oauthError = searchParams.get('auth_error');
+    const googleSuccess = searchParams.get('google_auth') === 'success';
+    const redirectTo = searchParams.get('redirect_to');
+
+    if (oauthError) {
+      setAuthError(oauthError);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('auth_error');
+      setSearchParams(nextParams, { replace: true });
+      return;
+    }
+
+    if (googleSuccess && !handledGoogleCallbackRef.current) {
+      if (isAuthLoading) {
+        return;
+      }
+
+      handledGoogleCallbackRef.current = true;
+      let active = true;
+
+      const completeGoogleSession = async () => {
+        setIsSubmitting(true);
+        try {
+          let profile = user;
+          if (!profile) {
+            AuthService.clearLocalSession();
+            profile = await refreshSession();
+          }
+
+          if (!active) return;
+
+          const nextParams = new URLSearchParams(searchParams);
+          nextParams.delete('google_auth');
+          nextParams.delete('redirect_to');
+          setSearchParams(nextParams, { replace: true });
+
+          if (!profile) {
+            setAuthError(
+              'Google authentication completed, but your session could not be restored. Please ensure cookies are enabled and try again.'
+            );
+            return;
+          }
+
+          setLoggedInRole(profile.role);
+          setFullName(profile.fullName);
+          setEmail(profile.email);
+          setIsSubmitted(true);
+
+          const targetPath =
+            redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')
+              ? redirectTo
+              : getDashboardRouteForUser(profile.role, profile.email);
+
+          setTimeout(() => {
+            navigate(targetPath, { replace: true });
+          }, 600);
+        } finally {
+          if (active) setIsSubmitting(false);
+        }
+      };
+
+      void completeGoogleSession();
+
+      return () => {
+        active = false;
+      };
+    }
+  }, [searchParams, setSearchParams, refreshSession, navigate, user, isAuthLoading]);
+
+  const handleGoogleAuth = () => {
+    setAuthError(null);
+    setErrors({});
+
+    if (googleRedirectEnabled === false) {
+      setAuthError(
+        'Google Sign-In is not configured on the server yet. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.'
+      );
+      return;
+    }
+
+    const fromState = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+    setIsGoogleRedirecting(true);
+    const url = AuthService.getGoogleAuthUrl({
+      mode: isRegister ? 'register' : 'login',
+      redirectTo: fromState,
+    });
+    window.location.assign(url);
+  };
 
   const toggleMode = (signUp: boolean) => {
     setIsRegister(signUp);
@@ -78,12 +204,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
           });
           setLoggedInRole(user.role);
           setIsSubmitted(true);
-          const targetDashboard =
-            user.role === 'admin' || user.role === 'super_admin'
-              ? '/admin/dashboard'
-              : user.role === 'instructor'
-              ? '/instructor/dashboard'
-              : '/student/dashboard';
+          const targetDashboard = getDashboardRouteForUser(user.role, user.email);
           setTimeout(() => {
             navigate(targetDashboard);
           }, 800);
@@ -198,11 +319,10 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
                 <button
                   type="button"
                   className="auth-sb"
-                  onClick={() => {
-                    setEmail('demo.student@gloriastudio.org');
-                    setPassword('Secret123!');
-                  }}
-                  title="Auto-fill Demo Student Credentials"
+                  onClick={handleGoogleAuth}
+                  disabled={isSubmitting || isGoogleRedirecting}
+                  aria-label={isRegister ? 'Sign up with Google' : 'Sign in with Google'}
+                  title={isRegister ? 'Continue with Google' : 'Sign in with Google'}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
                     <path
@@ -222,7 +342,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
                       d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 7.3l3.8 3c.9-2.7 3.4-5.5 6.4-5.5z"
                     />
                   </svg>
-                  <span>Google</span>
+                  <span>{isGoogleRedirecting ? 'Connecting...' : 'Google'}</span>
                 </button>
                 <button
                   type="button"
@@ -396,13 +516,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
                   type="button"
                   className="auth-go"
                   onClick={() =>
-                    navigate(
-                      loggedInRole === 'admin' || loggedInRole === 'super_admin' || email === 'dwamena@admin.com'
-                        ? '/admin/dashboard'
-                        : loggedInRole === 'instructor'
-                        ? '/instructor/dashboard'
-                        : '/student/dashboard'
-                    )
+                    navigate(getDashboardRouteForUser(loggedInRole, email))
                   }
                 >
                   <span>Enter Dashboard</span>

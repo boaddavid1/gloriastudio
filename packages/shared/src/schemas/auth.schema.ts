@@ -21,4 +21,10 @@ export const LoginRequestSchema = z.object({
 
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
+export const GoogleCredentialRequestSchema = z.object({
+  credential: z.string().min(10, 'Google credential token is required'),
+});
+
+export type GoogleCredentialRequest = z.infer<typeof GoogleCredentialRequestSchema>;
+
 

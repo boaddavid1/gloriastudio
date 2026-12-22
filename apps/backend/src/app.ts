@@ -14,6 +14,7 @@ import v1Router from './routes/v1';
 
 export function createApp(): Express {
   const app = express();
+  app.set('trust proxy', 1);
 
   // Security headers (allow cross-origin image/media embedding from /uploads)
   app.use(

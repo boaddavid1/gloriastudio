@@ -17,6 +17,8 @@ export type {
 export type {
   UserProfile,
   AccountStatus,
+  AuthProvider,
+  AuthProvidersStatus,
   AuthTokens,
   AuthSessionResponse,
 } from './types/user';
@@ -105,10 +107,12 @@ export {
 export {
   RegisterRequestSchema,
   LoginRequestSchema,
+  GoogleCredentialRequestSchema,
 } from './schemas/auth.schema';
 export type {
   RegisterRequest,
   LoginRequest,
+  GoogleCredentialRequest,
 } from './schemas/auth.schema';
 export {
   CourseFilterQuerySchema,

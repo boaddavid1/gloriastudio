@@ -2,10 +2,11 @@ import {
   RegisterRequest,
   LoginRequest,
   AuthSessionResponse,
+  AuthProvidersStatus,
   UserProfile,
   UserRole,
 } from '@elearning/shared';
-import { apiClient, setClientAuthToken } from './apiClient';
+import { API_BASE_URL, apiClient, setClientAuthToken } from './apiClient';
 
 export class AuthService {
   public static async register(payload: RegisterRequest): Promise<AuthSessionResponse> {
@@ -77,6 +78,9 @@ export class AuthService {
       if (profile.email?.toLowerCase() === 'dwamena@admin.com') {
         profile.role = UserRole.SUPER_ADMIN;
       }
+      try {
+        localStorage.setItem('gloria_auth_user', JSON.stringify(profile));
+      } catch {}
       return profile;
     } catch (err: any) {
       // If server explicitly rejected authentication with 401/403, do not keep stale auth state
@@ -109,11 +113,60 @@ export class AuthService {
     } catch {
       // Non-blocking
     } finally {
-      setClientAuthToken(null);
-      try {
-        localStorage.removeItem('gloria_auth_user');
-      } catch {}
+      this.clearLocalSession();
     }
+  }
+
+  public static clearLocalSession(): void {
+    setClientAuthToken(null);
+    try {
+      localStorage.removeItem('gloria_auth_user');
+    } catch {}
+  }
+
+  public static async getProviders(): Promise<AuthProvidersStatus> {
+    return apiClient<AuthProvidersStatus>('/auth/providers', {
+      method: 'GET',
+    });
+  }
+
+  public static getGoogleAuthUrl(options?: {
+    mode?: 'login' | 'register';
+    redirectTo?: string;
+  }): string {
+    const base = API_BASE_URL.replace(/\/+$/, '');
+    const params = new URLSearchParams();
+    params.set('mode', options?.mode === 'register' ? 'register' : 'login');
+
+    if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
+      params.set('origin', window.location.origin);
+    }
+
+    if (options?.redirectTo && options.redirectTo.startsWith('/') && !options.redirectTo.startsWith('//')) {
+      params.set('redirect_to', options.redirectTo);
+    }
+
+    return `${base}/auth/google?${params.toString()}`;
+  }
+
+  public static async loginWithGoogleCredential(credential: string): Promise<AuthSessionResponse> {
+    const session = await apiClient<AuthSessionResponse>('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+
+    if (session.user.email?.toLowerCase() === 'dwamena@admin.com') {
+      session.user.role = UserRole.SUPER_ADMIN;
+    }
+
+    if (session.tokens?.accessToken) {
+      setClientAuthToken(session.tokens.accessToken);
+    }
+    try {
+      localStorage.setItem('gloria_auth_user', JSON.stringify(session.user));
+    } catch {}
+
+    return session;
   }
 }
 

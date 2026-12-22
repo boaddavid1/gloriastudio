@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { UserProfile, UserRole, LoginRequest, RegisterRequest } from '@elearning/shared';
 import { AuthService } from '../services/authService';
 
@@ -9,8 +9,9 @@ interface AuthContextType {
   isLoading: boolean;
   login: (payload: LoginRequest) => Promise<UserProfile>;
   register: (payload: RegisterRequest) => Promise<UserProfile>;
+  loginWithGoogleCredential?: (credential: string) => Promise<UserProfile>;
   logout: () => Promise<void>;
-  refreshSession: () => Promise<void>;
+  refreshSession: () => Promise<UserProfile | null>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -19,23 +20,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const refreshSession = async () => {
+  const refreshSession = useCallback(async (): Promise<UserProfile | null> => {
     setIsLoading(true);
     try {
       const currentProfile = await AuthService.me();
       setUser(currentProfile);
+      return currentProfile;
     } catch {
       // Unauthenticated or expired session cookie
       setUser(null);
+      return null;
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   // Restore session from HTTP-only cookie on app mount
   useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('google_auth=success')) {
+      AuthService.clearLocalSession();
+    }
     refreshSession();
-  }, []);
+  }, [refreshSession]);
 
   const login = async (payload: LoginRequest): Promise<UserProfile> => {
     setIsLoading(true);
@@ -52,6 +58,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
     try {
       const session = await AuthService.register(payload);
+      setUser(session.user);
+      return session.user;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const loginWithGoogleCredential = async (credential: string): Promise<UserProfile> => {
+    setIsLoading(true);
+    try {
+      const session = await AuthService.loginWithGoogleCredential(credential);
       setUser(session.user);
       return session.user;
     } finally {
@@ -78,6 +95,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         login,
         register,
+        loginWithGoogleCredential,
         logout,
         refreshSession,
       }}

@@ -5,8 +5,12 @@ import { authRateLimiter } from '../../middlewares/rate-limiter.middleware';
 
 const router = Router();
 
+router.get('/providers', AuthController.providers);
 router.post('/register', authRateLimiter, AuthController.register);
 router.post('/login', authRateLimiter, AuthController.login);
+router.post('/google', authRateLimiter, AuthController.googleCredentialLogin);
+router.get('/google', authRateLimiter, AuthController.googleAuthStart);
+router.get('/google/callback', authRateLimiter, AuthController.googleAuthCallback);
 router.post('/logout', AuthController.logout);
 router.get('/me', authenticateToken, AuthController.me);
 

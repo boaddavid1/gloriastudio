@@ -61,6 +61,10 @@ export const envSchema = z.object({
   AI_MAX_REQUEST_LENGTH: z.coerce.number().int().default(4000),
   AI_DAILY_USER_LIMIT: z.coerce.number().int().default(50),
   AI_TIMEOUT_MS: z.coerce.number().int().default(20000),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_CALLBACK_URL: z.string().optional(),
+  FRONTEND_URL: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

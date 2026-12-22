@@ -1,6 +1,7 @@
 import { UserRole } from './roles';
 
 export type AccountStatus = 'active' | 'suspended' | 'pending' | 'deactivated';
+export type AuthProvider = 'local' | 'google';
 
 export interface UserProfile {
   id: number;
@@ -8,8 +9,16 @@ export interface UserProfile {
   fullName: string;
   role: UserRole;
   accountStatus: AccountStatus;
+  authProvider?: AuthProvider;
+  avatarUrl?: string | null;
   createdAt: string;
   updatedAt?: string;
+}
+
+export interface AuthProvidersStatus {
+  googleEnabled: boolean;
+  googleRedirectEnabled: boolean;
+  googleClientId?: string;
 }
 
 export interface AuthTokens {
