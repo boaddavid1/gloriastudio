@@ -490,7 +490,6 @@ export const StudentDashboardPage: React.FC = () => {
                   <b style={{ fontWeight: 600 }} className="group-hover:text-studio-blue transition-colors truncate max-w-[140px]">{learnerName}</b>
                   <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} />
                 </div>
-                <small style={{ color: 'var(--mute)' }}>Computer Science &bull; Year 3</small>
               </div>
               <div className="dash-av" aria-hidden="true" style={{ background: '#b87b5a', color: '#ffffff' }}>
                 {initials}

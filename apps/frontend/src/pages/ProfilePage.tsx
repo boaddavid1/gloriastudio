@@ -435,13 +435,11 @@ export const ProfilePage: React.FC = () => {
                       }`}
                     />
                     </div>
-                  <small style={{ color: 'var(--mute)' }}>
-                    {isSuperAdmin
-                      ? 'Root Administrator'
-                      : isInstructor
-                      ? 'Faculty · Computing'
-                      : 'Computer Science · Year 3'}
-                  </small>
+                  {(isSuperAdmin || isInstructor) && (
+                    <small style={{ color: 'var(--mute)' }}>
+                      {isSuperAdmin ? 'Root Administrator' : 'Faculty · Computing'}
+                    </small>
+                  )}
                   </div>
                 <div
                   className="dash-av"
