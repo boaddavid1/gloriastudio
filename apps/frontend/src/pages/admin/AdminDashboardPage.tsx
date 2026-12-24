@@ -53,11 +53,11 @@ export const AdminDashboardPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN || user?.email === 'dwamena@admin.com';
+  const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
 
   // Redirect non-admin users strictly to their assigned dashboard
   useEffect(() => {
-    if (user && user.role !== UserRole.ADMIN && user.role !== UserRole.SUPER_ADMIN && user.email !== 'dwamena@admin.com') {
+    if (user && user.role !== UserRole.ADMIN && user.role !== UserRole.SUPER_ADMIN) {
       if (user.role === UserRole.INSTRUCTOR) {
         navigate('/instructor/dashboard', { replace: true });
       } else {

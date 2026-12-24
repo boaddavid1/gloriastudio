@@ -11,7 +11,7 @@ router.post('/login', authRateLimiter, AuthController.login);
 router.post('/google', authRateLimiter, AuthController.googleCredentialLogin);
 router.get('/google', authRateLimiter, AuthController.googleAuthStart);
 router.get('/google/callback', authRateLimiter, AuthController.googleAuthCallback);
-router.post('/logout', AuthController.logout);
+router.post('/logout', authRateLimiter, AuthController.logout);
 router.get('/me', authenticateToken, AuthController.me);
 
 export default router;

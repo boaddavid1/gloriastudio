@@ -17,6 +17,26 @@ const IMAGE_EXTENSIONS = new Set([
   '.png', '.jpg', '.jpeg', '.jfif', '.webp', '.gif', '.avif'
 ]);
 
+const CANONICAL_MIME_BY_EXT: Record<string, string> = {
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.ogg': 'video/ogg',
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.txt': 'text/plain; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.jfif': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.avif': 'image/avif',
+};
+
+const ATTACHMENT_EXTENSIONS = new Set(['.txt', '.doc', '.docx']);
+
 const UPLOADS_DIR = process.env.VERCEL
   ? path.join('/tmp', 'uploads')
   : path.resolve(__dirname, '../../uploads');
@@ -301,6 +321,7 @@ export class UploadController {
 
       const publicUrl = `/uploads/${savedFilename}`;
       const category = determineCategory(ext);
+      const canonicalMimeType = CANONICAL_MIME_BY_EXT[ext] || 'application/octet-stream';
 
       // Persist upload metadata (and binary payload <= 4MB for Vercel serverless persistence) into MySQL
       let insertId = 0;
@@ -310,7 +331,7 @@ export class UploadController {
           const [insertResult] = await pool.execute<ResultSetHeader>(
             `INSERT INTO media_uploads (user_id, original_name, stored_filename, file_url, mime_type, file_category, size_bytes, file_data)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            [userId, filename, savedFilename, publicUrl, mimeType || 'application/octet-stream', category, buffer.length, buffer]
+            [userId, filename, savedFilename, publicUrl, canonicalMimeType, category, buffer.length, buffer]
           );
           insertId = insertResult.insertId;
         } catch (blobErr) {
@@ -322,7 +343,7 @@ export class UploadController {
         const [insertResult] = await pool.execute<ResultSetHeader>(
           `INSERT INTO media_uploads (user_id, original_name, stored_filename, file_url, mime_type, file_category, size_bytes)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [userId, filename, savedFilename, publicUrl, mimeType || 'application/octet-stream', category, buffer.length]
+          [userId, filename, savedFilename, publicUrl, canonicalMimeType, category, buffer.length]
         );
         insertId = insertResult.insertId;
       }
@@ -335,7 +356,7 @@ export class UploadController {
           filename: savedFilename,
           originalName: filename,
           sizeBytes: buffer.length,
-          mimeType: mimeType || 'application/octet-stream',
+          mimeType: canonicalMimeType,
           category,
         },
         meta: { timestamp: new Date().toISOString() },
@@ -481,8 +502,17 @@ export class UploadController {
         return next();
       }
 
+      const ext = path.extname(safeFilename).toLowerCase();
+      const canonicalMime = CANONICAL_MIME_BY_EXT[ext] || 'application/octet-stream';
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      if (ATTACHMENT_EXTENSIONS.has(ext)) {
+        res.setHeader('Content-Disposition', `attachment; filename="${safeFilename.replace(/"/g, '')}"`);
+      }
+
       const diskPath = path.join(UPLOADS_DIR, safeFilename);
       if (fs.existsSync(diskPath)) {
+        res.setHeader('Content-Type', canonicalMime);
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         res.sendFile(diskPath);
         return;
@@ -494,7 +524,7 @@ export class UploadController {
       }
 
       const [rows] = await pool.query<RowDataPacket[]>(
-        'SELECT file_data, mime_type FROM media_uploads WHERE stored_filename = ? LIMIT 1',
+        'SELECT file_data FROM media_uploads WHERE stored_filename = ? LIMIT 1',
         [safeFilename]
       );
 
@@ -514,7 +544,7 @@ export class UploadController {
         // Ignore ephemeral cache write error
       }
 
-      res.setHeader('Content-Type', rows[0].mime_type || 'application/octet-stream');
+      res.setHeader('Content-Type', canonicalMime);
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       res.status(200).send(fileBuffer);
     } catch (err) {

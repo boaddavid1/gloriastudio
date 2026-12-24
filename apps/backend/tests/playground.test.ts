@@ -167,5 +167,25 @@ describe('Playground & Grading Endpoints (/api/v1/playground)', () => {
       expect(res.body.data.submittedHtml).toBe('<main>Hello</main>');
     });
   });
+
+  describe('Access Controls on Exercise & Video Validation Routes', () => {
+    it('GET /api/v1/playground/:lessonId rejects unauthenticated request with 401', async () => {
+      const res = await request(app).get('/api/v1/playground/lesson-101');
+      expect(res.status).toBe(401);
+    });
+
+    it('POST /api/v1/videos/validate-vtt rejects unauthenticated and student requests', async () => {
+      const unauthRes = await request(app)
+        .post('/api/v1/videos/validate-vtt')
+        .send({ vttContent: 'WEBVTT' });
+      expect(unauthRes.status).toBe(401);
+
+      const studentRes = await request(app)
+        .post('/api/v1/videos/validate-vtt')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({ vttContent: 'WEBVTT' });
+      expect(studentRes.status).toBe(403);
+    });
+  });
 });
 

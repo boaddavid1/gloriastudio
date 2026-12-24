@@ -88,8 +88,16 @@ export function sanitizeRedirectPath(redirectTo?: unknown): string | undefined {
 }
 
 function getAllowedOrigins(): string[] {
+  const vercelOrigins = [
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : '',
+  ];
+
   const rawList = [
     ...(env.FRONTEND_URL ? [env.FRONTEND_URL] : []),
+    ...vercelOrigins,
     ...env.CORS_ORIGIN.split(','),
   ]
     .map((o) => o.trim().replace(/\/+$/, ''))
@@ -110,9 +118,6 @@ export function isAllowedFrontendOrigin(origin?: string): boolean {
   const normalized = parsed.origin;
   const allowed = getAllowedOrigins();
   if (allowed.includes(normalized)) {
-    return true;
-  }
-  if (parsed.hostname.endsWith('.vercel.app') && parsed.protocol === 'https:') {
     return true;
   }
   if (

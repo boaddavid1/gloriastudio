@@ -48,7 +48,7 @@ const RoleBasedDashboardRedirect: React.FC = () => {
     return <Navigate to="/login" replace />;
   }
 
-  if (user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN || user.email === 'dwamena@admin.com') {
+  if (user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN) {
     return <Navigate to="/admin/dashboard" replace />;
   }
 

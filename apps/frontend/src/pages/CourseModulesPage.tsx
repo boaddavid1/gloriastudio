@@ -32,8 +32,7 @@ export const CourseModulesPage: React.FC = () => {
   const isAdminRoute =
     location.pathname.startsWith('/admin') ||
     user?.role === UserRole.ADMIN ||
-    user?.role === UserRole.SUPER_ADMIN ||
-    user?.email === 'dwamena@admin.com';
+    user?.role === UserRole.SUPER_ADMIN;
 
   const backPath = isAdminRoute
     ? '/admin/dashboard?tab=courses'

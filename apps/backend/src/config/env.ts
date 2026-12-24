@@ -46,7 +46,7 @@ export const envSchema = z.object({
     }),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters long').default('dev_gloria_jwt_secret_key_32chars_min!'),
-  JWT_EXPIRES_IN: z.string().default('7d'),
+  JWT_EXPIRES_IN: z.string().default('15m'),
   REFRESH_TOKEN_EXPIRES_DAYS: z
     .string()
     .default('7')

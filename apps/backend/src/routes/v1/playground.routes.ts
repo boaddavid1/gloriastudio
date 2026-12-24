@@ -27,8 +27,8 @@ router.get(
   PlaygroundController.getMyLatestSubmission
 );
 
-// Exercise details by lesson ID
-router.get('/:lessonId', PlaygroundController.getExercise);
+// Exercise details by lesson ID (authenticated + course enrollment checked)
+router.get('/:lessonId', authenticateToken, PlaygroundController.getExercise);
 
 // Save submission (Students, Instructors, Admins)
 router.post('/submissions', authenticateToken, PlaygroundController.saveSubmission);

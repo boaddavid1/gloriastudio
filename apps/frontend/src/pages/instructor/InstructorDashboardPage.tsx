@@ -121,7 +121,7 @@ export const InstructorDashboardPage: React.FC = () => {
   // Redirect non-instructor users strictly to their assigned dashboard
   useEffect(() => {
     if (user && user.role !== UserRole.INSTRUCTOR) {
-      if (user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN || user.email === 'dwamena@admin.com') {
+      if (user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN) {
         navigate('/admin/dashboard', { replace: true });
       } else {
         navigate('/student/dashboard', { replace: true });

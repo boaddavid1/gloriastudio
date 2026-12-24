@@ -112,6 +112,12 @@ export const CodePlayground: React.FC<CodePlaygroundProps> = ({
   // Listen for sandbox console messages
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
+      if (
+        iframeRef.current?.contentWindow &&
+        event.source !== iframeRef.current.contentWindow
+      ) {
+        return;
+      }
       if (event.data && event.data.type === 'SANDBOX_CONSOLE') {
         const time = new Date().toLocaleTimeString();
         setConsoleLogs((prev) => [

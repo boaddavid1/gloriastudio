@@ -8,8 +8,8 @@ export interface AuthViewProps {
   initialMode?: 'login' | 'register';
 }
 
-function getDashboardRouteForUser(role?: string, email?: string): string {
-  if (role === 'admin' || role === 'super_admin' || email?.toLowerCase() === 'dwamena@admin.com') {
+function getDashboardRouteForUser(role?: string): string {
+  if (role === 'admin' || role === 'super_admin') {
     return '/admin/dashboard';
   }
   if (role === 'instructor') {
@@ -110,7 +110,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
           const targetPath =
             redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')
               ? redirectTo
-              : getDashboardRouteForUser(profile.role, profile.email);
+              : getDashboardRouteForUser(profile.role);
 
           setTimeout(() => {
             navigate(targetPath, { replace: true });
@@ -204,7 +204,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
           });
           setLoggedInRole(user.role);
           setIsSubmitted(true);
-          const targetDashboard = getDashboardRouteForUser(user.role, user.email);
+          const targetDashboard = getDashboardRouteForUser(user.role);
           setTimeout(() => {
             navigate(targetDashboard);
           }, 800);
@@ -516,7 +516,7 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login' }) => 
                   type="button"
                   className="auth-go"
                   onClick={() =>
-                    navigate(getDashboardRouteForUser(loggedInRole, email))
+                    navigate(getDashboardRouteForUser(loggedInRole))
                   }
                 >
                   <span>Enter Dashboard</span>

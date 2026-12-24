@@ -5,6 +5,7 @@ import { UserRole, AccountStatus, Permission } from '@elearning/shared';
 import { executePrepared, pool } from '../db/pool';
 import { AppError } from '../errors/app-error';
 import { notificationService } from './notification.service';
+import { revokeUserSessions } from '../middlewares/auth.middleware';
 
 export interface AuditLogEntry {
   id?: number;
@@ -587,6 +588,7 @@ export class AdminService {
     }
 
     await executePrepared('DELETE FROM users WHERE id = ?', [userId]);
+    revokeUserSessions(userId);
 
     await this.recordAuditLog({
       userId: creatorUser.id,
@@ -623,6 +625,10 @@ export class AdminService {
     }
 
     await executePrepared('UPDATE users SET account_status = ? WHERE id = ?', [status, userId]);
+    if (status !== 'active') {
+      await executePrepared('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [userId]).catch(() => {});
+      revokeUserSessions(userId);
+    }
 
     await this.recordAuditLog({
       userId: creatorUser.id,
@@ -645,17 +651,23 @@ export class AdminService {
     creatorUser: { id: number; email: string; role: UserRole }
   ) {
     const [target] = await executePrepared<RowDataPacket[]>(
-      'SELECT id, email, full_name FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, email, full_name, role FROM users WHERE id = ? LIMIT 1',
       [userId]
     );
     if (target.length === 0) {
       throw AppError.notFound(`User #${userId} not found`);
     }
 
-    const temporaryPassword = `Temp-${crypto.randomBytes(4).toString('hex').toUpperCase()}!`;
+    if (target[0].role === UserRole.SUPER_ADMIN && creatorUser.role !== UserRole.SUPER_ADMIN) {
+      throw AppError.forbidden('Only Super Administrators can reset a Super Administrator password');
+    }
+
+    const temporaryPassword = `Temp-${crypto.randomBytes(8).toString('hex').toUpperCase()}!`;
     const passwordHash = await bcrypt.hash(temporaryPassword, 12);
 
     await executePrepared('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, userId]);
+    await executePrepared('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [userId]).catch(() => {});
+    revokeUserSessions(userId);
 
     await this.recordAuditLog({
       userId: creatorUser.id,
@@ -1459,12 +1471,24 @@ export class AdminService {
   /**
    * 9. CSV Exports
    */
+  private escapeCsvCell(value: unknown): string {
+    let str = value === null || value === undefined ? '' : String(value);
+    if (/^[\s]*[=+\-@\t\r]/.test(str)) {
+      str = `'${str}`;
+    }
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+
   public async exportDataToCsv(type: 'users' | 'courses' | 'enrollments' | 'analytics'): Promise<string> {
     if (type === 'users') {
       const { users } = await this.getUsers({ limit: 500 });
       const header = 'ID,Full Name,Email,Role,Account Status,Created At\n';
       const rows = users
-        .map((u) => `"${u.id}","${u.fullName}","${u.email}","${u.role}","${u.accountStatus}","${u.createdAt}"`)
+        .map((u) =>
+          [u.id, u.fullName, u.email, u.role, u.accountStatus, u.createdAt]
+            .map((cell) => this.escapeCsvCell(cell))
+            .join(',')
+        )
         .join('\n');
       return header + rows;
     }
@@ -1473,7 +1497,19 @@ export class AdminService {
       const { courses } = await this.getCourses({ limit: 500 });
       const header = 'ID,Code,Title,Category,Level,Duration (Hours),Rating,Enrolled,Status\n';
       const rows = courses
-        .map((c) => `"${c.id}","${c.code}","${c.title}","${c.category}","${c.level}",${c.durationHours},${c.rating},${c.enrolledCount},"${c.status}"`)
+        .map((c) =>
+          [
+            this.escapeCsvCell(c.id),
+            this.escapeCsvCell(c.code),
+            this.escapeCsvCell(c.title),
+            this.escapeCsvCell(c.category),
+            this.escapeCsvCell(c.level),
+            Number(c.durationHours),
+            Number(c.rating),
+            Number(c.enrolledCount),
+            this.escapeCsvCell(c.status),
+          ].join(',')
+        )
         .join('\n');
       return header + rows;
     }
@@ -1482,7 +1518,18 @@ export class AdminService {
       const { enrollments } = await this.getEnrollments({ limit: 500 });
       const header = 'Enrollment ID,Student Name,Email,Course Code,Course Title,Progress %,Status,Enrolled Date\n';
       const rows = enrollments
-        .map((e) => `"${e.id}","${e.studentName}","${e.studentEmail}","${e.courseCode}","${e.courseTitle}",${e.progress},"${e.status}","${e.enrolledAt}"`)
+        .map((e) =>
+          [
+            this.escapeCsvCell(e.id),
+            this.escapeCsvCell(e.studentName),
+            this.escapeCsvCell(e.studentEmail),
+            this.escapeCsvCell(e.courseCode),
+            this.escapeCsvCell(e.courseTitle),
+            Number(e.progress),
+            this.escapeCsvCell(e.status),
+            this.escapeCsvCell(e.enrolledAt),
+          ].join(',')
+        )
         .join('\n');
       return header + rows;
     }

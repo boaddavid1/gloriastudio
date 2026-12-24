@@ -6,12 +6,16 @@ import { AppError } from '../errors/app-error';
 export class QuizController {
   public static async getQuiz(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      if (!req.user) {
+        throw AppError.unauthorized('Authentication required to access quiz');
+      }
+
       const { id } = req.params;
       if (!id) {
         throw AppError.badRequest('Quiz or lesson identifier parameter is required');
       }
 
-      const quiz = await quizService.getQuiz(id, req.user?.id, req.user?.role);
+      const quiz = await quizService.getQuiz(id, req.user.id, req.user.role);
 
       res.status(200).json({
         success: true,
@@ -40,7 +44,12 @@ export class QuizController {
         answers: req.body.answers,
       });
 
-      const result = await quizService.submitQuiz(validated.quizId, req.user.id, validated.answers);
+      const result = await quizService.submitQuiz(
+        validated.quizId,
+        req.user.id,
+        validated.answers,
+        req.user.role
+      );
 
       res.status(200).json({
         success: true,

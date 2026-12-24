@@ -12,26 +12,19 @@ export function unwrapApiData<T>(payload: T | ApiSuccessResponse<T>): T {
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
-const STORAGE_TOKEN_KEY = 'gloria_auth_token';
-
-let authToken: string | null =
-  typeof window !== 'undefined' ? localStorage.getItem(STORAGE_TOKEN_KEY) : null;
+// Keep optional in-memory bearer token only; never persist JWTs in localStorage
+let authToken: string | null = null;
 
 export function setClientAuthToken(token: string | null): void {
   authToken = token;
   if (typeof window !== 'undefined') {
-    if (token) {
-      localStorage.setItem(STORAGE_TOKEN_KEY, token);
-    } else {
-      localStorage.removeItem(STORAGE_TOKEN_KEY);
-    }
+    try {
+      localStorage.removeItem('gloria_auth_token');
+    } catch {}
   }
 }
 
 export function getClientAuthToken(): string | null {
-  if (!authToken && typeof window !== 'undefined') {
-    authToken = localStorage.getItem(STORAGE_TOKEN_KEY);
-  }
   return authToken;
 }
 

@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
+import dns from 'dns';
+import net from 'net';
 import { RowDataPacket } from 'mysql2/promise';
 import { pool } from '../db/pool';
 import { AiProviderFactory } from '../ai/provider.factory';
@@ -725,24 +727,48 @@ function extractReadableTextFromLegacyDoc(buffer: Buffer): string {
   return cleaned;
 }
 
-function isSafeExternalHttpUrl(rawUrl: string): boolean {
+function isPrivateOrReservedIp(ip: string): boolean {
+  const normalized = ip.trim().toLowerCase();
+  if (normalized.startsWith('::ffff:')) {
+    return isPrivateOrReservedIp(normalized.slice(7));
+  }
+  if (net.isIPv4(normalized)) {
+    const parts = normalized.split('.').map(Number);
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a === 169 && b === 254) return true; // Link-local / cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a >= 224) return true; // Multicast / reserved
+    return false;
+  }
+  if (net.isIPv6(normalized)) {
+    if (normalized === '::' || normalized === '::1') return true;
+    if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true; // ULA
+    if (normalized.startsWith('fe8') || normalized.startsWith('fe9') || normalized.startsWith('fea') || normalized.startsWith('feb')) {
+      return true; // Link-local
+    }
+    return false;
+  }
+  return true;
+}
+
+async function isSafeExternalHttpUrl(rawUrl: string): Promise<boolean> {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
     const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host === '::1' ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      host.startsWith('169.254.') ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-    ) {
+    if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal')) {
       return false;
     }
-    return true;
+    if (net.isIP(host)) {
+      return !isPrivateOrReservedIp(host);
+    }
+    const resolved = await dns.promises.lookup(host, { all: true });
+    if (!resolved || resolved.length === 0) return false;
+    return resolved.every((entry) => !isPrivateOrReservedIp(entry.address));
   } catch {
     return false;
   }
@@ -819,9 +845,12 @@ export async function loadStoredUploadByUrlOrId(
   }
 
   // Fallback for external HTTP/HTTPS document URLs pasted by instructor
-  if (fileUrl && isSafeExternalHttpUrl(fileUrl)) {
+  if (fileUrl && (await isSafeExternalHttpUrl(fileUrl))) {
     try {
-      const res = await fetch(fileUrl, { signal: AbortSignal.timeout(15000) });
+      const res = await fetch(fileUrl, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15000),
+      });
       if (res.ok) {
         const arrayBuf = await res.arrayBuffer();
         if (arrayBuf.byteLength > 0 && arrayBuf.byteLength <= 15 * 1024 * 1024) {

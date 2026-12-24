@@ -539,9 +539,7 @@ export const AdminApiService = {
 
   async downloadCsv(type: 'users' | 'courses' | 'enrollments' | 'analytics'): Promise<Blob> {
     const url = this.exportCsvUrl(type);
-    const token = typeof window !== 'undefined' ? localStorage.getItem('gloria_auth_token') : null;
     const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest' };
-    if (token) headers['Authorization'] = `Bearer ${token}`;
     const response = await fetch(url, { headers, credentials: 'include' });
     if (!response.ok) {
       throw new Error(`Failed to export ${type} CSV (HTTP ${response.status})`);

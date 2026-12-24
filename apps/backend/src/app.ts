@@ -23,18 +23,27 @@ export function createApp(): Express {
     })
   );
 
-  // CORS configuration
-  const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim());
+  // CORS configuration (strict explicit origin allowlist; no wildcard subdomains)
+  const vercelOrigins = [
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : '',
+  ].filter(Boolean);
+  const allowedOrigins = Array.from(
+    new Set([
+      ...env.CORS_ORIGIN.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter((o) => o && o !== '*'),
+      ...(env.FRONTEND_URL ? [env.FRONTEND_URL.trim().replace(/\/+$/, '')] : []),
+      ...vercelOrigins,
+    ])
+  );
   app.use(
     cors({
       origin: (origin, callback) => {
         // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
         if (!origin) return callback(null, true);
-        if (
-          allowedOrigins.includes('*') ||
-          allowedOrigins.includes(origin) ||
-          origin.endsWith('.vercel.app')
-        ) {
+        const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+        if (allowedOrigins.includes(normalizedOrigin)) {
           return callback(null, true);
         }
         return callback(new AppError(`Origin ${origin} not allowed by CORS`, 403, 'CORS_DISALLOWED'));
@@ -52,11 +61,12 @@ export function createApp(): Express {
     })
   );
 
-  // Body parsers - up to 50MB for video and document uploads
-  app.use(express.json({ limit: '50mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+  // Larger JSON body limit strictly scoped to file upload endpoint; 1MB global limit elsewhere
+  app.use('/api/v1/upload', express.json({ limit: '100mb' }), express.urlencoded({ extended: true, limit: '100mb' }));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-  // Static uploads directory serving
+  // Static uploads directory serving (hardened against inline script execution)
   const uploadsPath = process.env.VERCEL
     ? path.join('/tmp', 'uploads')
     : path.resolve(__dirname, '../uploads');
@@ -67,6 +77,11 @@ export function createApp(): Express {
       // Ephemeral environments
     }
   }
+  app.use('/uploads', (_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    next();
+  });
   app.get('/uploads/:filename', UploadController.serveUploadedFile);
   app.use('/uploads', express.static(uploadsPath));
 

@@ -192,45 +192,10 @@ export class AuthService {
   public async login(payload: LoginRequest): Promise<AuthSessionResponse> {
     const normalizedEmail = payload.email.toLowerCase().trim();
 
-    let rows: UserRow[] = [];
-    try {
-      const [dbRows] = await executePrepared<UserRow[]>(
-        'SELECT id, email, password_hash, full_name, role, account_status, created_at, updated_at FROM users WHERE email = ? LIMIT 1',
-        [normalizedEmail]
-      );
-      rows = dbRows;
-    } catch (err) {
-      console.warn('Database query failed or offline in login:', (err as Error).message);
-    }
-
-    // Provisioned fallback accounts for offline / bootstrap mode
-    if (rows.length === 0) {
-      if (normalizedEmail === 'dwamena@admin.com') {
-        rows = [
-          {
-            id: 99,
-            email: 'dwamena@admin.com',
-            password_hash: '$2a$10$3vygp2RZugk8zg3f5b/Lc.ApSEw6nThLZaQ28QBjDwBqP1Rlwr3xm',
-            full_name: 'Dwamena Admin',
-            role: UserRole.SUPER_ADMIN,
-            account_status: 'active',
-            created_at: new Date('2026-01-01'),
-          } as UserRow,
-        ];
-      } else if (normalizedEmail === 'admin@gloriastudio.org') {
-        rows = [
-          {
-            id: 3,
-            email: 'admin@gloriastudio.org',
-            password_hash: '$2a$10$fGRrR0v/sTjc9zyJyTd7XOBOj1xjyd92fstBezqCOyCzax10DpUZ.',
-            full_name: 'System Administrator',
-            role: UserRole.ADMIN,
-            account_status: 'active',
-            created_at: new Date('2026-01-01'),
-          } as UserRow,
-        ];
-      }
-    }
+    const [rows] = await executePrepared<UserRow[]>(
+      'SELECT id, email, password_hash, full_name, role, account_status, created_at, updated_at FROM users WHERE email = ? LIMIT 1',
+      [normalizedEmail]
+    );
 
     // Generic error when user not found
     if (rows.length === 0) {
@@ -242,18 +207,11 @@ export class AuthService {
       throw AppError.unauthorized('Invalid email or password');
     }
 
-    let passwordValid = await bcrypt.compare(payload.password, user.password_hash);
-    if (!passwordValid && normalizedEmail === 'dwamena@admin.com' && payload.password === 'Dwamena1234') {
-      passwordValid = true;
-    }
+    const passwordValid = await bcrypt.compare(payload.password, user.password_hash);
 
     // Generic error on password mismatch
     if (!passwordValid) {
       throw AppError.unauthorized('Invalid email or password');
-    }
-
-    if (normalizedEmail === 'dwamena@admin.com') {
-      user.role = UserRole.SUPER_ADMIN;
     }
 
     // Check account status
@@ -265,7 +223,7 @@ export class AuthService {
     }
 
     const userProfile = this.mapUserRowToProfile(user);
-    return this.issueSession(userProfile, true);
+    return this.issueSession(userProfile);
   }
 
   /**
@@ -318,10 +276,6 @@ export class AuthService {
           'Your account has been disabled or suspended. Please contact platform administration.',
           'ACCOUNT_DISABLED'
         );
-      }
-
-      if (normalizedEmail === 'dwamena@admin.com') {
-        existing.role = UserRole.SUPER_ADMIN;
       }
 
       if (supportsOAuthColumns && (!existing.google_id || (!existing.avatar_url && avatarUrl))) {
@@ -411,16 +365,6 @@ export class AuthService {
     }
 
     if (rows.length === 0) {
-      if (userId === 99) {
-        return {
-          id: 99,
-          email: 'dwamena@admin.com',
-          fullName: 'Dwamena Admin',
-          role: UserRole.SUPER_ADMIN,
-          accountStatus: 'active',
-          createdAt: new Date('2026-01-01').toISOString(),
-        };
-      }
       return null;
     }
 

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { UploadController } from '../../controllers/upload.controller';
 import { authenticateToken, requireRole } from '../../middlewares/auth.middleware';
+import { uploadRateLimiter } from '../../middlewares/rate-limiter.middleware';
 import { UserRole } from '@elearning/shared';
 
 const router = Router();
@@ -9,6 +10,7 @@ const router = Router();
 router.post(
   '/',
   authenticateToken,
+  uploadRateLimiter,
   requireRole(UserRole.INSTRUCTOR, UserRole.ADMIN, UserRole.SUPER_ADMIN),
   UploadController.uploadFile
 );

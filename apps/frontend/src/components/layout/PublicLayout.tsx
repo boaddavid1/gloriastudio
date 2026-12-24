@@ -106,7 +106,7 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
               <div className="flex items-center space-x-2">
                 {isAuthenticated && user && (
                   <>
-                    {(user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN || user.email === 'dwamena@admin.com') ? (
+                    {(user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN) ? (
                       <Link to="/admin/dashboard">
                         <span className="text-xs px-2.5 py-1 rounded-lg bg-studio-lime text-studio-ink font-bold transition-colors flex items-center space-x-1 shadow-sm">
                           <ShieldCheck className="w-3.5 h-3.5" />
@@ -223,7 +223,7 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 px-3">
                   Your Portal
                 </p>
-                {(user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN || user.email === 'dwamena@admin.com') ? (
+                {(user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN) ? (
                   <Link
                     to="/admin/dashboard"
                     onClick={() => setMobileMenuOpen(false)}

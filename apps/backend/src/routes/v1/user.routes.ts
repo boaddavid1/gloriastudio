@@ -2,9 +2,8 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { authenticateToken, requireRole, requireSelfOrAdmin } from '../../middlewares/auth.middleware';
 import { UserRole } from '@elearning/shared';
 import { authService } from '../../services/auth.service';
+import { adminService } from '../../services/admin.service';
 import { AppError } from '../../errors/app-error';
-import { executePrepared } from '../../db/pool';
-import { RowDataPacket } from 'mysql2/promise';
 
 const router = Router();
 
@@ -47,18 +46,30 @@ router.get(
 router.patch(
   '/:id/role',
   authenticateToken,
-  requireRole(UserRole.ADMIN),
+  requireRole(UserRole.ADMIN, UserRole.SUPER_ADMIN),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const targetUserId = parseInt(req.params.id, 10);
-      const { role } = req.body;
-
-      if (!role || !Object.values(UserRole).includes(role)) {
-        throw AppError.unprocessableEntity(`Invalid role '${role}'. Supported roles: ${Object.values(UserRole).join(', ')}`);
+      if (!req.user) {
+        throw AppError.unauthorized('Authentication required');
       }
 
-      await executePrepared('UPDATE users SET role = ? WHERE id = ?', [role, targetUserId]);
-      const updated = await authService.getUserById(targetUserId);
+      const targetUserId = parseInt(req.params.id, 10);
+      if (isNaN(targetUserId)) {
+        throw AppError.badRequest('Invalid user ID');
+      }
+
+      const { role } = req.body;
+      if (!role || !Object.values(UserRole).includes(role)) {
+        throw AppError.unprocessableEntity(
+          `Invalid role '${role}'. Supported roles: ${Object.values(UserRole).join(', ')}`
+        );
+      }
+
+      const updated = await adminService.updateUser(
+        targetUserId,
+        { role },
+        { id: req.user.id, email: req.user.email, role: req.user.role }
+      );
 
       res.status(200).json({
         success: true,

@@ -9,6 +9,7 @@ import {
   AuthProvidersStatus,
 } from '@elearning/shared';
 import { AppError } from '../errors/app-error';
+import { revokeAccessToken } from '../middlewares/auth.middleware';
 import {
   googleOAuthService,
   getGoogleClientId,
@@ -118,6 +119,13 @@ export class AuthController {
 
   public static async logout(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      const authHeader = req.headers.authorization;
+      const headerToken = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+      const accessToken = req.cookies?.accessToken || headerToken;
+      if (accessToken) {
+        revokeAccessToken(accessToken, authService.getExpiresInSeconds());
+      }
+
       const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
       if (refreshToken) {
         await authService.revokeRefreshToken(refreshToken);

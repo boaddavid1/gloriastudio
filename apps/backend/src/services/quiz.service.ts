@@ -37,18 +37,60 @@ export interface OptionRow extends RowDataPacket {
 }
 
 export class QuizService {
+  private async verifyQuizAccess(
+    courseId: string | null | undefined,
+    courseStatus: string | null | undefined,
+    instructorId: number | null | undefined,
+    userId?: number,
+    userRole?: string
+  ): Promise<void> {
+    if (!userId) {
+      throw AppError.unauthorized('Authentication required');
+    }
+
+    const isOwnerOrAdmin =
+      userRole === UserRole.ADMIN ||
+      userRole === UserRole.SUPER_ADMIN ||
+      (userRole === UserRole.INSTRUCTOR && instructorId === userId);
+
+    if (courseStatus === 'draft' && !isOwnerOrAdmin) {
+      throw AppError.forbidden('This course is currently in draft status');
+    }
+
+    if (courseId && !isOwnerOrAdmin && userRole === UserRole.STUDENT) {
+      const [enrollment] = await executePrepared<RowDataPacket[]>(
+        'SELECT id FROM enrollments WHERE user_id = ? AND course_id = ? LIMIT 1',
+        [userId, courseId]
+      );
+      if (enrollment.length === 0) {
+        throw AppError.forbidden('You must enroll in this course before accessing its quizzes');
+      }
+    }
+  }
+
   /**
    * Retrieves quiz questions and options for a student without exposing is_correct.
    */
   public async getQuiz(quizIdOrLessonId: string | number, userId?: number, userRole?: string): Promise<QuizDetail> {
     const isNumeric = !isNaN(Number(quizIdOrLessonId));
-    const where = isNumeric ? 'id = ? OR module_id = ? OR lesson_id = ?' : 'module_id = ? OR lesson_id = ?';
+    const where = isNumeric
+      ? 'q.id = ? OR q.module_id = ? OR q.lesson_id = ?'
+      : 'q.module_id = ? OR q.lesson_id = ?';
     const params = isNumeric
       ? [quizIdOrLessonId, quizIdOrLessonId, quizIdOrLessonId]
       : [quizIdOrLessonId, quizIdOrLessonId];
 
     const [quizzes] = await executePrepared<QuizRow[]>(
-      `SELECT id, module_id, lesson_id, title, instructions, passing_score FROM quizzes WHERE ${where} LIMIT 1`,
+      `SELECT q.id, q.module_id, q.lesson_id, q.title, q.instructions, q.passing_score,
+              COALESCE(q.course_id, m.course_id, lm.course_id) AS course_id,
+              c.status AS course_status, c.instructor_id AS course_instructor_id
+       FROM quizzes q
+       LEFT JOIN course_modules m ON q.module_id = m.id
+       LEFT JOIN course_lessons l ON q.lesson_id = l.id
+       LEFT JOIN course_modules lm ON l.module_id = lm.id
+       LEFT JOIN courses c ON COALESCE(q.course_id, m.course_id, lm.course_id) = c.id
+       WHERE ${where}
+       LIMIT 1`,
       params
     );
 
@@ -57,6 +99,13 @@ export class QuizService {
     }
 
     const quiz = quizzes[0];
+    await this.verifyQuizAccess(
+      quiz.course_id,
+      quiz.course_status,
+      quiz.course_instructor_id,
+      userId,
+      userRole
+    );
 
     // Fetch questions
     const [questions] = await executePrepared<QuestionRow[]>(
@@ -182,14 +231,18 @@ export class QuizService {
   public async submitQuiz(
     quizId: number,
     userId: number,
-    answers: Record<string, number>
+    answers: Record<string, number>,
+    userRole: string = UserRole.STUDENT
   ): Promise<QuizAttemptResult> {
     const [quizzes] = await executePrepared<RowDataPacket[]>(
-      `SELECT q.id, q.lesson_id, q.module_id, COALESCE(q.course_id, m.course_id, lm.course_id) AS course_id, q.title, q.passing_score
+      `SELECT q.id, q.lesson_id, q.module_id, COALESCE(q.course_id, m.course_id, lm.course_id) AS course_id,
+              c.status AS course_status, c.instructor_id AS course_instructor_id,
+              q.title, q.passing_score
        FROM quizzes q
        LEFT JOIN course_modules m ON q.module_id = m.id
        LEFT JOIN course_lessons l ON q.lesson_id = l.id
        LEFT JOIN course_modules lm ON l.module_id = lm.id
+       LEFT JOIN courses c ON COALESCE(q.course_id, m.course_id, lm.course_id) = c.id
        WHERE q.id = ? LIMIT 1`,
       [quizId]
     );
@@ -199,6 +252,13 @@ export class QuizService {
     }
 
     const quiz = quizzes[0];
+    await this.verifyQuizAccess(
+      quiz.course_id,
+      quiz.course_status,
+      quiz.course_instructor_id,
+      userId,
+      userRole
+    );
 
     // Fetch all questions and correct options from database
     const [questions] = await executePrepared<QuestionRow[]>(

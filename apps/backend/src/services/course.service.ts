@@ -267,6 +267,12 @@ export class CourseService {
       [c.id]
     );
 
+    // Determine whether requester may view unpublished lessons and quiz answer keys
+    const isOwnerOrAdmin =
+      userRole === UserRole.ADMIN ||
+      userRole === UserRole.SUPER_ADMIN ||
+      (userRole === UserRole.INSTRUCTOR && c.instructor_id === userId);
+
     // Fetch lessons for modules
     const moduleIds = modules.map((m) => m.id);
     let lessons: LessonDbRow[] = [];
@@ -283,7 +289,7 @@ export class CourseService {
       );
       lessons = lessonRows;
 
-      // Fetch attached module quizzes with questions & options for curriculum inspection
+      // Fetch attached module quizzes (only expose questions/answers to course owners or admins)
       try {
         const [quizRows] = await pool.query<RowDataPacket[]>(
           `SELECT q.id, q.module_id, q.lesson_id, q.title, q.instructions, q.passing_score
@@ -296,77 +302,103 @@ export class CourseService {
           const quizIds = quizRows.map((q) => q.id);
           const quizPlaceholders = quizIds.map(() => '?').join(',');
 
-          // Fetch questions
-          const [questionRows] = await pool.query<RowDataPacket[]>(
-            `SELECT id, quiz_id, question_text, question_type, display_order, explanation
-             FROM quiz_questions
-             WHERE quiz_id IN (${quizPlaceholders})
-             ORDER BY display_order ASC`,
-            quizIds
-          );
-
-          // Fetch options
-          const questionIds = questionRows.map((q) => q.id);
-          let optionRows: RowDataPacket[] = [];
-          if (questionIds.length > 0) {
-            const qPlaceholders = questionIds.map(() => '?').join(',');
-            const [opts] = await pool.query<RowDataPacket[]>(
-              `SELECT id, question_id, option_text, is_correct, display_order
-               FROM quiz_options
-               WHERE question_id IN (${qPlaceholders})
+          if (isOwnerOrAdmin) {
+            const [questionRows] = await pool.query<RowDataPacket[]>(
+              `SELECT id, quiz_id, question_text, question_type, display_order, explanation
+               FROM quiz_questions
+               WHERE quiz_id IN (${quizPlaceholders})
                ORDER BY display_order ASC`,
-              questionIds
+              quizIds
             );
-            optionRows = opts;
-          }
 
-          const optionsByQuestion = new Map<number, any[]>();
-          for (const opt of optionRows) {
-            const qId = Number(opt.question_id);
-            const list = optionsByQuestion.get(qId) || [];
-            list.push({
-              id: Number(opt.id),
-              questionId: qId,
-              optionText: opt.option_text,
-              isCorrect: Boolean(opt.is_correct),
-              displayOrder: Number(opt.display_order),
-            });
-            optionsByQuestion.set(qId, list);
-          }
+            const questionIds = questionRows.map((q) => q.id);
+            let optionRows: RowDataPacket[] = [];
+            if (questionIds.length > 0) {
+              const qPlaceholders = questionIds.map(() => '?').join(',');
+              const [opts] = await pool.query<RowDataPacket[]>(
+                `SELECT id, question_id, option_text, is_correct, display_order
+                 FROM quiz_options
+                 WHERE question_id IN (${qPlaceholders})
+                 ORDER BY display_order ASC`,
+                questionIds
+              );
+              optionRows = opts;
+            }
 
-          const questionsByQuiz = new Map<number, any[]>();
-          for (const q of questionRows) {
-            const quizKey = Number(q.quiz_id);
-            const qKey = Number(q.id);
-            const parsed = parseQuizQuestionMetadata(String(q.question_text || ''));
-            const list = questionsByQuiz.get(quizKey) || [];
-            list.push({
-              id: qKey,
-              quizId: quizKey,
-              questionText: parsed.questionText,
-              questionType: q.question_type,
-              displayOrder: Number(q.display_order),
-              difficultyLevel: parsed.difficultyLevel,
-              moduleTitle: parsed.moduleTitle,
-              explanation: q.explanation,
-              options: optionsByQuestion.get(qKey) || [],
-            });
-            questionsByQuiz.set(quizKey, list);
-          }
-
-          for (const qr of quizRows) {
-            if (qr.module_id) {
-              const qList = questionsByQuiz.get(qr.id) || [];
-              quizzesByModule.set(qr.module_id, {
-                id: qr.id,
-                moduleId: qr.module_id,
-                lessonId: qr.lesson_id,
-                title: qr.title,
-                instructions: qr.instructions,
-                passingScore: Number(qr.passing_score),
-                totalQuestions: qList.length,
-                questions: qList,
+            const optionsByQuestion = new Map<number, any[]>();
+            for (const opt of optionRows) {
+              const qId = Number(opt.question_id);
+              const list = optionsByQuestion.get(qId) || [];
+              list.push({
+                id: Number(opt.id),
+                questionId: qId,
+                optionText: opt.option_text,
+                isCorrect: Boolean(opt.is_correct),
+                displayOrder: Number(opt.display_order),
               });
+              optionsByQuestion.set(qId, list);
+            }
+
+            const questionsByQuiz = new Map<number, any[]>();
+            for (const q of questionRows) {
+              const quizKey = Number(q.quiz_id);
+              const qKey = Number(q.id);
+              const parsed = parseQuizQuestionMetadata(String(q.question_text || ''));
+              const list = questionsByQuiz.get(quizKey) || [];
+              list.push({
+                id: qKey,
+                quizId: quizKey,
+                questionText: parsed.questionText,
+                questionType: q.question_type,
+                displayOrder: Number(q.display_order),
+                difficultyLevel: parsed.difficultyLevel,
+                moduleTitle: parsed.moduleTitle,
+                explanation: q.explanation,
+                options: optionsByQuestion.get(qKey) || [],
+              });
+              questionsByQuiz.set(quizKey, list);
+            }
+
+            for (const qr of quizRows) {
+              if (qr.module_id) {
+                const qList = questionsByQuiz.get(qr.id) || [];
+                quizzesByModule.set(qr.module_id, {
+                  id: qr.id,
+                  moduleId: qr.module_id,
+                  lessonId: qr.lesson_id,
+                  title: qr.title,
+                  instructions: qr.instructions,
+                  passingScore: Number(qr.passing_score),
+                  totalQuestions: qList.length,
+                  questions: qList,
+                });
+              }
+            }
+          } else {
+            const [countRows] = await pool.query<RowDataPacket[]>(
+              `SELECT quiz_id, COUNT(*) AS total
+               FROM quiz_questions
+               WHERE quiz_id IN (${quizPlaceholders})
+               GROUP BY quiz_id`,
+              quizIds
+            );
+            const countByQuiz = new Map<number, number>();
+            for (const cr of countRows) {
+              countByQuiz.set(Number(cr.quiz_id), Number(cr.total || 0));
+            }
+            for (const qr of quizRows) {
+              if (qr.module_id) {
+                quizzesByModule.set(qr.module_id, {
+                  id: qr.id,
+                  moduleId: qr.module_id,
+                  lessonId: qr.lesson_id,
+                  title: qr.title,
+                  instructions: qr.instructions,
+                  passingScore: Number(qr.passing_score),
+                  totalQuestions: countByQuiz.get(Number(qr.id)) || 0,
+                  questions: [],
+                });
+              }
             }
           }
         }
@@ -376,10 +408,6 @@ export class CourseService {
     }
 
     // Filter unpublished lessons for students & visitors
-    const isOwnerOrAdmin =
-      userRole === UserRole.ADMIN ||
-      userRole === UserRole.SUPER_ADMIN ||
-      (userRole === UserRole.INSTRUCTOR && c.instructor_id === userId);
     const visibleLessons = isOwnerOrAdmin ? lessons : lessons.filter((l) => Boolean(l.is_published));
 
     const lessonsByModule = new Map<string, typeof lessons>();

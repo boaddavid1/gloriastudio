@@ -116,6 +116,7 @@ export class AdminController {
         id,
         { id: req.user.id, email: req.user.email, role: req.user.role }
       );
+      res.setHeader('Cache-Control', 'no-store');
       res.status(200).json({ success: true, data: result });
     } catch (err) {
       next(err);

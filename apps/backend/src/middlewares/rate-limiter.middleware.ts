@@ -90,3 +90,9 @@ export const aiRateLimiter = createRateLimiter({
   message: 'AI request rate limit reached. Please wait a minute before making more requests.',
 });
 
+export const uploadRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 20,
+  message: 'Upload rate limit reached. Please wait a minute before uploading more files.',
+});
+

@@ -9,7 +9,6 @@ import React, {
 import { NotificationDTO, NotificationFilterParams } from '@elearning/shared';
 import { notificationClient } from '../services/notificationService';
 import { useAuth } from './AuthContext';
-import { getClientAuthToken } from '../services/apiClient';
 
 export interface ToastItem {
   id: string;
@@ -136,11 +135,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     let isSubscribed = true;
 
     const connectWebSocket = () => {
-      const token = getClientAuthToken();
-      if (!token) return;
-
       try {
-        // Resolve WebSocket URL dynamically
+        // Resolve WebSocket URL dynamically (authenticated via HttpOnly cookie)
         const isSecure = window.location.protocol === 'https:';
         const wsProtocol = isSecure ? 'wss:' : 'ws:';
         
@@ -150,7 +146,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           wsHost = `${window.location.hostname}:4000`;
         }
 
-        const wsUrl = `${wsProtocol}//${wsHost}/ws?token=${encodeURIComponent(token)}`;
+        const wsUrl = `${wsProtocol}//${wsHost}/ws`;
         const ws = new WebSocket(wsUrl);
 
         ws.onopen = () => {

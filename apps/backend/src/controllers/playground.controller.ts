@@ -6,19 +6,53 @@ import { AppError } from '../errors/app-error';
 import { notificationService } from '../services/notification.service';
 
 export class PlaygroundController {
+  private static async verifyLessonExerciseAccess(
+    courseId: string | null | undefined,
+    courseStatus: string | null | undefined,
+    instructorId: number | null | undefined,
+    userId: number,
+    userRole: UserRole
+  ): Promise<void> {
+    const isOwnerOrAdmin =
+      userRole === UserRole.ADMIN ||
+      userRole === UserRole.SUPER_ADMIN ||
+      (userRole === UserRole.INSTRUCTOR && instructorId === userId);
+
+    if (courseStatus === 'draft' && !isOwnerOrAdmin) {
+      throw AppError.forbidden('This course is currently in draft status');
+    }
+
+    if (courseId && !isOwnerOrAdmin && userRole === UserRole.STUDENT) {
+      const [enrollment] = await executePrepared<RowDataPacket[]>(
+        'SELECT id FROM enrollments WHERE user_id = ? AND course_id = ? LIMIT 1',
+        [userId, courseId]
+      );
+      if (enrollment.length === 0) {
+        throw AppError.forbidden('You must enroll in this course before accessing its exercises');
+      }
+    }
+  }
+
   public static async getExercise(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      if (!req.user) {
+        throw AppError.unauthorized('Authentication required');
+      }
+
       const { lessonId } = req.params;
       if (!lessonId) {
         throw AppError.badRequest('lessonId parameter is required');
       }
 
       const [rows] = await executePrepared<RowDataPacket[]>(
-        `SELECT id, lesson_id AS lessonId, title, instructions, 
-                initial_html AS initialHtml, initial_css AS initialCss, initial_js AS initialJs,
-                test_rubric
-         FROM code_exercises 
-         WHERE lesson_id = ? 
+        `SELECT ce.id, ce.lesson_id AS lessonId, ce.title, ce.instructions, 
+                ce.initial_html AS initialHtml, ce.initial_css AS initialCss, ce.initial_js AS initialJs,
+                ce.test_rubric, cm.course_id AS courseId, c.status AS courseStatus, c.instructor_id AS instructorId
+         FROM code_exercises ce
+         LEFT JOIN course_lessons cl ON ce.lesson_id = cl.id
+         LEFT JOIN course_modules cm ON cl.module_id = cm.id
+         LEFT JOIN courses c ON cm.course_id = c.id
+         WHERE ce.lesson_id = ? 
          LIMIT 1`,
         [lessonId]
       );
@@ -28,6 +62,13 @@ export class PlaygroundController {
       }
 
       const ex = rows[0];
+      await PlaygroundController.verifyLessonExerciseAccess(
+        ex.courseId,
+        ex.courseStatus,
+        ex.instructorId,
+        req.user.id,
+        req.user.role
+      );
 
       res.status(200).json({
         success: true,
@@ -55,6 +96,28 @@ export class PlaygroundController {
       }
 
       const validated = await SaveExerciseSubmissionSchema.parseAsync(req.body);
+
+      const [exRows] = await executePrepared<RowDataPacket[]>(
+        `SELECT ce.id, cm.course_id AS courseId, c.status AS courseStatus, c.instructor_id AS instructorId
+         FROM code_exercises ce
+         LEFT JOIN course_lessons cl ON ce.lesson_id = cl.id
+         LEFT JOIN course_modules cm ON cl.module_id = cm.id
+         LEFT JOIN courses c ON cm.course_id = c.id
+         WHERE ce.id = ? LIMIT 1`,
+        [validated.exerciseId]
+      );
+
+      if (exRows.length === 0) {
+        throw AppError.notFound(`Code exercise #${validated.exerciseId} not found`);
+      }
+
+      await PlaygroundController.verifyLessonExerciseAccess(
+        exRows[0].courseId,
+        exRows[0].courseStatus,
+        exRows[0].instructorId,
+        req.user.id,
+        req.user.role
+      );
 
       const [result] = await executePrepared<ResultSetHeader>(
         `INSERT INTO exercise_submissions (exercise_id, user_id, submitted_html, submitted_css, submitted_js, status)

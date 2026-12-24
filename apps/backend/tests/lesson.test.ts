@@ -212,6 +212,11 @@ describe('Phase 4: E-Learning, Interactive Video, Code Playground & Progress API
   });
 
   describe('3. Authoritative Quiz Evaluation & Security', () => {
+    it('GET /api/v1/quizzes/:id requires authentication', async () => {
+      const res = await request(app).get('/api/v1/quizzes/1');
+      expect(res.status).toBe(401);
+    });
+
     it('GET /api/v1/quizzes/:id strictly omits is_correct from question options', async () => {
       vi.spyOn(quizService, 'getQuiz').mockResolvedValue({
         id: 1,
@@ -236,7 +241,9 @@ describe('Phase 4: E-Learning, Interactive Video, Code Playground & Progress API
         ],
       });
 
-      const res = await request(app).get('/api/v1/quizzes/1');
+      const res = await request(app)
+        .get('/api/v1/quizzes/1')
+        .set('Authorization', `Bearer ${studentToken}`);
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       const options = res.body.data.questions[0].options;

@@ -74,7 +74,7 @@ export const AdminPortalShell: React.FC<AdminPortalShellProps> = ({
 }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN || user?.email === 'dwamena@admin.com';
+  const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);

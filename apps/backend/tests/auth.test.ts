@@ -3,6 +3,7 @@ import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import { createApp } from '../src/app';
 import { authService } from '../src/services/auth.service';
+import { adminService } from '../src/services/admin.service';
 import { googleOAuthService } from '../src/services/google-oauth.service';
 import { enrollmentService } from '../src/services/enrollment.service';
 import { env } from '../src/config/env';
@@ -329,6 +330,27 @@ describe('Auth & RBAC Endpoints (/api/v1/auth & /api/v1/users)', () => {
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('ROLE_FORBIDDEN');
     });
+
+    it('should reject ADMIN attempting to escalate a user to super_admin via PATCH /api/v1/users/:id/role', async () => {
+      const adminToken = authService.generateAccessToken({
+        id: 3,
+        email: 'admin@gloriastudio.org',
+        role: UserRole.ADMIN,
+        fullName: 'System Admin',
+        accountStatus: 'active',
+      });
+
+      vi.spyOn(adminService, 'updateUser').mockRejectedValue(
+        AppError.forbidden('Only Super Administrators can promote users to super_admin')
+      );
+
+      const res = await request(app)
+        .patch('/api/v1/users/2/role')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ role: 'super_admin' });
+
+      expect(res.status).toBe(403);
+    });
   });
 
   describe('CSRF Protection & Rate Limiting', () => {
@@ -344,11 +366,35 @@ describe('Auth & RBAC Endpoints (/api/v1/auth & /api/v1/users)', () => {
       const res = await request(app)
         .post('/api/v1/enrollments')
         .set('Cookie', [`accessToken=${studentToken}`, 'XSRF-TOKEN=secret_csrf_cookie'])
-        // omitting X-XSRF-TOKEN or X-Requested-With header
+        // sending X-Requested-With alone must NOT bypass CSRF token validation
+        .set('X-Requested-With', 'XMLHttpRequest')
         .send({ courseId: 'fullstack-cloud-systems' });
 
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('CSRF_VALIDATION_FAILED');
+    });
+
+    it('should revoke active access token immediately upon logout', async () => {
+      const token = authService.generateAccessToken({
+        id: 22,
+        email: 'logout@student.org',
+        role: UserRole.STUDENT,
+        fullName: 'Logout Tester',
+        accountStatus: 'active',
+      });
+
+      vi.spyOn(authService, 'revokeRefreshToken').mockResolvedValue();
+
+      const logoutRes = await request(app)
+        .post('/api/v1/auth/logout')
+        .set('Authorization', `Bearer ${token}`);
+      expect(logoutRes.status).toBe(200);
+
+      const meRes = await request(app)
+        .get('/api/v1/auth/me')
+        .set('Authorization', `Bearer ${token}`);
+      expect(meRes.status).toBe(401);
+      expect(meRes.body.error.code).toBe('TOKEN_REVOKED');
     });
 
     it('should allow cookie-authenticated mutating request with matching X-XSRF-TOKEN', async () => {

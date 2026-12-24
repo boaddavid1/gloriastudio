@@ -2,7 +2,9 @@ import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
-import { UserRole } from '@elearning/shared';
+import { AccountStatus, UserRole } from '@elearning/shared';
+import { isAllowedFrontendOrigin } from '../services/google-oauth.service';
+import { isTokenOrUserRevoked } from '../middlewares/auth.middleware';
 
 interface AuthenticatedSocket extends WebSocket {
   userId: number;
@@ -40,18 +42,23 @@ export class RealtimeServer {
       path: '/ws',
       verifyClient: (info: any, callback: any) => {
         try {
-          const url = new URL(info.req.url || '', `http://${info.req.headers.host}`);
-          let token = url.searchParams.get('token');
+          const origin = info.origin as string | undefined;
+          if (origin && !isAllowedFrontendOrigin(origin)) {
+            callback(false, 403, 'Forbidden: Origin not allowed');
+            return;
+          }
 
-          // Fallback to Authorization header
-          if (!token && info.req.headers.authorization) {
+          let token: string | undefined;
+
+          // Authorization header
+          if (info.req.headers.authorization) {
             const parts = info.req.headers.authorization.split(' ');
             if (parts.length === 2 && parts[0] === 'Bearer') {
               token = parts[1];
             }
           }
 
-          // Fallback to cookies
+          // HttpOnly accessToken cookie
           if (!token && info.req.headers.cookie) {
             const cookies = Object.fromEntries(
               info.req.headers.cookie.split(';').map((c: string) => {
@@ -59,7 +66,7 @@ export class RealtimeServer {
                 return [k, decodeURIComponent(v.join('='))];
               })
             );
-            token = cookies['access_token'];
+            token = cookies['accessToken'];
           }
 
           if (!token) {
@@ -73,11 +80,23 @@ export class RealtimeServer {
             sub?: number;
             email: string;
             role: UserRole;
+            accountStatus?: AccountStatus;
+            iat?: number;
           };
 
           const resolvedUserId = decoded.userId || decoded.id || decoded.sub;
           if (!resolvedUserId) {
             callback(false, 401, 'Unauthorized: Invalid token payload');
+            return;
+          }
+
+          if (isTokenOrUserRevoked(token, Number(resolvedUserId), decoded.iat)) {
+            callback(false, 401, 'Unauthorized: Session has been revoked');
+            return;
+          }
+
+          if (decoded.accountStatus && decoded.accountStatus !== 'active') {
+            callback(false, 403, 'Forbidden: Account is disabled or suspended');
             return;
           }
 

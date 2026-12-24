@@ -32,15 +32,15 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction):
   if (hasCookieAuth) {
     const headerCsrfToken = req.headers['x-xsrf-token'] || req.headers['x-csrf-token'];
     const cookieCsrfToken = req.cookies?.['XSRF-TOKEN'];
-    const hasRequestedWith = req.headers['x-requested-with'] === 'XMLHttpRequest';
 
-    // Must have matching double-submit cookie or trusted X-Requested-With header
+    // Require strict double-submit CSRF token matching on cookie-authenticated mutations
     const tokenMatches =
-      Boolean(headerCsrfToken) &&
-      Boolean(cookieCsrfToken) &&
+      typeof headerCsrfToken === 'string' &&
+      typeof cookieCsrfToken === 'string' &&
+      headerCsrfToken.length > 0 &&
       headerCsrfToken === cookieCsrfToken;
 
-    if (!tokenMatches && !hasRequestedWith) {
+    if (!tokenMatches) {
       return next(
         AppError.forbidden(
           'Cross-Site Request Forgery (CSRF) validation failed. Request rejected.',

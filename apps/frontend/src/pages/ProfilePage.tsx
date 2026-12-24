@@ -175,8 +175,7 @@ export const ProfilePage: React.FC = () => {
   // Role determinations
   const isSuperAdmin =
     role === UserRole.SUPER_ADMIN ||
-    role === UserRole.ADMIN ||
-    user?.email === 'dwamena@admin.com';
+    role === UserRole.ADMIN;
   const isInstructor = role === UserRole.INSTRUCTOR;
   const isStudent = !isSuperAdmin && !isInstructor;
 
@@ -192,7 +191,7 @@ export const ProfilePage: React.FC = () => {
   const email =
     user?.email ||
     (isSuperAdmin
-      ? 'dwamena@admin.com'
+      ? 'admin@vanguardstudio.org'
       : isInstructor
       ? 'instructor@vanguardstudio.org'
       : 'student@vanguardstudio.org');
