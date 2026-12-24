@@ -72,7 +72,7 @@ export const envSchema = z.object({
   SMTP_SECURE: z
     .string()
     .optional()
-    .transform((val) => val === 'true'),
+    .transform((val) => (val === undefined || val.trim() === '' ? undefined : val.trim().toLowerCase() === 'true')),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
 });
