@@ -379,7 +379,7 @@ export const PublicCourseExplorer: React.FC = () => {
         }
         .ael-strip {
           display: grid;
-          grid-template-columns: repeat(4, 1fr);
+          grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 12px;
           margin: 14px auto 0;
         }
@@ -410,10 +410,6 @@ export const PublicCourseExplorer: React.FC = () => {
         }
         .ael-s.d {
           background: var(--ink);
-          color: #fff;
-        }
-        .ael-s.b {
-          background: linear-gradient(180deg, #2d7fe0, #8cc8f6);
           color: #fff;
         }
         .ael-sec {
@@ -1107,14 +1103,6 @@ export const PublicCourseExplorer: React.FC = () => {
           <div className="ael-s l">
             <span>Courses</span>
             <big id="n1">{courses.length}</big>
-          </div>
-          <div className="ael-s">
-            <span>Expert tutors</span>
-            <big>{courses.length > 0 ? new Set(courses.map((c) => c.tutor)).size : 0}</big>
-          </div>
-          <div className="ael-s b">
-            <span>Students learning</span>
-            <big>{courses.reduce((acc, c) => acc + (c.students || 0), 0)}</big>
           </div>
           <div className="ael-s d">
             <span>Average rating</span>

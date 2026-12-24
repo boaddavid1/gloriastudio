@@ -53,13 +53,13 @@ describe('Courses Page (Public & Authenticated)', () => {
       expect(screen.getByRole('tab', { name: 'Languages' })).toBeInTheDocument();
     });
 
-    it('renders highlights strip with dynamic metrics', () => {
+    it('renders highlights strip with Courses and Average rating metrics only', () => {
       renderPublicPage();
       const highlights = screen.getByRole('region', { name: /Highlights/i });
       expect(highlights).toHaveTextContent('Courses');
-      expect(highlights).toHaveTextContent('Expert tutors');
-      expect(highlights).toHaveTextContent('Students learning');
       expect(highlights).toHaveTextContent('Average rating');
+      expect(highlights).not.toHaveTextContent('Expert tutors');
+      expect(highlights).not.toHaveTextContent('Students learning');
     });
 
     it('displays production empty state when no courses are published yet', () => {
