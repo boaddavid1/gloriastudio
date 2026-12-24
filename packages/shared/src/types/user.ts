@@ -19,6 +19,7 @@ export interface AuthProvidersStatus {
   googleEnabled: boolean;
   googleRedirectEnabled: boolean;
   googleClientId?: string;
+  emailConfigured?: boolean;
 }
 
 export interface AuthTokens {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { AuthService } from '../../services/authService';
@@ -8,8 +8,23 @@ export const ForgotPasswordPage: React.FC = () => {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [serverMessage, setServerMessage] = useState<string | null>(null);
+  const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    AuthService.getProviders()
+      .then((status) => {
+        if (active && typeof status.emailConfigured === 'boolean') {
+          setEmailConfigured(status.emailConfigured);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,6 +123,26 @@ export const ForgotPasswordPage: React.FC = () => {
                 Enter your registered academic email address and we will send secure password
                 recovery instructions.
               </p>
+
+              {emailConfigured === false && (
+                <div
+                  className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1"
+                  role="status"
+                >
+                  <div className="flex items-center space-x-1.5 font-semibold text-amber-900">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Email Delivery Not Configured</span>
+                  </div>
+                  <p className="text-[12px] leading-relaxed">
+                    The server has not configured SMTP or Resend environment variables yet. Add{' '}
+                    <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">SMTP_HOST</code>,{' '}
+                    <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">SMTP_USER</code>,{' '}
+                    and{' '}
+                    <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">SMTP_PASS</code>{' '}
+                    in your deployment environment and redeploy.
+                  </p>
+                </div>
+              )}
 
               <form onSubmit={handleSubmit} noValidate>
                 <label className="auth-field">

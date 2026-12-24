@@ -12,6 +12,7 @@ import {
 } from '@elearning/shared';
 import { AppError } from '../errors/app-error';
 import { revokeAccessToken } from '../middlewares/auth.middleware';
+import { emailService } from '../services/email.service';
 import {
   googleOAuthService,
   getGoogleClientId,
@@ -151,6 +152,7 @@ export class AuthController {
         googleEnabled: isGoogleIdTokenConfigured(),
         googleRedirectEnabled: isGoogleRedirectConfigured(),
         ...(clientId ? { googleClientId: clientId } : {}),
+        emailConfigured: emailService.isConfigured(),
       };
 
       res.status(200).json({

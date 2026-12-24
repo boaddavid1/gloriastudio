@@ -408,6 +408,13 @@ export class AuthService {
     email: string,
     frontendOrigin: string
   ): Promise<{ message: string }> {
+    if (env.NODE_ENV === 'production' && !emailService.isConfigured()) {
+      throw AppError.serviceUnavailable(
+        'Email delivery is not configured on the server yet. Please configure SMTP or Resend credentials in environment variables.',
+        'EMAIL_SERVICE_UNCONFIGURED'
+      );
+    }
+
     const genericResponse = {
       message:
         'If an active account exists for that email address, password recovery instructions have been sent.',

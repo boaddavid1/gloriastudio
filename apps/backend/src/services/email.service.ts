@@ -1,4 +1,4 @@
-import nodemailer, { Transporter } from 'nodemailer';
+import nodemailer, { Transporter, TransportOptions } from 'nodemailer';
 import { env } from '../config/env';
 
 function isConfiguredValue(val?: string): boolean {
@@ -49,37 +49,73 @@ export class EmailService {
     return this.isResendConfigured() || this.isSmtpConfigured();
   }
 
-  private getFromAddress(): string {
-    if (isConfiguredValue(env.EMAIL_FROM)) {
-      return env.EMAIL_FROM!.trim();
+  private stripOuterQuotes(val: string): string {
+    const trimmed = val.trim();
+    if (
+      (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'"))
+    ) {
+      return trimmed.slice(1, -1).trim();
     }
-    if (this.isSmtpConfigured() && isConfiguredValue(env.SMTP_USER)) {
-      return `Vanguard Studio <${env.SMTP_USER!.trim()}>`;
+    return trimmed;
+  }
+
+  private getSmtpPassword(): string {
+    const raw = this.stripOuterQuotes(env.SMTP_PASS || '');
+    const host = (env.SMTP_HOST || '').trim().toLowerCase();
+    const compact = raw.replace(/\s+/g, '');
+    if (host.includes('gmail') && compact.length === 16) {
+      return compact;
+    }
+    return raw;
+  }
+
+  private getFromAddress(): string {
+    const smtpUser = isConfiguredValue(env.SMTP_USER)
+      ? this.stripOuterQuotes(env.SMTP_USER!)
+      : '';
+    const smtpHost = (env.SMTP_HOST || '').trim().toLowerCase();
+
+    if (isConfiguredValue(env.EMAIL_FROM)) {
+      const configuredFrom = this.stripOuterQuotes(env.EMAIL_FROM!);
+      // Gmail SMTP rejects or drops messages when From domain doesn't match authenticated Gmail user
+      if (this.isSmtpConfigured() && smtpHost.includes('gmail') && smtpUser) {
+        if (!configuredFrom.toLowerCase().includes(smtpUser.toLowerCase())) {
+          return `Vanguard Studio <${smtpUser}>`;
+        }
+      }
+      return configuredFrom;
+    }
+    if (this.isSmtpConfigured() && smtpUser) {
+      return `Vanguard Studio <${smtpUser}>`;
     }
     return 'Vanguard Studio <onboarding@resend.dev>';
   }
 
-  private getSmtpTransporter(): Transporter {
+  private createSmtpTransport(port: number, secure: boolean): Transporter {
+    return nodemailer.createTransport({
+      host: this.stripOuterQuotes(env.SMTP_HOST!),
+      port,
+      secure,
+      family: 4,
+      auth: {
+        user: this.stripOuterQuotes(env.SMTP_USER!),
+        pass: this.getSmtpPassword(),
+      },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
+    } as TransportOptions);
+  }
+
+  public getSmtpTransporter(): Transporter {
     if (this.smtpTransporter) {
       return this.smtpTransporter;
     }
 
     const port = env.SMTP_PORT || 465;
     const secure = env.SMTP_SECURE !== undefined ? env.SMTP_SECURE : port === 465;
-
-    this.smtpTransporter = nodemailer.createTransport({
-      host: env.SMTP_HOST!.trim(),
-      port,
-      secure,
-      auth: {
-        user: env.SMTP_USER!.trim(),
-        pass: env.SMTP_PASS!.trim(),
-      },
-      connectionTimeout: 8000,
-      greetingTimeout: 8000,
-      socketTimeout: 10000,
-    });
-
+    this.smtpTransporter = this.createSmtpTransport(port, secure);
     return this.smtpTransporter;
   }
 
@@ -95,7 +131,7 @@ export class EmailService {
         const res = await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${env.RESEND_API_KEY!.trim()}`,
+            Authorization: `Bearer ${this.stripOuterQuotes(env.RESEND_API_KEY!)}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -121,6 +157,10 @@ export class EmailService {
     }
 
     if (this.isSmtpConfigured()) {
+      const primaryPort = env.SMTP_PORT || 465;
+      const primarySecure =
+        env.SMTP_SECURE !== undefined ? env.SMTP_SECURE : primaryPort === 465;
+
       try {
         const transporter = this.getSmtpTransporter();
         await transporter.sendMail({
@@ -132,7 +172,37 @@ export class EmailService {
         });
         return { sent: true, provider: 'smtp' };
       } catch (err) {
-        console.warn('[EmailService] SMTP delivery failed:', (err as Error).message);
+        const errMsg = (err as Error).message;
+        const errCode = (err as { code?: string }).code || '';
+        console.warn(
+          `[EmailService] Primary SMTP (${primaryPort}) failed (${errCode}): ${errMsg}`
+        );
+
+        // Fallback between 465 (SMTPS) and 587 (STARTTLS) on network/connection failures
+        const isConnectionErr =
+          ['ETIMEDOUT', 'ECONNREFUSED', 'ESOCKET', 'ECONNECTION'].includes(errCode) ||
+          /timeout|connection/i.test(errMsg);
+        if (isConnectionErr && (primaryPort === 465 || primaryPort === 587)) {
+          const fallbackPort = primaryPort === 465 ? 587 : 465;
+          const fallbackSecure = fallbackPort === 465;
+          try {
+            const fallbackTransport = this.createSmtpTransport(fallbackPort, fallbackSecure);
+            await fallbackTransport.sendMail({
+              from,
+              to: options.to,
+              subject: options.subject,
+              html: options.html,
+              text: options.text,
+            });
+            this.smtpTransporter = fallbackTransport;
+            return { sent: true, provider: 'smtp' };
+          } catch (fallbackErr) {
+            console.warn(
+              `[EmailService] Fallback SMTP (${fallbackPort}) failed:`,
+              (fallbackErr as Error).message
+            );
+          }
+        }
         return { sent: false, provider: 'smtp' };
       }
     }
