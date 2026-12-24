@@ -27,4 +27,20 @@ export const GoogleCredentialRequestSchema = z.object({
 
 export type GoogleCredentialRequest = z.infer<typeof GoogleCredentialRequestSchema>;
 
+export const ForgotPasswordRequestSchema = z.object({
+  email: z.string().email('Please enter a valid registered email address').max(255),
+});
+
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequestSchema>;
+
+export const ResetPasswordRequestSchema = z.object({
+  token: z.string().min(16, 'A valid recovery token is required').max(512),
+  newPassword: z
+    .string()
+    .min(8, 'New password must be at least 8 characters')
+    .max(100, 'New password must not exceed 100 characters'),
+});
+
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
+
 

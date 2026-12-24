@@ -11,9 +11,10 @@ import {
   AuthProvider,
   AuthSessionResponse,
 } from '@elearning/shared';
-import { executePrepared } from '../db/pool';
+import { executePrepared, pool } from '../db/pool';
 import { env } from '../config/env';
 import { AppError } from '../errors/app-error';
+import { revokeUserSessions } from '../middlewares/auth.middleware';
 
 export interface UserRow extends RowDataPacket {
   id: number;
@@ -379,6 +380,142 @@ export class AuthService {
     await executePrepared('UPDATE refresh_tokens SET revoked = 1 WHERE token_hash = ?', [
       hashedToken,
     ]);
+  }
+
+  /**
+   * Creates a short-lived password reset token (15 min) and dispatches recovery email if configured.
+   * Uses generic response messaging to avoid disclosing account existence.
+   */
+  public async requestPasswordReset(
+    email: string,
+    frontendOrigin: string
+  ): Promise<{ message: string }> {
+    const genericResponse = {
+      message:
+        'If an active account exists for that email address, password recovery instructions have been sent.',
+    };
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const [rows] = await executePrepared<UserRow[]>(
+      'SELECT id, email, full_name, account_status FROM users WHERE email = ? LIMIT 1',
+      [normalizedEmail]
+    );
+
+    if (rows.length === 0 || rows[0].account_status !== 'active') {
+      return genericResponse;
+    }
+
+    const user = rows[0];
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await executePrepared('UPDATE password_reset_tokens SET used = 1 WHERE user_id = ? AND used = 0', [
+      user.id,
+    ]);
+    await executePrepared(
+      'INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
+      [user.id, tokenHash, expiresAt]
+    );
+
+    const resetUrl = `${frontendOrigin.replace(/\/+$/, '')}/reset-password?token=${encodeURIComponent(rawToken)}`;
+    const resendApiKey = env.RESEND_API_KEY?.trim();
+
+    if (resendApiKey) {
+      const fromAddress = env.EMAIL_FROM?.trim() || 'Vanguard Studio <onboarding@resend.dev>';
+      try {
+        await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: fromAddress,
+            to: [user.email],
+            subject: 'Reset your Vanguard Studio password',
+            html: `<p>Hello ${user.full_name},</p><p>We received a request to reset your Vanguard Studio password. Click the link below within 15 minutes to set a new password:</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>If you did not request this, you can safely ignore this email.</p>`,
+          }),
+          signal: AbortSignal.timeout(10000),
+        });
+      } catch (err) {
+        console.warn('[PasswordReset] Email dispatch failed:', (err as Error).message);
+      }
+    } else if (env.NODE_ENV !== 'production') {
+      console.info(`[PasswordReset] Recovery link for ${user.email}: ${resetUrl}`);
+    }
+
+    return genericResponse;
+  }
+
+  /**
+   * Validates a password reset token, updates the user's password, and revokes existing sessions.
+   */
+  public async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+    const tokenHash = crypto.createHash('sha256').update(token.trim()).digest('hex');
+
+    const [tokenRows] = await executePrepared<RowDataPacket[]>(
+      `SELECT id, user_id, expires_at, used
+       FROM password_reset_tokens
+       WHERE token_hash = ?
+       LIMIT 1`,
+      [tokenHash]
+    );
+
+    if (tokenRows.length === 0) {
+      throw AppError.badRequest(
+        'This password recovery token is invalid or has expired. Please request a new link.',
+        undefined,
+        'RESET_TOKEN_INVALID'
+      );
+    }
+
+    const record = tokenRows[0];
+    if (Boolean(record.used) || new Date(record.expires_at).getTime() < Date.now()) {
+      throw AppError.badRequest(
+        'This password recovery token is invalid or has expired. Please request a new link.',
+        undefined,
+        'RESET_TOKEN_EXPIRED'
+      );
+    }
+
+    const [userRows] = await executePrepared<UserRow[]>(
+      'SELECT id, account_status FROM users WHERE id = ? LIMIT 1',
+      [record.user_id]
+    );
+
+    if (userRows.length === 0 || userRows[0].account_status !== 'active') {
+      throw AppError.forbidden(
+        'Your account is not eligible for password reset. Please contact platform administration.',
+        'ACCOUNT_DISABLED'
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.execute('UPDATE users SET password_hash = ? WHERE id = ?', [
+        passwordHash,
+        record.user_id,
+      ]);
+      await conn.execute('UPDATE password_reset_tokens SET used = 1 WHERE id = ?', [record.id]);
+      await conn.execute('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?', [
+        record.user_id,
+      ]);
+      await conn.commit();
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+
+    revokeUserSessions(Number(record.user_id));
+
+    return {
+      message: 'Your password has been reset successfully. You can now sign in with your new password.',
+    };
   }
 }
 

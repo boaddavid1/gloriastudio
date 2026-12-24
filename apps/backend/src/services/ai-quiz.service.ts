@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { executePrepared, pool } from '../db/pool';
 import { AppError } from '../errors/app-error';
@@ -58,6 +59,20 @@ const LEVEL_RANK: Record<QuizDifficultyLevel, number> = {
   Intermediate: 1,
   Advanced: 2,
 };
+
+export function shuffleGeneratedOptions(options: GeneratedOption[]): GeneratedOption[] {
+  const copy = options.map((o) => ({ ...o }));
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy.map((o, idx) => ({
+    ...o,
+    displayOrder: idx + 1,
+  }));
+}
 
 export function getLevelDistributionCounts(
   targetCount: number,
@@ -231,6 +246,7 @@ export class AiQuizService {
     const systemPrompt = `You are an elite academic curriculum designer and pedagogical assessment expert for the Vanguard Studio E-Learning platform.
 Your task is to generate rigorous, technically authentic multiple-choice quiz questions to evaluate student comprehension.
 Every question must have exactly 4 choices with exactly 1 correct answer.
+Vary which option (1, 2, 3, or 4) is marked isCorrect across questions so the correct answer is evenly distributed across A, B, C, and D—never put all correct answers in Option A.
 Every question MUST declare its difficultyLevel ("Beginner", "Intermediate", or "Advanced") and moduleTitle.
 Provide a clear, educational explanation for each question explaining why the correct answer is right.`;
 
@@ -272,9 +288,9 @@ Return strictly a valid JSON object matching this schema:
       "displayOrder": 1,
       "explanation": "Why this answer is correct...",
       "options": [
-        { "optionText": "Option A text", "isCorrect": true, "displayOrder": 1 },
+        { "optionText": "Option A text", "isCorrect": false, "displayOrder": 1 },
         { "optionText": "Option B text", "isCorrect": false, "displayOrder": 2 },
-        { "optionText": "Option C text", "isCorrect": false, "displayOrder": 3 },
+        { "optionText": "Option C text", "isCorrect": true, "displayOrder": 3 },
         { "optionText": "Option D text", "isCorrect": false, "displayOrder": 4 }
       ]
     }
@@ -488,8 +504,9 @@ Return strictly a valid JSON object matching this schema:
           q.options[0].isCorrect = true;
         }
 
-        for (let oIdx = 0; oIdx < q.options.length; oIdx++) {
-          const opt = q.options[oIdx];
+        const shuffledOptions = shuffleGeneratedOptions(q.options);
+        for (let oIdx = 0; oIdx < shuffledOptions.length; oIdx++) {
+          const opt = shuffledOptions[oIdx];
           optPlaceholders.push('(?, ?, ?, ?)');
           optParams.push(questionId, opt.optionText, opt.isCorrect ? 1 : 0, oIdx + 1);
         }
@@ -671,20 +688,16 @@ Return strictly a valid JSON object matching this schema:
       const templatesForLevel = levelTemplates[bp.difficultyLevel];
       const tpl = templatesForLevel[i % templatesForLevel.length];
 
-      const rawChoices = [
-        { optionText: tpl.correct(modTitle), isCorrect: true },
-        ...tpl.distractors(modTitle).map((text) => ({ optionText: text, isCorrect: false })),
+      const rawChoices: GeneratedOption[] = [
+        { optionText: tpl.correct(modTitle), isCorrect: true, displayOrder: 1 },
+        ...tpl.distractors(modTitle).map((text, idx) => ({
+          optionText: text,
+          isCorrect: false,
+          displayOrder: idx + 2,
+        })),
       ];
 
-      const shift = i % rawChoices.length;
-      const rotated = rawChoices.map((_, idx) => {
-        const chosen = rawChoices[(idx + shift) % rawChoices.length];
-        return {
-          optionText: chosen.optionText,
-          isCorrect: chosen.isCorrect,
-          displayOrder: idx + 1,
-        };
-      });
+      const shuffled = shuffleGeneratedOptions(rawChoices);
 
       return {
         questionText: tpl.stem(modTitle, summary),
@@ -693,7 +706,7 @@ Return strictly a valid JSON object matching this schema:
         explanation: tpl.explanation(modTitle, summary),
         difficultyLevel: bp.difficultyLevel,
         moduleTitle: bp.moduleTitle,
-        options: rotated,
+        options: shuffled,
       };
     });
 

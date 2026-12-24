@@ -598,5 +598,50 @@ describe('Auth & RBAC Endpoints (/api/v1/auth & /api/v1/users)', () => {
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
   });
+
+  describe('Password Recovery Endpoints (/api/v1/auth/forgot-password & /reset-password)', () => {
+    it('POST /api/v1/auth/forgot-password validates email format', async () => {
+      const res = await request(app).post('/api/v1/auth/forgot-password').send({ email: 'not-an-email' });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('POST /api/v1/auth/forgot-password returns generic 200 message', async () => {
+      vi.spyOn(authService, 'requestPasswordReset').mockResolvedValue({
+        message: 'If an active account exists for that email address, password recovery instructions have been sent.',
+      });
+
+      const res = await request(app)
+        .post('/api/v1/auth/forgot-password')
+        .send({ email: 'learner@vanguardstudio.org' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.message).toContain('If an active account exists');
+    });
+
+    it('POST /api/v1/auth/reset-password validates token and password length', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/reset-password')
+        .send({ token: 'short', newPassword: '123' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('POST /api/v1/auth/reset-password updates password when token is valid', async () => {
+      vi.spyOn(authService, 'resetPassword').mockResolvedValue({
+        message: 'Your password has been reset successfully. You can now sign in with your new password.',
+      });
+
+      const res = await request(app)
+        .post('/api/v1/auth/reset-password')
+        .send({ token: 'a'.repeat(64), newPassword: 'NewSecurePassword123!' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.message).toContain('reset successfully');
+    });
+  });
 });
 

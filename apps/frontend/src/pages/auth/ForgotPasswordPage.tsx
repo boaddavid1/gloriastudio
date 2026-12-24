@@ -1,110 +1,194 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Mail, ArrowLeft, CheckCircle2, AlertTriangle } from 'lucide-react';
-import { Input } from '../../components/ui/Input';
-import { Button } from '../../components/ui/Button';
+import { AlertTriangle } from 'lucide-react';
+import { AuthService } from '../../services/authService';
 
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const [serverMessage, setServerMessage] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError('Please provide a valid registered email address');
+    setRequestError(null);
+
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setEmailError('Email address is required');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setEmailError('Please provide a valid registered email address');
       return;
     }
 
-    setError(null);
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+    setEmailError(null);
+    setIsSubmitting(true);
+    try {
+      const res = await AuthService.forgotPassword(trimmed);
+      setServerMessage(
+        res?.message ||
+          `If an active account exists for ${trimmed}, password recovery instructions have been sent.`
+      );
       setIsSubmitted(true);
-    }, 600);
+    } catch (err: unknown) {
+      setRequestError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to process password recovery request right now. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div className="min-h-[80vh] flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md space-y-4 text-center">
-        <Link to="/" className="inline-flex items-center space-x-2.5">
-          <div className="p-2 rounded-xl bg-electric-600/10 border border-electric-500/20 text-electric-400">
-            <BookOpen className="w-6 h-6" />
-          </div>
-          <span className="text-xl font-extrabold text-white tracking-tight">VANGUARD STUDIO</span>
+    <div className="auth-wrap font-tight selection:bg-studio-lime selection:text-studio-ink">
+      {/* Left Branding & Highlights Panel */}
+      <aside className="auth-side">
+        <Link to="/" className="auth-logo">
+          <svg width="22" height="18" viewBox="0 0 22 18" fill="#fff" aria-hidden="true">
+            <path d="M7 0l7 12H8.5L5 6 0 15 3 18l4-7zM15 3l7 13h-5z" />
+          </svg>
+          <span className="font-extrabold tracking-tight">VANGUARD</span>
+          <span className="mono text-[10px] px-1.5 py-0.5 rounded bg-white/20 ml-1">STUDIO</span>
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight text-white">
-          Reset Account Password
-        </h1>
-        <p className="text-xs text-slate-400">
-          Enter your registered email address to receive secure recovery instructions.
-        </p>
-      </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
-        <div className="bg-surface-900 border border-surface-700/80 rounded-2xl p-6 sm:p-8 shadow-card space-y-6">
-          <div className="p-3.5 rounded-xl bg-surface-950/80 border border-surface-700/80 text-xs text-slate-300 flex items-start space-x-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-semibold text-white">Password Recovery Service: </span>
-              <span className="text-slate-400">
-                In Phase 3, password reset tokens and transactional email delivery (<code className="text-slate-300 font-mono">POST /api/v1/auth/forgot-password</code>) will be wired.
-              </span>
-            </div>
+        <div>
+          <h2 className="auth-side-title">
+            Recover access to your <span>workspace</span>
+          </h2>
+          <p>
+            Request a time-limited recovery link to set a new password and get straight back to your
+            courses, labs, and assessments.
+          </p>
+        </div>
+
+        <div className="auth-mini" aria-hidden="true">
+          <div className="auth-c auth-c t">
+            <b>Link Expiry</b>
+            <big>15m</big>
           </div>
+          <div className="auth-c auth-c d">
+            <b>Token Hash</b>
+            <big>SHA-256</big>
+          </div>
+          <div className="auth-c auth-c l auth-c t">
+            <b>Protected</b>
+            <big>100%</big>
+          </div>
+        </div>
 
-          {isSubmitted ? (
-            <div className="text-center space-y-4 py-4">
-              <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 mx-auto flex items-center justify-center">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-bold text-white">Recovery Request Received</h3>
-              <p className="text-xs text-slate-300 leading-relaxed max-w-xs mx-auto">
-                If an account exists for <span className="font-semibold text-white">{email}</span>, password reset instructions will be dispatched.
+        <div className="auth-quote">
+          “Signed up with Google? You can skip password recovery anytime and sign straight back in
+          using the Google button on the Sign In page.”
+          <small>Vanguard Studio Account Security</small>
+        </div>
+      </aside>
+
+      {/* Right Recovery Form */}
+      <main className="auth-main">
+        <div className="auth-top">
+          <span className="mono">Remembered your password?</span>
+          <Link to="/login" className="mono">
+            Sign in
+          </Link>
+        </div>
+
+        <div className="auth-box">
+          {!isSubmitted ? (
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-studio-ink mb-1">
+                Reset Account Password
+              </h1>
+              <p className="auth-lead">
+                Enter your registered academic email address and we will send secure password
+                recovery instructions.
               </p>
-              <div className="pt-2">
-                <Link to="/login">
-                  <Button variant="outline" size="sm" leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
-                    Return to Sign In
-                  </Button>
+
+              <form onSubmit={handleSubmit} noValidate>
+                <label className="auth-field">
+                  <span>
+                    <span>Registered Email Address</span>
+                  </span>
+                  <input
+                    type="email"
+                    id="recovery-email"
+                    aria-label="Registered Email Address"
+                    className="auth-input"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (emailError) setEmailError(null);
+                    }}
+                    placeholder="learner@vanguardstudio.org"
+                    aria-invalid={!!emailError}
+                  />
+                  {emailError && <div className="auth-err">{emailError}</div>}
+                </label>
+
+                <button
+                  type="submit"
+                  className="auth-go mt-2"
+                  disabled={isSubmitting}
+                  aria-label="Send Recovery Instructions"
+                >
+                  <span>{isSubmitting ? 'Sending...' : 'Send Recovery Instructions'}</span>
+                  <i>{isSubmitting ? <span className="ring sm" aria-hidden="true" /> : '↗'}</i>
+                </button>
+              </form>
+
+              {requestError && (
+                <div
+                  className="mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1.5"
+                  role="alert"
+                >
+                  <div className="flex items-center space-x-1.5 font-semibold text-rose-800">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>Recovery Request Failed</span>
+                  </div>
+                  <p className="text-[12px] leading-relaxed">{requestError}</p>
+                </div>
+              )}
+
+              <div className="mt-6 pt-5 border-t border-slate-200 flex items-center justify-between text-xs text-studio-mute">
+                <Link to="/login" className="hover:text-studio-ink font-medium">
+                  &larr; Back to Sign In
+                </Link>
+                <Link to="/reset-password" className="hover:text-studio-ink font-medium">
+                  Have a reset token?
                 </Link>
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              <Input
-                label="Registered Email Address"
-                type="email"
-                placeholder="name@university.edu"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                errorMessage={error || undefined}
-                leftIcon={<Mail className="w-4 h-4" />}
-                required
-              />
-
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                className="w-full"
-                isLoading={isLoading}
-              >
-                Send Recovery Instructions
-              </Button>
-            </form>
+            <div className="auth-done">
+              <div className="badge">✓</div>
+              <h1 className="text-2xl font-bold text-studio-ink">Check Your Email</h1>
+              <p className="auth-lead">
+                {serverMessage ||
+                  `If an active account exists for ${email.trim()}, password recovery instructions have been sent.`}
+              </p>
+              <div className="space-y-3 pt-2">
+                <Link to="/reset-password" className="auth-go">
+                  <span>Enter Recovery Token</span>
+                  <i>↗</i>
+                </Link>
+                <Link
+                  to="/login"
+                  className="block w-full text-center text-xs text-studio-mute hover:text-studio-ink py-2"
+                >
+                  Return to Sign In
+                </Link>
+              </div>
+            </div>
           )}
-
-          <div className="pt-4 border-t border-surface-800 text-center text-xs text-slate-400">
-            <Link to="/login" className="inline-flex items-center space-x-1.5 text-slate-300 hover:text-white">
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Sign In</span>
-            </Link>
-          </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };
 
+export default ForgotPasswordPage;

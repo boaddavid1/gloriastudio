@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import {
   AiChatMessage,
@@ -284,6 +285,7 @@ ${payload.content.slice(0, 5000)}
 
     const prompt = `Generate ${payload.questionCount} multiple-choice practice questions on the topic "${payload.topic}" at difficulty level "${payload.difficulty}".
 The target audience is African students learning web technology and software development.
+Vary correctOptionIndex evenly across 0, 1, 2, and 3 across the questions (do not put every correct answer at index 0).
 
 Output STRICT JSON with this schema:
 {
@@ -295,7 +297,7 @@ Output STRICT JSON with this schema:
       "questionText": "Question text here?",
       "questionType": "single_choice",
       "options": ["Option A", "Option B", "Option C", "Option D"],
-      "correctOptionIndex": 0,
+      "correctOptionIndex": 2,
       "explanation": "Detailed explanation of why this option is correct.",
       "difficulty": "${payload.difficulty}"
     }
@@ -310,12 +312,39 @@ Output STRICT JSON with this schema:
       maxTokens: 1800,
     });
 
+    const shufflePracticeQuestion = (q: any) => {
+      if (!q || !Array.isArray(q.options) || q.options.length < 2) return q;
+      const safeIndex =
+        typeof q.correctOptionIndex === 'number' &&
+        q.correctOptionIndex >= 0 &&
+        q.correctOptionIndex < q.options.length
+          ? q.correctOptionIndex
+          : 0;
+      const tagged = q.options.map((opt: string, idx: number) => ({
+        opt,
+        isCorrect: idx === safeIndex,
+      }));
+      for (let i = tagged.length - 1; i > 0; i--) {
+        const j = crypto.randomInt(0, i + 1);
+        const tmp = tagged[i];
+        tagged[i] = tagged[j];
+        tagged[j] = tmp;
+      }
+      const newCorrectIdx = tagged.findIndex((item: { isCorrect: boolean }) => item.isCorrect);
+      return {
+        ...q,
+        options: tagged.map((item: { opt: string }) => item.opt),
+        correctOptionIndex: newCorrectIdx >= 0 ? newCorrectIdx : 0,
+      };
+    };
+
     try {
       const parsed = JSON.parse(result.text);
+      const rawQuestions = Array.isArray(parsed.questions) ? parsed.questions : [];
       return {
         topic: parsed.topic || payload.topic,
         difficulty: parsed.difficulty || payload.difficulty,
-        questions: Array.isArray(parsed.questions) ? parsed.questions : [],
+        questions: rawQuestions.map(shufflePracticeQuestion),
         isAiGenerated: true,
       };
     } catch {
@@ -323,7 +352,7 @@ Output STRICT JSON with this schema:
         topic: payload.topic,
         difficulty: payload.difficulty,
         questions: [
-          {
+          shufflePracticeQuestion({
             id: 'fallback-1',
             questionText: `What is the core principle of ${payload.topic}?`,
             questionType: 'single_choice',
@@ -331,7 +360,7 @@ Output STRICT JSON with this schema:
             correctOptionIndex: 0,
             explanation: 'Modern web development emphasizes modularity, separation of concerns, and clean structure.',
             difficulty: payload.difficulty,
-          },
+          }),
         ],
         isAiGenerated: true,
       };

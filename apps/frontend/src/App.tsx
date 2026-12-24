@@ -11,6 +11,7 @@ import { CourseModulesPage } from './pages/CourseModulesPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { StudentDashboardPage } from './pages/student/StudentDashboardPage';
 import { InstructorDashboardPage } from './pages/instructor/InstructorDashboardPage';
 import { InstructorMediaStudioPage } from './pages/instructor/InstructorMediaStudioPage';
@@ -207,6 +208,14 @@ export const App: React.FC = () => {
             element={
               <PublicLayout>
                 <ForgotPasswordPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <PublicLayout>
+                <ResetPasswordPage />
               </PublicLayout>
             }
           />

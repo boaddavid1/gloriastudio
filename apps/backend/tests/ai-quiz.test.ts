@@ -3,6 +3,7 @@ import {
   aiQuizService,
   buildQuestionBlueprints,
   getLevelDistributionCounts,
+  shuffleGeneratedOptions,
   CourseModuleRow,
 } from '../src/services/ai-quiz.service';
 import {
@@ -120,5 +121,32 @@ describe('AiQuizService multi-module & difficulty-level final exam generation', 
     expect(decoded.questionText).toBe('Why do we use parameterized queries?');
     expect(decoded.difficultyLevel).toBe('Intermediate');
     expect(decoded.moduleTitle).toBe('Module 2: Relational Data & Migrations');
+  });
+
+  it('distributes correct answers across A/B/C/D instead of defaulting every question to Option A', () => {
+    const blueprints = buildQuestionBlueprints(sampleModules, 20, true, 'Intermediate');
+    const finalPayload = aiQuizService.generateFallbackQuestions(
+      { code: 'SWE-401', level: 'Intermediate' },
+      sampleModules[0],
+      blueprints,
+      true
+    );
+
+    const correctPositions = new Set(
+      finalPayload.questions.map((q) => q.options.findIndex((o) => o.isCorrect))
+    );
+    // Across 20 questions, correct answers should appear in multiple option slots (not only index 0)
+    expect(correctPositions.size).toBeGreaterThan(1);
+
+    // shuffleGeneratedOptions preserves exactly one correct answer and renumbers displayOrder 1..N
+    const shuffled = shuffleGeneratedOptions([
+      { optionText: 'A', isCorrect: true, displayOrder: 1 },
+      { optionText: 'B', isCorrect: false, displayOrder: 2 },
+      { optionText: 'C', isCorrect: false, displayOrder: 3 },
+      { optionText: 'D', isCorrect: false, displayOrder: 4 },
+    ]);
+    expect(shuffled).toHaveLength(4);
+    expect(shuffled.filter((o) => o.isCorrect)).toHaveLength(1);
+    expect(shuffled.map((o) => o.displayOrder)).toEqual([1, 2, 3, 4]);
   });
 });

@@ -1,6 +1,7 @@
 import {
   RegisterRequest,
   LoginRequest,
+  ResetPasswordRequest,
   AuthSessionResponse,
   AuthProvidersStatus,
   UserProfile,
@@ -122,6 +123,20 @@ export class AuthService {
     } catch {}
 
     return session;
+  }
+
+  public static async forgotPassword(email: string): Promise<{ message: string }> {
+    return apiClient<{ message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+    });
+  }
+
+  public static async resetPassword(payload: ResetPasswordRequest): Promise<{ message: string }> {
+    return apiClient<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   }
 }
 

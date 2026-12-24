@@ -108,11 +108,15 @@ export {
   RegisterRequestSchema,
   LoginRequestSchema,
   GoogleCredentialRequestSchema,
+  ForgotPasswordRequestSchema,
+  ResetPasswordRequestSchema,
 } from './schemas/auth.schema';
 export type {
   RegisterRequest,
   LoginRequest,
   GoogleCredentialRequest,
+  ForgotPasswordRequest,
+  ResetPasswordRequest,
 } from './schemas/auth.schema';
 export {
   CourseFilterQuerySchema,

@@ -5,6 +5,8 @@ import {
   RegisterRequestSchema,
   LoginRequestSchema,
   GoogleCredentialRequestSchema,
+  ForgotPasswordRequestSchema,
+  ResetPasswordRequestSchema,
   AuthSessionResponse,
   AuthProvidersStatus,
 } from '@elearning/shared';
@@ -282,6 +284,45 @@ export class AuthController {
       res.status(200).json({
         success: true,
         data: session,
+        meta: { timestamp: new Date().toISOString() },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async forgotPassword(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const validated = await ForgotPasswordRequestSchema.parseAsync(req.body);
+      const frontendOrigin = resolveFrontendOrigin(req.headers.origin, req.headers.referer);
+      const result = await authService.requestPasswordReset(validated.email, frontendOrigin);
+
+      res.status(200).json({
+        success: true,
+        data: result,
+        meta: { timestamp: new Date().toISOString() },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async resetPassword(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const validated = await ResetPasswordRequestSchema.parseAsync(req.body);
+      const result = await authService.resetPassword(validated.token, validated.newPassword);
+
+      res.status(200).json({
+        success: true,
+        data: result,
         meta: { timestamp: new Date().toISOString() },
       });
     } catch (err) {

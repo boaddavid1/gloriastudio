@@ -12,6 +12,7 @@ import {
   Layers,
   LogOut,
   User,
+  Award,
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { useAuth } from '../../context/AuthContext';
@@ -27,7 +28,11 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
 
-  const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
+  const isAuthPage =
+    location.pathname === '/login' ||
+    location.pathname === '/register' ||
+    location.pathname === '/forgot-password' ||
+    location.pathname === '/reset-password';
   const isHomePage = location.pathname === '/';
   const isCoursesPage = location.pathname.startsWith('/courses') || location.pathname.startsWith('/student/courses');
   const isPlaygroundPage = location.pathname === '/playground' || location.pathname === '/student/playground';

@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from '../context/AuthContext';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
+import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
 import { AuthService } from '../services/authService';
 import { UserRole } from '@elearning/shared';
 
@@ -175,6 +177,63 @@ describe('Authentication Interfaces', () => {
 
       expect(assignMock).toHaveBeenCalledTimes(1);
       expect(assignMock.mock.calls[0][0]).toContain('/auth/google?mode=register');
+    });
+  });
+
+  describe('ForgotPasswordPage & ResetPasswordPage', () => {
+    it('submits forgot-password email to AuthService and shows confirmation', async () => {
+      const forgotSpy = vi.spyOn(AuthService, 'forgotPassword').mockResolvedValue({
+        message: 'If an active account exists for learner@vanguardstudio.org, instructions have been sent.',
+      });
+
+      render(
+        <MemoryRouter initialEntries={['/forgot-password']}>
+          <AuthProvider>
+            <ForgotPasswordPage />
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Reset Account Password/i);
+      fireEvent.change(screen.getByLabelText(/Registered Email Address/i), {
+        target: { value: 'learner@vanguardstudio.org' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Send Recovery Instructions/i }));
+
+      await waitFor(() => expect(forgotSpy).toHaveBeenCalledWith('learner@vanguardstudio.org'));
+      expect(await screen.findByText(/Check Your Email/i)).toBeInTheDocument();
+    });
+
+    it('pre-fills token from query string and resets password on ResetPasswordPage', async () => {
+      const resetSpy = vi.spyOn(AuthService, 'resetPassword').mockResolvedValue({
+        message: 'Your password has been reset successfully.',
+      });
+      const mockToken = 'b'.repeat(64);
+
+      render(
+        <MemoryRouter initialEntries={[`/reset-password?token=${mockToken}`]}>
+          <AuthProvider>
+            <ResetPasswordPage />
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      expect(screen.getByLabelText(/Recovery Token/i)).toHaveValue(mockToken);
+      fireEvent.change(screen.getByLabelText(/^New Password/i), {
+        target: { value: 'StrongNewPass123!' },
+      });
+      fireEvent.change(screen.getByLabelText(/Confirm New Password/i), {
+        target: { value: 'StrongNewPass123!' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Update Password/i }));
+
+      await waitFor(() =>
+        expect(resetSpy).toHaveBeenCalledWith({
+          token: mockToken,
+          newPassword: 'StrongNewPass123!',
+        })
+      );
+      expect(await screen.findByText(/Password Updated!/i)).toBeInTheDocument();
     });
   });
 });

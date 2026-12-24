@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import {
   QuizDetail,
@@ -156,6 +157,22 @@ export class QuizService {
       }
       list.push(item);
       optionsByQuestion.set(qId, list);
+    }
+
+    // Deterministically shuffle options per (userId, questionId, optionId) for student quiz takers
+    // so legacy quizzes whose DB rows defaulted to Option A are evenly distributed across A/B/C/D
+    // while keeping option order stable across page refreshes.
+    if (!canSeeAnswers) {
+      for (const [qId, list] of optionsByQuestion.entries()) {
+        list.sort((a, b) => {
+          const hashA = crypto.createHash('sha256').update(`${userId || 0}:${qId}:${a.id}`).digest('hex');
+          const hashB = crypto.createHash('sha256').update(`${userId || 0}:${qId}:${b.id}`).digest('hex');
+          return hashA.localeCompare(hashB);
+        });
+        list.forEach((item, idx) => {
+          item.displayOrder = idx + 1;
+        });
+      }
     }
 
     // Check latest attempt for this user if authenticated
