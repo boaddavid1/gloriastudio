@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { createApp } from '../src/app';
 import { authService } from '../src/services/auth.service';
 import { adminService } from '../src/services/admin.service';
+import { emailService } from '../src/services/email.service';
 import { googleOAuthService } from '../src/services/google-oauth.service';
 import { enrollmentService } from '../src/services/enrollment.service';
 import { env } from '../src/config/env';
@@ -641,6 +642,59 @@ describe('Auth & RBAC Endpoints (/api/v1/auth & /api/v1/users)', () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.message).toContain('reset successfully');
+    });
+
+    it('EmailService detects Resend vs SMTP configuration and escapes HTML safely', async () => {
+      const origResend = env.RESEND_API_KEY;
+      const origHost = env.SMTP_HOST;
+      const origUser = env.SMTP_USER;
+      const origPass = env.SMTP_PASS;
+
+      try {
+        env.RESEND_API_KEY = '';
+        env.SMTP_HOST = '';
+        env.SMTP_USER = '';
+        env.SMTP_PASS = '';
+        expect(emailService.isConfigured()).toBe(false);
+
+        env.SMTP_HOST = 'smtp.gmail.com';
+        env.SMTP_USER = 'studio@gmail.com';
+        env.SMTP_PASS = 'app-password';
+        expect(emailService.isSmtpConfigured()).toBe(true);
+        expect(emailService.isConfigured()).toBe(true);
+
+        const sendSpy = vi.spyOn(emailService, 'sendMail').mockResolvedValue({
+          sent: true,
+          provider: 'smtp',
+        });
+
+        await emailService.sendWelcomeEmail({
+          to: 'learner@domain.org',
+          fullName: '<script>alert(1)</script> Ama',
+          authProvider: 'local',
+        });
+
+        expect(sendSpy).toHaveBeenCalledTimes(1);
+        const sentArgs = sendSpy.mock.calls[0][0];
+        expect(sentArgs.to).toBe('learner@domain.org');
+        expect(sentArgs.html).not.toContain('<script>');
+        expect(sentArgs.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+
+        await emailService.sendPasswordResetEmail({
+          to: 'learner@domain.org',
+          fullName: 'Ama',
+          resetUrl: 'https://gloriastudio.vercel.app/reset-password?token=abc',
+        });
+        expect(sendSpy).toHaveBeenCalledTimes(2);
+        expect(sendSpy.mock.calls[1][0].html).toContain(
+          'https://gloriastudio.vercel.app/reset-password?token=abc'
+        );
+      } finally {
+        env.RESEND_API_KEY = origResend;
+        env.SMTP_HOST = origHost;
+        env.SMTP_USER = origUser;
+        env.SMTP_PASS = origPass;
+      }
     });
   });
 });

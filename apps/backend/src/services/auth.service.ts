@@ -15,6 +15,7 @@ import { executePrepared, pool } from '../db/pool';
 import { env } from '../config/env';
 import { AppError } from '../errors/app-error';
 import { revokeUserSessions } from '../middlewares/auth.middleware';
+import { emailService } from './email.service';
 
 export interface UserRow extends RowDataPacket {
   id: number;
@@ -183,7 +184,16 @@ export class AuthService {
       createdAt: new Date().toISOString(),
     };
 
-    return this.issueSession(userProfile);
+    const session = await this.issueSession(userProfile);
+    await emailService
+      .sendWelcomeEmail({
+        to: userProfile.email,
+        fullName: userProfile.fullName,
+        authProvider: 'local',
+      })
+      .catch((err) => console.warn('[AuthService] Welcome email skipped:', (err as Error).message));
+
+    return session;
   }
 
   /**
@@ -335,6 +345,14 @@ export class AuthService {
         avatarUrl,
         createdAt: new Date().toISOString(),
       };
+
+      await emailService
+        .sendWelcomeEmail({
+          to: userProfile.email,
+          fullName: userProfile.fullName,
+          authProvider: 'google',
+        })
+        .catch((err) => console.warn('[AuthService] Google welcome email skipped:', (err as Error).message));
     }
 
     return this.issueSession(userProfile);
@@ -419,29 +437,13 @@ export class AuthService {
     );
 
     const resetUrl = `${frontendOrigin.replace(/\/+$/, '')}/reset-password?token=${encodeURIComponent(rawToken)}`;
-    const resendApiKey = env.RESEND_API_KEY?.trim();
+    const delivery = await emailService.sendPasswordResetEmail({
+      to: user.email,
+      fullName: user.full_name,
+      resetUrl,
+    });
 
-    if (resendApiKey) {
-      const fromAddress = env.EMAIL_FROM?.trim() || 'Vanguard Studio <onboarding@resend.dev>';
-      try {
-        await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${resendApiKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: fromAddress,
-            to: [user.email],
-            subject: 'Reset your Vanguard Studio password',
-            html: `<p>Hello ${user.full_name},</p><p>We received a request to reset your Vanguard Studio password. Click the link below within 15 minutes to set a new password:</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>If you did not request this, you can safely ignore this email.</p>`,
-          }),
-          signal: AbortSignal.timeout(10000),
-        });
-      } catch (err) {
-        console.warn('[PasswordReset] Email dispatch failed:', (err as Error).message);
-      }
-    } else if (env.NODE_ENV !== 'production') {
+    if (!delivery.sent && env.NODE_ENV !== 'production') {
       console.info(`[PasswordReset] Recovery link for ${user.email}: ${resetUrl}`);
     }
 
