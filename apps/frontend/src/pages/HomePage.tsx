@@ -150,145 +150,274 @@ export const HomePage: React.FC = () => {
           Swipe studio tracks &rarr;
         </p>
 
-        {/* Smile Curve 3D Card Carousel (Matching Napkin Sketch) */}
+        {/* 3D Panoramic Concave Hero Card Showcase */}
         <div className="studio-smile-wrap" aria-hidden="true">
-          {/* Connecting Arc Rail & Glow from Napkin Sketch */}
-          <svg className="studio-smile-svg" viewBox="0 0 1000 270" fill="none" preserveAspectRatio="none">
-            <path
-              d="M 35 48 Q 500 395 965 48"
-              className="studio-smile-glow"
-            />
-            <path
-              d="M 35 48 Q 500 395 965 48"
-              className="studio-smile-path"
-            />
-            <defs>
-              <linearGradient id="smileGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#d4fb52" stopOpacity="0.85" />
-                <stop offset="25%" stopColor="#2f8cf0" stopOpacity="0.95" />
-                <stop offset="50%" stopColor="#68c7ff" stopOpacity="1" />
-                <stop offset="75%" stopColor="#2f8cf0" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#d4fb52" stopOpacity="0.85" />
-              </linearGradient>
-            </defs>
-          </svg>
-
-          {/* 9 Cards Arranged Along the Smile Arc */}
           <div className="studio-smile-cards">
-            {/* Card 1: Far Left (High Wing) - Code Labs */}
+            {/* Card 1: Far Left Edge Preview */}
             <div className="studio-smile-card card-smile-1">
-              <div className="flex items-center justify-between mb-1">
-                <b className="text-[10px] font-bold">Code Labs</b>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <div className="h-full w-full relative overflow-hidden rounded-[12px]">
+                <img
+                  src="/about-story.jpg"
+                  alt=""
+                  className="w-full h-full object-cover opacity-85"
+                />
+                <div className="absolute inset-x-1.5 bottom-2 rounded-lg bg-white/95 p-1.5 shadow-sm">
+                  <div className="h-1.5 w-8 rounded-full bg-emerald-500/80 mb-1" />
+                  <div className="h-1 w-5 rounded-full bg-slate-200" />
+                </div>
               </div>
-              <div className="studio-bars">
-                <i style={{ height: '40%' }}></i>
-                <i style={{ height: '75%', animationDelay: '0.2s' }}></i>
-                <i style={{ height: '55%', animationDelay: '0.4s' }}></i>
-                <i style={{ height: '90%', animationDelay: '0.6s' }}></i>
-              </div>
-              <span className="text-[8px] font-mono text-slate-500 block mt-2">Wasm v2.4</span>
             </div>
 
-            {/* Card 2: Mid Left - Zero Setup */}
+            {/* Card 2: Vertical Bar Chart Card */}
             <div className="studio-smile-card card-smile-2">
-              <b className="text-[9px] text-studio-lime font-bold">Zero-Toy</b>
-              <div className="mt-2 font-mono text-[8px] text-slate-300 leading-tight">
-                <span className="text-emerald-400">&gt;</span> run lab
+              <p className="text-[8.5px] font-semibold leading-[1.2] text-slate-900 tracking-tight">
+                Intelligence in
                 <br />
-                <span className="text-slate-500">sandbox: ok</span>
-              </div>
-              <div className="mt-2 text-[7px] text-slate-400 font-mono">Offline-ready</div>
-            </div>
-
-            {/* Card 3: Left Center - Media Lab */}
-            <div className="studio-smile-card card-smile-3">
-              <b className="text-[9px] text-emerald-300 font-bold">Media Lab</b>
-              <div className="my-2 flex justify-center items-center h-8">
-                <div className="flex items-end gap-1 h-6">
-                  <span className="w-1 bg-emerald-400 rounded-full h-3 animate-pulse"></span>
-                  <span className="w-1 bg-studio-lime rounded-full h-5 animate-pulse" style={{ animationDelay: '0.2s' }}></span>
-                  <span className="w-1 bg-emerald-300 rounded-full h-2 animate-pulse" style={{ animationDelay: '0.4s' }}></span>
-                  <span className="w-1 bg-white rounded-full h-4 animate-pulse" style={{ animationDelay: '0.3s' }}></span>
-                </div>
-              </div>
-              <span className="text-[8px] text-emerald-200/80 block text-center font-mono">FFmpeg Core</span>
-            </div>
-
-            {/* Card 4: Center Left - Applied AI */}
-            <div className="studio-smile-card card-smile-4">
-              <b className="text-[9px] font-bold text-slate-900">Applied AI</b>
-              <div className="mt-1 p-1 bg-slate-50 rounded border border-slate-100 font-mono text-[7px] text-slate-600">
-                <span className="text-studio-blue">+</span> async query()
-                <br />
-                <span className="text-emerald-600">&#10003;</span> O(1) memory
-              </div>
-              <span className="text-[7px] text-slate-400 mt-1 block">Tutor active</span>
-            </div>
-
-            {/* Card 5: Center Apex (Lowest Dip - Highlight) - African NLP */}
-            <div className="studio-smile-card card-smile-5">
-              <div className="flex items-center justify-between mb-1">
-                <b className="text-[11px] font-extrabold text-slate-900">African NLP</b>
-                <span className="text-[8px] px-1 py-0.5 rounded bg-studio-lime font-mono font-bold text-studio-ink">AI</span>
-              </div>
-              <div className="flex flex-wrap gap-1 my-1.5">
-                <span className="text-[7px] px-1 py-0.5 rounded bg-slate-100 font-mono text-slate-700">Twi</span>
-                <span className="text-[7px] px-1 py-0.5 rounded bg-slate-100 font-mono text-slate-700">Swahili</span>
-                <span className="text-[7px] px-1 py-0.5 rounded bg-slate-100 font-mono text-slate-700">Yorùbá</span>
-              </div>
-              <div className="text-[7px] text-slate-500 font-mono mt-1 border-t border-slate-100 pt-1">
-                50k+ Audio Hrs
-              </div>
-            </div>
-
-            {/* Card 6: Center Right - Cloud Labs */}
-            <div className="studio-smile-card card-smile-6">
-              <b className="text-[9px] font-bold text-white">Cloud Labs</b>
-              <div className="mt-2 space-y-1 font-mono text-[8px] text-blue-100">
-                <div className="flex items-center gap-1">
-                  <span className="text-studio-lime">&#10003;</span> MySQL 8.0
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="text-studio-lime">&#10003;</span> Isolation
-                </div>
-              </div>
-              <span className="text-[7px] text-blue-200 mt-1 block">Zero direct DB</span>
-            </div>
-
-            {/* Card 7: Right Center - 520k+ Code Runs */}
-            <div className="studio-smile-card card-smile-7">
-              <b className="text-base font-extrabold text-studio-ink">520k+</b>
-              <span className="text-[8px] text-slate-500 font-medium block">Code Runs</span>
-              <div className="studio-bars mt-1" style={{ height: '24px' }}>
-                <i style={{ height: '30%' }}></i>
-                <i style={{ height: '80%', animationDelay: '0.1s' }}></i>
-                <i style={{ height: '60%', animationDelay: '0.3s' }}></i>
-                <i style={{ height: '100%', animationDelay: '0.5s' }}></i>
-              </div>
-            </div>
-
-            {/* Card 8: Mid Right - 94% Pass Rate */}
-            <div className="studio-smile-card card-smile-8">
-              <b className="text-base font-extrabold text-studio-lime">94%</b>
-              <span className="text-[8px] text-slate-300 font-medium block">Pass Rate</span>
-              <div className="mt-2 text-[7px] text-slate-400 font-mono">
-                Capstone Rubrics
-              </div>
-              <div className="text-studio-lime text-[9px] mt-1">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
-            </div>
-
-            {/* Card 9: Far Right (High Wing) - Cryptographic Verification */}
-            <div className="studio-smile-card card-smile-9">
-              <div className="flex items-center justify-between mb-1">
-                <b className="text-[10px] font-bold">Verified</b>
-                <span className="w-4 h-4 rounded-full bg-studio-lime text-studio-ink text-[9px] font-bold grid place-items-center">✓</span>
-              </div>
-              <p className="text-[8px] text-slate-600 mt-1 leading-snug">
-                Cryptographic Portfolios
+                Every Track
               </p>
-              <div className="mt-2 text-[7px] font-mono text-slate-400">
-                Tamper-Proof
+              <div className="studio-curve-bars">
+                <span style={{ height: '24%' }} />
+                <span style={{ height: '32%' }} />
+                <span style={{ height: '42%' }} />
+                <span style={{ height: '50%' }} />
+                <span style={{ height: '62%' }} />
+                <span style={{ height: '74%' }} />
+                <span className="studio-curve-bar-peak" style={{ height: '94%' }} />
+              </div>
+              <div className="flex justify-between text-[5.5px] text-slate-400 font-medium mt-1.5 pt-1 border-t border-slate-100">
+                <span>W1</span>
+                <span>W2</span>
+                <span>W3</span>
+                <span>W4</span>
+                <span>W5</span>
+                <span>W6</span>
+              </div>
+            </div>
+
+            {/* Card 3: Active Learners KPI + Progress + Breakdown Rows */}
+            <div className="studio-smile-card card-smile-3">
+              <div className="text-[6px] font-medium text-slate-400 tracking-tight">
+                Active Learners
+              </div>
+              <div className="flex items-baseline gap-1 mt-0.5">
+                <span className="text-[12px] font-bold text-slate-900 leading-none tracking-tight">
+                  4,900
+                </span>
+                <span className="text-[8px] font-medium text-slate-300 leading-none">
+                  / 5,000
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-sky-100 overflow-hidden my-2">
+                <div className="h-full w-[68%] rounded-full bg-[#2f8cf0]" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[6.5px]">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="w-3.5 h-3.5 rounded-full bg-[#0d0d0d] text-white grid place-items-center text-[6px] shrink-0">
+                      C
+                    </span>
+                    <div className="leading-tight truncate">
+                      <div className="font-semibold text-slate-800">Code Labs</div>
+                      <div className="text-[5.5px] text-slate-400">Browser Wasm</div>
+                    </div>
+                  </div>
+                  <span className="font-bold text-slate-800">210</span>
+                </div>
+                <div className="flex items-center justify-between text-[6.5px]">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="w-3.5 h-3.5 rounded-full bg-[#0d0d0d] text-white grid place-items-center text-[6px] shrink-0">
+                      A
+                    </span>
+                    <div className="leading-tight truncate">
+                      <div className="font-semibold text-slate-800">Applied AI</div>
+                      <div className="text-[5.5px] text-slate-400">African NLP</div>
+                    </div>
+                  </div>
+                  <span className="font-bold text-slate-800">185</span>
+                </div>
+                <div className="flex items-center justify-between text-[6.5px]">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="w-3.5 h-3.5 rounded-full bg-[#0d0d0d] text-white grid place-items-center text-[6px] shrink-0">
+                      M
+                    </span>
+                    <div className="leading-tight truncate">
+                      <div className="font-semibold text-slate-800">Media Lab</div>
+                      <div className="text-[5.5px] text-slate-400">FFmpeg Core</div>
+                    </div>
+                  </div>
+                  <span className="font-bold text-slate-800">120</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 4: Smiling Portrait Photo + Floating Bottom Stat Overlay */}
+            <div className="studio-smile-card card-smile-4">
+              <img
+                src="/hero-learner.jpg"
+                alt=""
+                className="w-full h-full object-cover object-top"
+              />
+              <div className="absolute inset-x-1.5 bottom-1.5 bg-white/95 backdrop-blur-sm rounded-[9px] px-2 py-1.5 shadow-sm grid grid-cols-2 gap-1.5">
+                <div className="leading-tight">
+                  <div className="flex items-center gap-1 mb-0.5">
+                    <span className="text-[5.5px] text-slate-400 font-medium">Runs</span>
+                    <span className="text-[5px] font-bold px-1 py-[1px] rounded bg-emerald-100 text-emerald-700">
+                      +94%
+                    </span>
+                  </div>
+                  <div className="text-[9.5px] font-bold text-slate-900 tracking-tight">
+                    2,670
+                  </div>
+                </div>
+                <div className="leading-tight border-l border-slate-100 pl-1.5">
+                  <div className="text-[5.5px] text-slate-400 font-medium mb-0.5">
+                    Capstones
+                  </div>
+                  <div className="text-[9.5px] font-bold text-slate-900 tracking-tight">
+                    1,200
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 5: White Smooth Area / Line Chart Card */}
+            <div className="studio-smile-card card-smile-5">
+              <p className="text-[9.5px] font-semibold leading-[1.2] text-slate-900 tracking-tight">
+                Mastery Across
+                <br />
+                Every Decision
+              </p>
+              <div className="mt-2.5 flex-1 flex flex-col justify-end">
+                <svg viewBox="0 0 120 58" className="w-full h-[58px] overflow-visible">
+                  <defs>
+                    <linearGradient id="heroAreaFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
+                      <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.03" />
+                    </linearGradient>
+                  </defs>
+                  <line x1="0" y1="12" x2="120" y2="12" stroke="#f1f5f9" strokeWidth="1" />
+                  <line x1="0" y1="28" x2="120" y2="28" stroke="#f1f5f9" strokeWidth="1" />
+                  <line x1="0" y1="44" x2="120" y2="44" stroke="#f1f5f9" strokeWidth="1" />
+                  <path
+                    d="M 4 50 L 22 44 L 40 31 L 58 36 L 78 24 L 96 14 L 116 11 L 116 52 L 4 52 Z"
+                    fill="url(#heroAreaFill)"
+                  />
+                  <path
+                    d="M 4 50 L 22 44 L 40 31 L 58 36 L 78 24 L 96 14 L 116 11"
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <div className="flex justify-between text-[5.5px] text-slate-300 font-medium mt-0.5">
+                  <span>01</span>
+                  <span>02</span>
+                  <span>03</span>
+                  <span>04</span>
+                  <span>05</span>
+                  <span>06</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 6: Center Focal Pitch-Black Bordered Editorial Card */}
+            <div className="studio-smile-card card-smile-6">
+              <div className="text-[11px] font-medium leading-[1.3] tracking-[-0.02em] text-zinc-500">
+                <span className="text-white font-semibold">Practice</span>{' '}
+                <span className="inline-flex items-center justify-center w-3 h-3 rounded-[4px] bg-studio-lime align-middle mx-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                </span>{' '}
+                that
+                <br />
+                Combines <span className="text-white font-semibold">Code,</span>
+                <br />
+                <span className="text-white font-semibold">AI,</span> and Digital
+                <br />
+                Media Studio
+              </div>
+            </div>
+
+            {/* Card 7: Translucent Frosted Sky-Blue Glass Card */}
+            <div className="studio-smile-card card-smile-7">
+              <div className="w-6 h-6 rounded-full bg-white text-[#2f8cf0] grid place-items-center text-[13px] font-semibold shadow-sm mb-2">
+                +
+              </div>
+              <div className="text-[11px] font-semibold text-white leading-tight tracking-tight">
+                AI Lab Training
+              </div>
+              <div className="text-[6.5px] text-white/80 mt-1 leading-tight">
+                Launch live workspace
+              </div>
+            </div>
+
+            {/* Card 8: White Tag-Chips + Bold 520k+ Metric Card */}
+            <div className="studio-smile-card card-smile-8">
+              <div className="flex flex-wrap gap-1">
+                <span className="studio-chip-pill">Python</span>
+                <span className="studio-chip-pill">PyTorch</span>
+                <span className="studio-chip-pill">TypeScript</span>
+                <span className="studio-chip-pill">FFmpeg</span>
+              </div>
+              <div className="mt-auto">
+                <div className="text-[6.5px] font-medium text-slate-400">
+                  Code Runs
+                </div>
+                <div className="text-[20px] font-bold text-slate-900 leading-none tracking-[-0.04em] mt-0.5">
+                  520k+
+                </div>
+              </div>
+            </div>
+
+            {/* Card 9: Dark-Header / White-Body Split 94%+ Card */}
+            <div className="studio-smile-card card-smile-9">
+              <div className="bg-[#0d0e12] px-2.5 py-2 flex items-center justify-between">
+                <span className="text-[6.5px] font-medium text-white/85">
+                  Mastery Rate
+                </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-studio-lime" />
+              </div>
+              <div className="flex-1 bg-white px-2.5 py-2 flex flex-col justify-between">
+                <div className="flex items-end justify-between gap-1">
+                  <div className="text-[15px] font-bold text-slate-900 leading-none tracking-tight">
+                    94<span className="text-[9px] text-slate-500">%</span>
+                  </div>
+                  <svg viewBox="0 0 36 18" className="w-8 h-4">
+                    <path
+                      d="M 1 15 Q 9 12, 16 13 T 34 3"
+                      fill="none"
+                      stroke="#10b981"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between rounded bg-slate-50 px-1.5 py-0.5 text-[5.5px] text-slate-500">
+                    <span>Rubrics</span>
+                    <span className="font-bold text-slate-800">Verified</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded bg-slate-50 px-1.5 py-0.5 text-[5.5px] text-slate-500">
+                    <span>Capstone</span>
+                    <span className="font-bold text-emerald-600">+18%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Card 10: Far Right Edge Preview */}
+            <div className="studio-smile-card card-smile-10">
+              <div className="h-full w-full relative overflow-hidden rounded-[12px]">
+                <img
+                  src="/about-story.jpg"
+                  alt=""
+                  className="w-full h-full object-cover opacity-85"
+                />
+                <div className="absolute inset-x-1.5 bottom-2 rounded-lg bg-white/95 p-1.5 shadow-sm">
+                  <div className="h-1.5 w-8 rounded-full bg-[#2f8cf0] mb-1" />
+                  <div className="h-1 w-5 rounded-full bg-slate-200" />
+                </div>
               </div>
             </div>
           </div>
