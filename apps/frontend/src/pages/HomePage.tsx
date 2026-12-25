@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Code2,
@@ -46,6 +46,24 @@ export const HomePage: React.FC = () => {
   const [skyTheme, setSkyTheme] = useState<'cumulus' | 'aerial'>(() => {
     return (localStorage.getItem('gloria_sky_theme') as 'cumulus' | 'aerial') || 'cumulus';
   });
+  const ribbonRef = useRef<HTMLDivElement | null>(null);
+
+  const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    const el = ribbonRef.current;
+    if (!el) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const normX = (e.clientX - rect.left) / rect.width - 0.5;
+    const normY = (e.clientY - rect.top) / rect.height - 0.5;
+    el.style.setProperty('--arc-ry', `${(normX * 10).toFixed(2)}deg`);
+    el.style.setProperty('--arc-rx', `${(-normY * 5).toFixed(2)}deg`);
+  };
+
+  const handleHeroMouseLeave = () => {
+    const el = ribbonRef.current;
+    if (!el) return;
+    el.style.setProperty('--arc-ry', '0deg');
+    el.style.setProperty('--arc-rx', '0deg');
+  };
 
   useEffect(() => {
     const root = document.documentElement;
@@ -95,7 +113,11 @@ export const HomePage: React.FC = () => {
       {/* ====================================================================
        * HERO SECTION
        * ==================================================================== */}
-      <header className="studio-hero">
+      <header
+        className="studio-hero"
+        onMouseMove={handleHeroMouseMove}
+        onMouseLeave={handleHeroMouseLeave}
+      >
         {/* Navigation Bar inside Hero Container */}
         <MainNavbar />
 
@@ -152,271 +174,296 @@ export const HomePage: React.FC = () => {
 
         {/* 3D Panoramic Concave Hero Card Showcase */}
         <div className="studio-smile-wrap" aria-hidden="true">
-          <div className="studio-smile-cards">
+          <div className="studio-smile-cards" ref={ribbonRef}>
             {/* Card 1: Far Left Edge Preview */}
-            <div className="studio-smile-card card-smile-1">
-              <div className="h-full w-full relative overflow-hidden rounded-[12px]">
-                <img
-                  src="/about-story.jpg"
-                  alt=""
-                  className="w-full h-full object-cover opacity-85"
-                />
-                <div className="absolute inset-x-1.5 bottom-2 rounded-lg bg-white/95 p-1.5 shadow-sm">
-                  <div className="h-1.5 w-8 rounded-full bg-emerald-500/80 mb-1" />
-                  <div className="h-1 w-5 rounded-full bg-slate-200" />
+            <div className="studio-card-slot card-slot-1" style={{ '--slot-index': 0 } as React.CSSProperties}>
+              <div className="studio-smile-card card-smile-1">
+                <div className="h-full w-full relative overflow-hidden rounded-[12px]">
+                  <img
+                    src="/about-story.jpg"
+                    alt=""
+                    className="w-full h-full object-cover opacity-85"
+                  />
+                  <div className="absolute inset-x-1.5 bottom-2 rounded-lg bg-white/95 p-1.5 shadow-sm">
+                    <div className="h-1.5 w-8 rounded-full bg-emerald-500/80 mb-1" />
+                    <div className="h-1 w-5 rounded-full bg-slate-200" />
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Card 2: Vertical Bar Chart Card */}
-            <div className="studio-smile-card card-smile-2">
-              <p className="text-[8.5px] font-semibold leading-[1.2] text-slate-900 tracking-tight">
-                Intelligence in
-                <br />
-                Every Track
-              </p>
-              <div className="studio-curve-bars">
-                <span style={{ height: '24%' }} />
-                <span style={{ height: '32%' }} />
-                <span style={{ height: '42%' }} />
-                <span style={{ height: '50%' }} />
-                <span style={{ height: '62%' }} />
-                <span style={{ height: '74%' }} />
-                <span className="studio-curve-bar-peak" style={{ height: '94%' }} />
-              </div>
-              <div className="flex justify-between text-[5.5px] text-slate-400 font-medium mt-1.5 pt-1 border-t border-slate-100">
-                <span>W1</span>
-                <span>W2</span>
-                <span>W3</span>
-                <span>W4</span>
-                <span>W5</span>
-                <span>W6</span>
+            <div className="studio-card-slot card-slot-2" style={{ '--slot-index': 1 } as React.CSSProperties}>
+              <div className="studio-smile-card card-smile-2">
+                <p className="text-[8.5px] font-semibold leading-[1.2] text-slate-900 tracking-tight">
+                  Intelligence in
+                  <br />
+                  Every Track
+                </p>
+                <div className="studio-curve-bars">
+                  <span style={{ height: '24%', animationDelay: '0s' }} />
+                  <span style={{ height: '32%', animationDelay: '0.18s' }} />
+                  <span style={{ height: '42%', animationDelay: '0.36s' }} />
+                  <span style={{ height: '50%', animationDelay: '0.54s' }} />
+                  <span style={{ height: '62%', animationDelay: '0.72s' }} />
+                  <span style={{ height: '74%', animationDelay: '0.9s' }} />
+                  <span className="studio-curve-bar-peak" style={{ height: '94%', animationDelay: '1.08s' }} />
+                </div>
+                <div className="flex justify-between text-[5.5px] text-slate-400 font-medium mt-1.5 pt-1 border-t border-slate-100">
+                  <span>W1</span>
+                  <span>W2</span>
+                  <span>W3</span>
+                  <span>W4</span>
+                  <span>W5</span>
+                  <span>W6</span>
+                </div>
               </div>
             </div>
 
             {/* Card 3: Active Learners KPI + Progress + Breakdown Rows */}
-            <div className="studio-smile-card card-smile-3">
-              <div className="text-[6px] font-medium text-slate-400 tracking-tight">
-                Active Learners
-              </div>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="text-[12px] font-bold text-slate-900 leading-none tracking-tight">
-                  4,900
-                </span>
-                <span className="text-[8px] font-medium text-slate-300 leading-none">
-                  / 5,000
-                </span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-sky-100 overflow-hidden my-2">
-                <div className="h-full w-[68%] rounded-full bg-[#2f8cf0]" />
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[6.5px]">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="w-3.5 h-3.5 rounded-full bg-[#0d0d0d] text-white grid place-items-center text-[6px] shrink-0">
-                      C
-                    </span>
-                    <div className="leading-tight truncate">
-                      <div className="font-semibold text-slate-800">Code Labs</div>
-                      <div className="text-[5.5px] text-slate-400">Browser Wasm</div>
-                    </div>
-                  </div>
-                  <span className="font-bold text-slate-800">210</span>
+            <div className="studio-card-slot card-slot-3" style={{ '--slot-index': 2 } as React.CSSProperties}>
+              <div className="studio-smile-card card-smile-3">
+                <div className="text-[6px] font-medium text-slate-400 tracking-tight">
+                  Active Learners
                 </div>
-                <div className="flex items-center justify-between text-[6.5px]">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="w-3.5 h-3.5 rounded-full bg-[#0d0d0d] text-white grid place-items-center text-[6px] shrink-0">
-                      A
-                    </span>
-                    <div className="leading-tight truncate">
-                      <div className="font-semibold text-slate-800">Applied AI</div>
-                      <div className="text-[5.5px] text-slate-400">African NLP</div>
-                    </div>
-                  </div>
-                  <span className="font-bold text-slate-800">185</span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="text-[12px] font-bold text-slate-900 leading-none tracking-tight">
+                    4,900
+                  </span>
+                  <span className="text-[8px] font-medium text-slate-300 leading-none">
+                    / 5,000
+                  </span>
                 </div>
-                <div className="flex items-center justify-between text-[6.5px]">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="w-3.5 h-3.5 rounded-full bg-[#0d0d0d] text-white grid place-items-center text-[6px] shrink-0">
-                      M
-                    </span>
-                    <div className="leading-tight truncate">
-                      <div className="font-semibold text-slate-800">Media Lab</div>
-                      <div className="text-[5.5px] text-slate-400">FFmpeg Core</div>
+                <div className="w-full h-1.5 rounded-full bg-sky-100 overflow-hidden my-2 relative">
+                  <div className="h-full w-[68%] rounded-full bg-[#2f8cf0] studio-progress-bar" />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[6.5px]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-3.5 h-3.5 rounded-full bg-[#0d0d0d] text-white grid place-items-center text-[6px] shrink-0">
+                        C
+                      </span>
+                      <div className="leading-tight truncate">
+                        <div className="font-semibold text-slate-800">Code Labs</div>
+                        <div className="text-[5.5px] text-slate-400">Browser Wasm</div>
+                      </div>
                     </div>
+                    <span className="font-bold text-slate-800">210</span>
                   </div>
-                  <span className="font-bold text-slate-800">120</span>
+                  <div className="flex items-center justify-between text-[6.5px]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-3.5 h-3.5 rounded-full bg-[#0d0d0d] text-white grid place-items-center text-[6px] shrink-0">
+                        A
+                      </span>
+                      <div className="leading-tight truncate">
+                        <div className="font-semibold text-slate-800">Applied AI</div>
+                        <div className="text-[5.5px] text-slate-400">African NLP</div>
+                      </div>
+                    </div>
+                    <span className="font-bold text-slate-800">185</span>
+                  </div>
+                  <div className="flex items-center justify-between text-[6.5px]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-3.5 h-3.5 rounded-full bg-[#0d0d0d] text-white grid place-items-center text-[6px] shrink-0">
+                        M
+                      </span>
+                      <div className="leading-tight truncate">
+                        <div className="font-semibold text-slate-800">Media Lab</div>
+                        <div className="text-[5.5px] text-slate-400">FFmpeg Core</div>
+                      </div>
+                    </div>
+                    <span className="font-bold text-slate-800">120</span>
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Card 4: Smiling Portrait Photo + Floating Bottom Stat Overlay */}
-            <div className="studio-smile-card card-smile-4">
-              <img
-                src="/hero-learner.jpg"
-                alt=""
-                className="w-full h-full object-cover object-top"
-              />
-              <div className="absolute inset-x-1.5 bottom-1.5 bg-white/95 backdrop-blur-sm rounded-[9px] px-2 py-1.5 shadow-sm grid grid-cols-2 gap-1.5">
-                <div className="leading-tight">
-                  <div className="flex items-center gap-1 mb-0.5">
-                    <span className="text-[5.5px] text-slate-400 font-medium">Runs</span>
-                    <span className="text-[5px] font-bold px-1 py-[1px] rounded bg-emerald-100 text-emerald-700">
-                      +94%
-                    </span>
+            <div className="studio-card-slot card-slot-4" style={{ '--slot-index': 3 } as React.CSSProperties}>
+              <div className="studio-smile-card card-smile-4">
+                <img
+                  src="/hero-learner.jpg"
+                  alt=""
+                  className="w-full h-full object-cover object-top"
+                />
+                <div className="absolute inset-x-1.5 bottom-1.5 bg-white/95 backdrop-blur-sm rounded-[9px] px-2 py-1.5 shadow-sm grid grid-cols-2 gap-1.5">
+                  <div className="leading-tight">
+                    <div className="flex items-center gap-1 mb-0.5">
+                      <span className="text-[5.5px] text-slate-400 font-medium">Runs</span>
+                      <span className="text-[5px] font-bold px-1 py-[1px] rounded bg-emerald-100 text-emerald-700">
+                        +94%
+                      </span>
+                    </div>
+                    <div className="text-[9.5px] font-bold text-slate-900 tracking-tight">
+                      2,670
+                    </div>
                   </div>
-                  <div className="text-[9.5px] font-bold text-slate-900 tracking-tight">
-                    2,670
-                  </div>
-                </div>
-                <div className="leading-tight border-l border-slate-100 pl-1.5">
-                  <div className="text-[5.5px] text-slate-400 font-medium mb-0.5">
-                    Capstones
-                  </div>
-                  <div className="text-[9.5px] font-bold text-slate-900 tracking-tight">
-                    1,200
+                  <div className="leading-tight border-l border-slate-100 pl-1.5">
+                    <div className="text-[5.5px] text-slate-400 font-medium mb-0.5">
+                      Capstones
+                    </div>
+                    <div className="text-[9.5px] font-bold text-slate-900 tracking-tight">
+                      1,200
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Card 5: White Smooth Area / Line Chart Card */}
-            <div className="studio-smile-card card-smile-5">
-              <p className="text-[9.5px] font-semibold leading-[1.2] text-slate-900 tracking-tight">
-                Mastery Across
-                <br />
-                Every Decision
-              </p>
-              <div className="mt-2.5 flex-1 flex flex-col justify-end">
-                <svg viewBox="0 0 120 58" className="w-full h-[58px] overflow-visible">
-                  <defs>
-                    <linearGradient id="heroAreaFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
-                      <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.03" />
-                    </linearGradient>
-                  </defs>
-                  <line x1="0" y1="12" x2="120" y2="12" stroke="#f1f5f9" strokeWidth="1" />
-                  <line x1="0" y1="28" x2="120" y2="28" stroke="#f1f5f9" strokeWidth="1" />
-                  <line x1="0" y1="44" x2="120" y2="44" stroke="#f1f5f9" strokeWidth="1" />
-                  <path
-                    d="M 4 50 L 22 44 L 40 31 L 58 36 L 78 24 L 96 14 L 116 11 L 116 52 L 4 52 Z"
-                    fill="url(#heroAreaFill)"
-                  />
-                  <path
-                    d="M 4 50 L 22 44 L 40 31 L 58 36 L 78 24 L 96 14 L 116 11"
-                    fill="none"
-                    stroke="#38bdf8"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <div className="flex justify-between text-[5.5px] text-slate-300 font-medium mt-0.5">
-                  <span>01</span>
-                  <span>02</span>
-                  <span>03</span>
-                  <span>04</span>
-                  <span>05</span>
-                  <span>06</span>
+            <div className="studio-card-slot card-slot-5" style={{ '--slot-index': 4 } as React.CSSProperties}>
+              <div className="studio-smile-card card-smile-5">
+                <p className="text-[9.5px] font-semibold leading-[1.2] text-slate-900 tracking-tight">
+                  Mastery Across
+                  <br />
+                  Every Decision
+                </p>
+                <div className="mt-2.5 flex-1 flex flex-col justify-end">
+                  <svg viewBox="0 0 120 58" className="w-full h-[58px] overflow-visible">
+                    <defs>
+                      <linearGradient id="heroAreaFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
+                        <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.03" />
+                      </linearGradient>
+                    </defs>
+                    <line x1="0" y1="12" x2="120" y2="12" stroke="#f1f5f9" strokeWidth="1" />
+                    <line x1="0" y1="28" x2="120" y2="28" stroke="#f1f5f9" strokeWidth="1" />
+                    <line x1="0" y1="44" x2="120" y2="44" stroke="#f1f5f9" strokeWidth="1" />
+                    <path
+                      d="M 4 50 L 22 44 L 40 31 L 58 36 L 78 24 L 96 14 L 116 11 L 116 52 L 4 52 Z"
+                      fill="url(#heroAreaFill)"
+                      className="studio-area-fill-anim"
+                    />
+                    <path
+                      d="M 4 50 L 22 44 L 40 31 L 58 36 L 78 24 L 96 14 L 116 11"
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="studio-line-draw-anim"
+                    />
+                    <circle cx="116" cy="11" r="2.5" fill="#0ea5e9" className="animate-ping" style={{ transformOrigin: '116px 11px' }} />
+                    <circle cx="116" cy="11" r="2.2" fill="#0284c7" />
+                  </svg>
+                  <div className="flex justify-between text-[5.5px] text-slate-300 font-medium mt-0.5">
+                    <span>01</span>
+                    <span>02</span>
+                    <span>03</span>
+                    <span>04</span>
+                    <span>05</span>
+                    <span>06</span>
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Card 6: Center Focal Pitch-Black Bordered Editorial Card */}
-            <div className="studio-smile-card card-smile-6">
-              <div className="text-[11px] font-medium leading-[1.3] tracking-[-0.02em] text-zinc-500">
-                <span className="text-white font-semibold">Practice</span>{' '}
-                <span className="inline-flex items-center justify-center w-3 h-3 rounded-[4px] bg-studio-lime align-middle mx-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                </span>{' '}
-                that
-                <br />
-                Combines <span className="text-white font-semibold">Code,</span>
-                <br />
-                <span className="text-white font-semibold">AI,</span> and Digital
-                <br />
-                Media Studio
+            <div className="studio-card-slot card-slot-6" style={{ '--slot-index': 5 } as React.CSSProperties}>
+              <div className="studio-smile-card card-smile-6">
+                <div className="text-[11px] font-medium leading-[1.3] tracking-[-0.02em] text-zinc-500">
+                  <span className="text-white font-semibold">Practice</span>{' '}
+                  <span className="inline-flex items-center justify-center w-3 h-3 rounded-[4px] bg-studio-lime align-middle mx-0.5 studio-lime-beacon">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                  </span>{' '}
+                  that
+                  <br />
+                  Combines <span className="text-white font-semibold">Code,</span>
+                  <br />
+                  <span className="text-white font-semibold">AI,</span> and Digital
+                  <br />
+                  Media Studio
+                </div>
               </div>
             </div>
 
             {/* Card 7: Translucent Frosted Sky-Blue Glass Card */}
-            <div className="studio-smile-card card-smile-7">
-              <div className="w-6 h-6 rounded-full bg-white text-[#2f8cf0] grid place-items-center text-[13px] font-semibold shadow-sm mb-2">
-                +
-              </div>
-              <div className="text-[11px] font-semibold text-white leading-tight tracking-tight">
-                AI Lab Training
-              </div>
-              <div className="text-[6.5px] text-white/80 mt-1 leading-tight">
-                Launch live workspace
+            <div className="studio-card-slot card-slot-7" style={{ '--slot-index': 6 } as React.CSSProperties}>
+              <div className="studio-smile-card card-smile-7">
+                <div className="w-6 h-6 rounded-full bg-white text-[#2f8cf0] grid place-items-center text-[13px] font-semibold shadow-sm mb-2 studio-plus-orbit">
+                  +
+                </div>
+                <div className="text-[11px] font-semibold text-white leading-tight tracking-tight">
+                  AI Lab Training
+                </div>
+                <div className="text-[6.5px] text-white/80 mt-1 leading-tight">
+                  Launch live workspace
+                </div>
               </div>
             </div>
 
             {/* Card 8: White Tag-Chips + Bold 520k+ Metric Card */}
-            <div className="studio-smile-card card-smile-8">
-              <div className="flex flex-wrap gap-1">
-                <span className="studio-chip-pill">Python</span>
-                <span className="studio-chip-pill">PyTorch</span>
-                <span className="studio-chip-pill">TypeScript</span>
-                <span className="studio-chip-pill">FFmpeg</span>
-              </div>
-              <div className="mt-auto">
-                <div className="text-[6.5px] font-medium text-slate-400">
-                  Code Runs
+            <div className="studio-card-slot card-slot-8" style={{ '--slot-index': 7 } as React.CSSProperties}>
+              <div className="studio-smile-card card-smile-8">
+                <div className="flex flex-wrap gap-1">
+                  <span className="studio-chip-pill">Python</span>
+                  <span className="studio-chip-pill">PyTorch</span>
+                  <span className="studio-chip-pill">TypeScript</span>
+                  <span className="studio-chip-pill">FFmpeg</span>
                 </div>
-                <div className="text-[20px] font-bold text-slate-900 leading-none tracking-[-0.04em] mt-0.5">
-                  520k+
+                <div className="mt-auto">
+                  <div className="text-[6.5px] font-medium text-slate-400">
+                    Code Runs
+                  </div>
+                  <div className="text-[20px] font-bold text-slate-900 leading-none tracking-[-0.04em] mt-0.5">
+                    520k+
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Card 9: Dark-Header / White-Body Split 94%+ Card */}
-            <div className="studio-smile-card card-smile-9">
-              <div className="bg-[#0d0e12] px-2.5 py-2 flex items-center justify-between">
-                <span className="text-[6.5px] font-medium text-white/85">
-                  Mastery Rate
-                </span>
-                <span className="w-1.5 h-1.5 rounded-full bg-studio-lime" />
-              </div>
-              <div className="flex-1 bg-white px-2.5 py-2 flex flex-col justify-between">
-                <div className="flex items-end justify-between gap-1">
-                  <div className="text-[15px] font-bold text-slate-900 leading-none tracking-tight">
-                    94<span className="text-[9px] text-slate-500">%</span>
-                  </div>
-                  <svg viewBox="0 0 36 18" className="w-8 h-4">
-                    <path
-                      d="M 1 15 Q 9 12, 16 13 T 34 3"
-                      fill="none"
-                      stroke="#10b981"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+            <div className="studio-card-slot card-slot-9" style={{ '--slot-index': 8 } as React.CSSProperties}>
+              <div className="studio-smile-card card-smile-9">
+                <div className="bg-[#0d0e12] px-2.5 py-2 flex items-center justify-between">
+                  <span className="text-[6.5px] font-medium text-white/85">
+                    Mastery Rate
+                  </span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-studio-lime animate-pulse" />
                 </div>
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between rounded bg-slate-50 px-1.5 py-0.5 text-[5.5px] text-slate-500">
-                    <span>Rubrics</span>
-                    <span className="font-bold text-slate-800">Verified</span>
+                <div className="flex-1 bg-white px-2.5 py-2 flex flex-col justify-between">
+                  <div className="flex items-end justify-between gap-1">
+                    <div className="text-[15px] font-bold text-slate-900 leading-none tracking-tight">
+                      94<span className="text-[9px] text-slate-500">%</span>
+                    </div>
+                    <svg viewBox="0 0 36 18" className="w-8 h-4">
+                      <path
+                        d="M 1 15 Q 9 12, 16 13 T 34 3"
+                        fill="none"
+                        stroke="#10b981"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        className="studio-spark-draw-anim"
+                      />
+                    </svg>
                   </div>
-                  <div className="flex items-center justify-between rounded bg-slate-50 px-1.5 py-0.5 text-[5.5px] text-slate-500">
-                    <span>Capstone</span>
-                    <span className="font-bold text-emerald-600">+18%</span>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between rounded bg-slate-50 px-1.5 py-0.5 text-[5.5px] text-slate-500">
+                      <span>Rubrics</span>
+                      <span className="font-bold text-slate-800">Verified</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded bg-slate-50 px-1.5 py-0.5 text-[5.5px] text-slate-500">
+                      <span>Capstone</span>
+                      <span className="font-bold text-emerald-600">+18%</span>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Card 10: Far Right Edge Preview */}
-            <div className="studio-smile-card card-smile-10">
-              <div className="h-full w-full relative overflow-hidden rounded-[12px]">
-                <img
-                  src="/about-story.jpg"
-                  alt=""
-                  className="w-full h-full object-cover opacity-85"
-                />
-                <div className="absolute inset-x-1.5 bottom-2 rounded-lg bg-white/95 p-1.5 shadow-sm">
-                  <div className="h-1.5 w-8 rounded-full bg-[#2f8cf0] mb-1" />
-                  <div className="h-1 w-5 rounded-full bg-slate-200" />
+            <div className="studio-card-slot card-slot-10" style={{ '--slot-index': 9 } as React.CSSProperties}>
+              <div className="studio-smile-card card-smile-10">
+                <div className="h-full w-full relative overflow-hidden rounded-[12px]">
+                  <img
+                    src="/about-story.jpg"
+                    alt=""
+                    className="w-full h-full object-cover opacity-85"
+                  />
+                  <div className="absolute inset-x-1.5 bottom-2 rounded-lg bg-white/95 p-1.5 shadow-sm">
+                    <div className="h-1.5 w-8 rounded-full bg-[#2f8cf0] mb-1" />
+                    <div className="h-1 w-5 rounded-full bg-slate-200" />
+                  </div>
                 </div>
               </div>
             </div>

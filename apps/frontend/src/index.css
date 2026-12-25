@@ -208,7 +208,7 @@ body {
 }
 
 /* ====================================================================
- * HERO 3D PANORAMIC CONCAVE CARD RIBBON
+ * HERO 3D PANORAMIC CONCAVE CARD RIBBON (ANIMATED)
  * ==================================================================== */
 .studio-smile-wrap {
   position: relative;
@@ -233,10 +233,24 @@ body {
   width: 100%;
   padding: 8px 6px;
   transform-style: preserve-3d;
+  transform: rotateX(var(--arc-rx, 0deg)) rotateY(var(--arc-ry, 0deg));
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.studio-card-slot {
+  flex: none;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), z-index 0.1s;
+}
+
+.studio-card-slot:hover {
+  z-index: 40 !important;
 }
 
 .studio-smile-card {
-  flex: none;
+  width: 100%;
+  height: 100%;
   border-radius: 14px;
   padding: 12px 11px;
   font-size: 10px;
@@ -247,118 +261,142 @@ body {
   cursor: pointer;
   transform-origin: center center;
   backface-visibility: hidden;
+  animation: heroCardFloat 4.2s ease-in-out infinite;
+  animation-delay: calc(var(--slot-index, 0) * -0.42s);
 }
 
-.studio-smile-card:hover {
-  transform: translateY(-8px) translateZ(42px) scale(1.06) !important;
-  z-index: 40 !important;
-  box-shadow: 0 24px 44px rgba(9, 32, 62, 0.36), 0 0 0 1px rgba(255, 255, 255, 0.45);
+.studio-card-slot:hover .studio-smile-card {
+  animation-play-state: paused;
+  transform: translateY(-14px) translateZ(36px) scale(1.08);
+  box-shadow: 0 26px 46px rgba(9, 32, 62, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.52);
 }
 
-/* Smooth Concave Cylindrical Arc Across 10 Cards */
-.card-smile-1 {
+/* Smooth Concave Cylindrical Arc Across 10 Slots */
+.card-slot-1 {
   width: 58px;
   height: 158px;
-  padding: 0;
-  background: #064e3b;
   transform: translateX(8px) translateY(-4px) translateZ(70px) rotateY(54deg);
   z-index: 5;
 }
+.card-smile-1 {
+  padding: 0;
+  background: #064e3b;
+}
 
-.card-smile-2 {
+.card-slot-2 {
   width: 106px;
   height: 154px;
-  background: #ffffff;
-  color: var(--ink);
   transform: translateY(0px) translateZ(44px) rotateY(39deg);
   z-index: 6;
 }
-
-.card-smile-3 {
-  width: 126px;
-  height: 150px;
+.card-smile-2 {
   background: #ffffff;
   color: var(--ink);
+}
+
+.card-slot-3 {
+  width: 126px;
+  height: 150px;
   transform: translateY(3px) translateZ(22px) rotateY(27deg);
   z-index: 7;
 }
+.card-smile-3 {
+  background: #ffffff;
+  color: var(--ink);
+}
 
-.card-smile-4 {
+.card-slot-4 {
   width: 132px;
   height: 146px;
+  transform: translateY(5px) translateZ(6px) rotateY(15deg);
+  z-index: 8;
+}
+.card-smile-4 {
   padding: 0;
   overflow: hidden;
   position: relative;
   background: #0f172a;
-  transform: translateY(5px) translateZ(6px) rotateY(15deg);
-  z-index: 8;
 }
 
-.card-smile-5 {
+.card-slot-5 {
   width: 144px;
   height: 144px;
-  background: #ffffff;
-  color: var(--ink);
   transform: translateY(7px) translateZ(-4px) rotateY(5deg);
   z-index: 9;
 }
+.card-smile-5 {
+  background: #ffffff;
+  color: var(--ink);
+}
 
-.card-smile-6 {
+.card-slot-6 {
   width: 148px;
   height: 144px;
+  transform: translateY(7px) translateZ(-6px) rotateY(-1deg);
+  z-index: 12;
+}
+.card-smile-6 {
   padding: 15px 14px;
   justify-content: center;
   background: #09090b;
   color: #ffffff;
   border: 2px solid #ffffff;
-  transform: translateY(7px) translateZ(-6px) rotateY(-1deg);
-  z-index: 12;
   box-shadow: 0 20px 42px rgba(7, 25, 48, 0.36);
 }
 
-.card-smile-7 {
+.card-slot-7 {
   width: 136px;
   height: 146px;
+  transform: translateY(5px) translateZ(6px) rotateY(-14deg);
+  z-index: 8;
+}
+.card-smile-7 {
   justify-content: center;
   align-items: center;
   text-align: center;
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(155deg, rgba(84, 185, 250, 0.42), rgba(147, 213, 255, 0.24));
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.44);
   box-shadow: 0 14px 32px rgba(15, 62, 112, 0.18);
   color: #ffffff;
-  transform: translateY(5px) translateZ(6px) rotateY(-14deg);
-  z-index: 8;
 }
 
-.card-smile-8 {
+.card-slot-8 {
   width: 128px;
   height: 150px;
-  background: #ffffff;
-  color: var(--ink);
   transform: translateY(3px) translateZ(24px) rotateY(-27deg);
   z-index: 7;
 }
+.card-smile-8 {
+  background: #ffffff;
+  color: var(--ink);
+}
 
-.card-smile-9 {
+.card-slot-9 {
   width: 110px;
   height: 154px;
+  transform: translateY(0px) translateZ(46px) rotateY(-40deg);
+  z-index: 6;
+}
+.card-smile-9 {
   padding: 0;
   overflow: hidden;
   background: #ffffff;
   color: var(--ink);
-  transform: translateY(0px) translateZ(46px) rotateY(-40deg);
-  z-index: 6;
 }
 
-.card-smile-10 {
+.card-slot-10 {
   width: 58px;
   height: 158px;
-  padding: 0;
-  background: #064e3b;
   transform: translateX(-8px) translateY(-4px) translateZ(70px) rotateY(-54deg);
   z-index: 5;
+}
+.card-smile-10 {
+  padding: 0;
+  background: #064e3b;
 }
 
 .studio-curve-bars {
@@ -373,9 +411,47 @@ body {
   flex: 1;
   background: #bae6fd;
   border-radius: 2px 2px 0 0;
+  transform-origin: bottom center;
+  animation: heroBarWave 2.8s ease-in-out infinite;
 }
 .studio-curve-bars span.studio-curve-bar-peak {
   background: #0ea5e9;
+}
+
+.studio-progress-bar {
+  position: relative;
+  overflow: hidden;
+}
+.studio-progress-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  animation: heroShimmerSweep 2.6s ease-in-out infinite;
+}
+
+.studio-line-draw-anim {
+  stroke-dasharray: 180;
+  stroke-dashoffset: 0;
+  animation: heroLineTrace 4.8s ease-in-out infinite;
+}
+
+.studio-spark-draw-anim {
+  stroke-dasharray: 56;
+  stroke-dashoffset: 0;
+  animation: heroSparkTrace 4.2s ease-in-out infinite;
+}
+
+.studio-lime-beacon {
+  box-shadow: 0 0 0 0 rgba(212, 251, 82, 0.7);
+  animation: heroLimeBeacon 2.4s ease-in-out infinite;
+}
+
+.studio-plus-orbit {
+  animation: heroPlusFloat 3.2s ease-in-out infinite;
+}
+.card-slot-7:hover .studio-plus-orbit {
+  transform: rotate(90deg) scale(1.12);
 }
 
 .studio-chip-pill {
@@ -387,6 +463,116 @@ body {
   border-radius: 5px;
   padding: 2px 5px;
   line-height: 1.2;
+}
+
+@keyframes heroCardFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.card-smile-7::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 65%
+  );
+  animation: heroGlassGlint 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes heroGlassGlint {
+  0%, 100% {
+    transform: translateX(-110%);
+  }
+  50% {
+    transform: translateX(110%);
+  }
+}
+
+@keyframes heroBarWave {
+  0%, 100% {
+    transform: scaleY(0.84);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scaleY(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes heroShimmerSweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(180%);
+  }
+}
+
+@keyframes heroLineTrace {
+  0%, 100% {
+    stroke-dashoffset: 0;
+  }
+  45% {
+    stroke-dashoffset: 180;
+  }
+  55% {
+    stroke-dashoffset: 180;
+  }
+}
+
+@keyframes heroSparkTrace {
+  0%, 100% {
+    stroke-dashoffset: 0;
+  }
+  45% {
+    stroke-dashoffset: 56;
+  }
+  55% {
+    stroke-dashoffset: 56;
+  }
+}
+
+@keyframes heroLimeBeacon {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(212, 251, 82, 0.65);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(212, 251, 82, 0);
+    transform: scale(1.08);
+  }
+}
+
+@keyframes heroPlusFloat {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-smile-cards,
+  .studio-smile-card,
+  .studio-curve-bars span,
+  .studio-progress-bar::after,
+  .card-smile-7::after,
+  .studio-line-draw-anim,
+  .studio-spark-draw-anim,
+  .studio-lime-beacon,
+  .studio-plus-orbit {
+    animation: none !important;
+  }
 }
 
 @media(max-width: 1180px) {
@@ -424,13 +610,15 @@ body {
     gap: 10px;
     padding: 0 4px;
     transform-style: flat;
+    transform: none !important;
+    animation: none;
   }
-  .studio-smile-card {
+  .studio-card-slot {
     transform: none !important;
     scroll-snap-align: center;
   }
-  .card-smile-1,
-  .card-smile-10 {
+  .card-slot-1,
+  .card-slot-10 {
     width: 108px;
     height: 146px;
   }
